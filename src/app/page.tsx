@@ -23,8 +23,8 @@ export default function Home() {
               Master Every Exercise
             </h1>
             <p className="text-xl md:text-2xl text-indigo-100 dark:text-indigo-200 mb-8 leading-relaxed">
-              Your structured guide to 500+ exercises with detailed instructions, 
-              video demos, and medical-safe filtering
+              Your structured guide to 500+ exercises, with step-by-step instructions 
+              and common mistakes to avoid
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Link 
@@ -63,8 +63,8 @@ export default function Home() {
               <div className="text-gray-600 dark:text-gray-400">Muscle Groups</div>
             </div>
             <div className="text-center">
-              <div className="text-4xl font-bold text-indigo-600 dark:text-indigo-400 mb-2">100%</div>
-              <div className="text-gray-600 dark:text-gray-400">Video Demos</div>
+              <div className="text-4xl font-bold text-indigo-600 dark:text-indigo-400 mb-2">Free</div>
+              <div className="text-gray-600 dark:text-gray-400">To browse, no account needed</div>
             </div>
             <div className="text-center">
               <div className="text-4xl font-bold text-indigo-600 dark:text-indigo-400 mb-2">0</div>
@@ -87,18 +87,18 @@ export default function Home() {
               </div>
               <h3 className="text-xl font-semibold mb-3 text-gray-900 dark:text-white">Knowledge-First</h3>
               <p className="text-gray-600 dark:text-gray-400">
-                Deep exercise data with muscle activation, movement patterns, 
-                alternatives, and progressions
+                See the muscles worked, movement pattern, and difficulty 
+                of each exercise
               </p>
             </div>
             <div className="text-center">
               <div className="w-16 h-16 bg-green-100 dark:bg-green-900/50 rounded-full flex items-center justify-center mx-auto mb-4">
                 <ShieldCheck className="w-7 h-7 text-green-600 dark:text-green-300" aria-hidden="true" />
               </div>
-              <h3 className="text-xl font-semibold mb-3 text-gray-900 dark:text-white">Medical-Safe</h3>
+              <h3 className="text-xl font-semibold mb-3 text-gray-900 dark:text-white">Form Guidance</h3>
               <p className="text-gray-600 dark:text-gray-400">
-                Injury prevention tips, condition-aware recommendations, 
-                and proper form guidance
+                Step-by-step instructions and common mistakes to help you 
+                learn each movement
               </p>
             </div>
             <div className="text-center">
@@ -107,7 +107,7 @@ export default function Home() {
               </div>
               <h3 className="text-xl font-semibold mb-3 text-gray-900 dark:text-white">Indian Context</h3>
               <p className="text-gray-600 dark:text-gray-400">
-                Home workout options, equipment alternatives, and guidance 
+                Home workout options and guidance 
                 for Indian fitness enthusiasts
               </p>
             </div>
@@ -117,8 +117,8 @@ export default function Home() {
               </div>
               <h3 className="text-xl font-semibold mb-3 text-gray-900 dark:text-white">Smart Planner</h3>
               <p className="text-gray-600 dark:text-gray-400">
-                Personalized 12-week plans based on goals, experience, 
-                and medical conditions
+                Weekly plans based on your goals, experience, 
+                and equipment
               </p>
             </div>
           </div>
@@ -137,13 +137,13 @@ export default function Home() {
                 <div className="flex-1">
                   <h3 className="text-3xl font-bold mb-2 text-gray-900 dark:text-white">Get Your Personalized Plan</h3>
                   <p className="text-gray-600 dark:text-gray-400 mb-4">
-                    Answer a quick questionnaire and get a custom 12-week workout plan tailored to:
+                    Build your own weekly plan for free, or let Premium create one for you, based on:
                   </p>
                   <ul className="grid grid-cols-2 gap-2 text-gray-700 dark:text-gray-300 mb-6">
                     <li>Your fitness goals</li>
                     <li>Experience level</li>
                     <li>Available equipment</li>
-                    <li>Medical conditions</li>
+                    <li>Training days per week</li>
                     <li>Time availability</li>
                     <li>Location preference</li>
                   </ul>

@@ -3,6 +3,7 @@ import { db } from '@/db'
 import { exercises, workoutLogs, workoutSessions } from '@/db/schema'
 import { and, eq } from 'drizzle-orm'
 import { verifySession } from '@/lib/auth-helpers'
+import { firstIssue, logInput } from '@/lib/workout-input'
 
 // Log an exercise during a workout
 export async function POST(request: NextRequest) {
@@ -20,9 +21,7 @@ export async function POST(request: NextRequest) {
       completedSets,
       plannedReps,
       completedReps,
-      weight,
       duration,
-      rpe,
       notes,
     } = body
 
@@ -32,6 +31,12 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       )
     }
+
+    const numbers = logInput.safeParse(body)
+    if (!numbers.success) {
+      return NextResponse.json({ error: firstIssue(numbers.error) }, { status: 400 })
+    }
+    const { weight, rpe } = numbers.data
 
     // Ownership check: session must belong to the authenticated user.
     const session = await db
@@ -171,6 +176,13 @@ export async function PUT(request: NextRequest) {
         safeUpdate[key] = updateData[key]
       }
     }
+
+    const numbers = logInput.safeParse(safeUpdate)
+    if (!numbers.success) {
+      return NextResponse.json({ error: firstIssue(numbers.error) }, { status: 400 })
+    }
+    if (safeUpdate.weight != null) safeUpdate.weight = numbers.data.weight
+    if (safeUpdate.rpe != null) safeUpdate.rpe = numbers.data.rpe
 
     if (Object.keys(safeUpdate).length === 0) {
       return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 })

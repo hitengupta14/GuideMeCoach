@@ -164,9 +164,9 @@ export async function getPremiumAccessInfo(userId: string) {
 function getStatusMessage(status: UserSubscriptionStatus): string {
   if (status.status === 'active') {
     if (status.cancelAtPeriodEnd) {
-      return `Premium active • Cancels in ${status.daysRemaining} day${status.daysRemaining !== 1 ? 's' : ''}`
+      return `Premium active • Ends in ${status.daysRemaining} day${status.daysRemaining !== 1 ? 's' : ''}`
     }
-    return `Premium active • Renews in ${status.daysRemaining} day${status.daysRemaining !== 1 ? 's' : ''}`;
+    return `Premium active • Ends in ${status.daysRemaining} day${status.daysRemaining !== 1 ? 's' : ''}`;
   } else if (status.isExpired) {
     return 'Subscription expired • Upgrade to continue';
   } else if (status.status === 'cancelled') {

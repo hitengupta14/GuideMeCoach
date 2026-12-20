@@ -2,6 +2,8 @@
  * Centralized logging utility for the application
  */
 
+import { reportError } from './error-reporter'
+
 type LogLevel = 'info' | 'error' | 'warn' | 'debug'
 
 interface LogContext {
@@ -69,7 +71,7 @@ class Logger {
     
     // Send to error tracking service
     if (this.isProduction) {
-      this.sendToSentry(message, error, context)
+      reportError({ message, error, context })
     }
   }
 
@@ -86,31 +88,6 @@ class Logger {
     if (this.isDevelopment) {
       const entry = this.buildEntry('debug', message, context)
       this.emit('debug', entry)
-    }
-  }
-
-  private sendToSentry(message: string, error?: any, context?: LogContext) {
-    // Sentry integration for production error tracking
-    if (process.env.SENTRY_DSN) {
-      try {
-        // Lazy load Sentry only if DSN is configured
-        const Sentry = require('@sentry/nextjs')
-        
-        if (error) {
-          Sentry.captureException(error, {
-            tags: { message },
-            contexts: { custom: context },
-            level: 'error',
-          })
-        } else {
-          Sentry.captureMessage(message, {
-            tags: context,
-            level: 'error',
-          })
-        }
-      } catch (sentryError) {
-        console.error('Failed to send to Sentry:', sentryError)
-      }
     }
   }
 

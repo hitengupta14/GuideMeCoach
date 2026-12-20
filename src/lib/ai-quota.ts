@@ -23,7 +23,7 @@ function fallbackQuota(feature: AIFeature, isPremium: boolean) {
     userId: 'unknown',
     feature,
     usedCount: 0,
-    monthlyLimit: isPremium ? AI_FEATURE_LIMITS.paid[feature] : AI_FEATURE_LIMITS.free[feature],
+    monthlyLimit: limitFor(feature, isPremium),
     resetAt: resetDate,
     createdAt: now,
     updatedAt: now,
@@ -51,14 +51,26 @@ export const AI_FEATURE_LIMITS = {
 
 export type AIFeature = 'planner' | 'chat' | 'insights' | 'edits'
 
+function limitFor(feature: AIFeature, isPremium: boolean): number {
+  return (isPremium ? AI_FEATURE_LIMITS.paid : AI_FEATURE_LIMITS.free)[feature]
+}
+
 /**
- * Get or create AI usage quota for a user and feature
+ * Get or create AI usage quota for a user and feature.
+ *
+ * The limit always follows the user's current plan. The stored `monthly_limit` is only a copy:
+ * trusting it left people locked out after upgrading in the middle of a month.
  */
 export async function getOrCreateQuota(
   userId: string,
   feature: AIFeature,
   isPremium: boolean
 ) {
+  const row = await loadQuotaRow(userId, feature, isPremium)
+  return { ...row, monthlyLimit: limitFor(feature, isPremium) }
+}
+
+async function loadQuotaRow(userId: string, feature: AIFeature, isPremium: boolean) {
   if (aiQuotaTablesAvailable === false) {
     return fallbackQuota(feature, isPremium)
   }
@@ -83,9 +95,7 @@ export async function getOrCreateQuota(
           .update(aiUsageQuotas)
           .set({
             usedCount: 0,
-            monthlyLimit: isPremium
-              ? AI_FEATURE_LIMITS.paid[feature]
-              : AI_FEATURE_LIMITS.free[feature],
+            monthlyLimit: limitFor(feature, isPremium),
             resetAt: resetDate,
             updatedAt: now,
           })
@@ -105,9 +115,7 @@ export async function getOrCreateQuota(
         userId,
         feature,
         usedCount: 0,
-        monthlyLimit: isPremium
-          ? AI_FEATURE_LIMITS.paid[feature]
-          : AI_FEATURE_LIMITS.free[feature],
+        monthlyLimit: limitFor(feature, isPremium),
         resetAt: resetDate,
       })
       .returning()
@@ -133,7 +141,7 @@ export async function checkQuota(
 ) {
   const quota = await getOrCreateQuota(userId, feature, isPremium)
 
-  const remaining = quota.monthlyLimit - quota.usedCount
+  const remaining = Math.max(0, quota.monthlyLimit - quota.usedCount)
   const allowed = remaining > 0
 
   return {
@@ -239,7 +247,7 @@ export async function getUserQuotas(userId: string, isPremium: boolean) {
         feature,
         used: quota.usedCount,
         limit: quota.monthlyLimit,
-        remaining: quota.monthlyLimit - quota.usedCount,
+        remaining: Math.max(0, quota.monthlyLimit - quota.usedCount),
         resetAt: quota.resetAt,
       }
     })

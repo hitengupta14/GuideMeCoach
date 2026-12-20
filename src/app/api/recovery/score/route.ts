@@ -7,10 +7,9 @@ import { wearableData } from '@/db/schema-mobile'
 
 export const dynamic = 'force-dynamic'
 
-export async function GET(req: Request) {
+export async function GET(req: NextRequest) {
   try {
-    const nextReq = new NextRequest(req)
-    const userId = await verifySession(nextReq)
+    const userId = await verifySession(req)
     if (!userId) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 })
     }

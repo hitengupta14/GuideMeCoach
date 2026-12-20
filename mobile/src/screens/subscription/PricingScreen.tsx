@@ -486,7 +486,7 @@ export default function PricingScreen() {
 	                    plan.highlighted && styles.ctaButtonTextHighlighted,
 	                  ]}
 	                >
-	                  {plan.id === 'free' ? 'Current Plan' : 'Start Free Trial'}
+	                  {plan.id === 'free' ? 'Current Plan' : 'Get Premium'}
 	                </Text>
 	              </TouchableOpacity>
 
@@ -512,9 +512,9 @@ export default function PricingScreen() {
           <Text style={styles.faqTitle}>Frequently Asked Questions</Text>
 
           <View style={styles.faqItem}>
-            <Text style={styles.faqQuestion}>Can I cancel anytime?</Text>
+            <Text style={styles.faqQuestion}>Will I be charged again?</Text>
             <Text style={styles.faqAnswer}>
-              Yes! Cancel your subscription anytime without penalties. No long-term contracts.
+              No. You pay once for one month or one year, and Premium ends on that date. We never charge you again automatically.
             </Text>
           </View>
 
@@ -528,14 +528,14 @@ export default function PricingScreen() {
           <View style={styles.faqItem}>
             <Text style={styles.faqQuestion}>Can I upgrade/downgrade?</Text>
             <Text style={styles.faqAnswer}>
-              Yes, change your plan anytime. We'll prorate charges fairly.
+              Yes. If you buy another plan while Premium is active, the new time is added to the end.
             </Text>
           </View>
 
           <View style={styles.faqItem}>
             <Text style={styles.faqQuestion}>Is there a free trial?</Text>
             <Text style={styles.faqAnswer}>
-              Get 7 days free when you upgrade to Premium. No credit card required to start.
+              No. You pay the full price when you upgrade, and Premium starts as soon as the payment is confirmed. You can use the free plan for as long as you like.
             </Text>
           </View>
         </View>

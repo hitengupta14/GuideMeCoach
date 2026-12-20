@@ -4,6 +4,7 @@
  * Supports: UPI, Cards, Netbanking, Wallets
  */
 
+import crypto from 'crypto'
 import Razorpay from 'razorpay'
 
 // Razorpay instance (server-side only)
@@ -25,6 +26,13 @@ export function getRazorpayInstance(): Razorpay {
   }
 
   return razorpayInstance
+}
+
+/** Constant-time comparison, so response timing does not reveal a signature. */
+function safeEqual(expected: string, received: string): boolean {
+  const a = Buffer.from(expected)
+  const b = Buffer.from(String(received))
+  return a.length === b.length && crypto.timingSafeEqual(a, b)
 }
 
 /**
@@ -88,6 +96,7 @@ export async function createRazorpayOrder(planType: PlanType, userId: string) {
     amount: plan.amount,
     currency: plan.currency,
     receipt: receipt,
+    payment_capture: true,
     notes: {
       userId,
       planType,
@@ -123,6 +132,7 @@ export async function createRazorpayOrderWithPricing(
     amount: amountPaise,
     currency,
     receipt,
+    payment_capture: true, // access is granted only after capture
     notes: {
       userId,
       planType,
@@ -146,7 +156,6 @@ export function verifyRazorpaySignature(
   paymentId: string,
   signature: string
 ): boolean {
-  const crypto = require('crypto')
   const keySecret = process.env.RAZORPAY_KEY_SECRET
 
   if (!keySecret) {
@@ -158,7 +167,7 @@ export function verifyRazorpaySignature(
     .update(`${orderId}|${paymentId}`)
     .digest('hex')
 
-  return generatedSignature === signature
+  return safeEqual(generatedSignature, signature)
 }
 
 /**
@@ -237,7 +246,6 @@ export function verifyWebhookSignature(
   webhookBody: string,
   webhookSignature: string
 ): boolean {
-  const crypto = require('crypto')
   const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET
 
   if (!webhookSecret) {
@@ -249,5 +257,5 @@ export function verifyWebhookSignature(
     .update(webhookBody)
     .digest('hex')
 
-  return expectedSignature === webhookSignature
+  return safeEqual(expectedSignature, webhookSignature)
 }

@@ -6,7 +6,7 @@
 - Full Razorpay payment integration
 - Region selector (India/International)
 - Plan details display
-- Trust badges (Secure, 7-day trial, Cancel anytime)
+- Trust badges (Secure, One payment, No auto-renewal)
 - FAQ section
 - Payment error handling
 

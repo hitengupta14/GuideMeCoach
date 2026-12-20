@@ -55,13 +55,9 @@ DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:YOUR_PORT/guidemecoa
 
 **Note**: Check which port your PostgreSQL is running on. If using Postgres.app, it might be on port 3000 instead of the default 5432.
 
-4. Generate and apply database schema
+4. Create the database tables
 ```bash
-# Generate migration files
-npm run db:generate
-
-# Apply migrations to database (run the generated SQL file)
-PGPASSWORD=YOUR_PASSWORD psql -h localhost -p YOUR_PORT -U postgres -d guidemecoach -f drizzle/0000_*.sql
+npm run db:migrate
 ```
 
 5. Seed the database with initial data
@@ -140,14 +136,23 @@ Browse `src/app/api/` and `src/app/api/v1/` for the complete list.
 ### Database Commands
 
 ```bash
-# Generate migrations
+# Generate a migration after changing the schema
 npm run db:generate
 
-# Run migrations
+# Apply migrations (for an existing production database, read docs/DEPLOYMENT.md first)
 npm run db:migrate
 
 # Open Drizzle Studio (DB GUI)
 npm run db:studio
+```
+
+### Tests
+
+The tests wipe their database on every run, so its name must contain `test`.
+
+```bash
+createdb guidemecoach_test
+TEST_DATABASE_URL="postgresql://localhost:5432/guidemecoach_test" npm test
 ```
 
 ### Code Style

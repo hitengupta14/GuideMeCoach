@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { HeartPulse } from 'lucide-react'
+import { PROFILE_CONDITIONS } from '@/lib/planner/conditions'
 
 interface MedicalConditionData {
   medicalConditions: string[]
@@ -13,16 +14,6 @@ interface MedicalConditionData {
   notes: string
 }
 
-const MEDICAL_CONDITIONS = [
-  { id: 'lower_back_pain', label: 'Lower Back Pain / Disc Issues', joints: ['lower_back', 'hip'] },
-  { id: 'knee_pain', label: 'Knee Pain / Arthritis', joints: ['knee', 'hip'] },
-  { id: 'shoulder_pain', label: 'Shoulder Issues / Rotator Cuff', joints: ['shoulder', 'elbow', 'wrist'] },
-  { id: 'elbow_pain', label: 'Elbow Pain (Tennis/Golfers Elbow)', joints: ['elbow', 'wrist'] },
-  { id: 'wrist_strain', label: 'Wrist Strain / Carpal Tunnel', joints: ['wrist'] },
-  { id: 'hip_issues', label: 'Hip Issues / Arthritis', joints: ['hip', 'knee'] },
-  { id: 'ankle_problems', label: 'Ankle Issues / Instability', joints: ['ankle', 'knee'] },
-  { id: 'neck_pain', label: 'Neck Pain / Cervical Issues', joints: ['neck', 'shoulder'] },
-]
 
 const SEVERITY_LEVELS = ['mild', 'moderate', 'severe']
 
@@ -72,7 +63,7 @@ export function MedicalConditionsSection({ userId, onSave }: MedicalConditionsSe
   }, [fetchMedicalHistory])
 
   const handleConditionToggle = (conditionId: string) => {
-    const condition = MEDICAL_CONDITIONS.find(c => c.id === conditionId)
+    const condition = PROFILE_CONDITIONS.find(c => c.id === conditionId)
     if (!condition) return
 
     const isSelected = data.medicalConditions.includes(conditionId)
@@ -85,7 +76,7 @@ export function MedicalConditionsSection({ userId, onSave }: MedicalConditionsSe
       // Auto-update affected joints
       const allJoints = new Set<string>()
       newConditions.forEach(cId => {
-        const cond = MEDICAL_CONDITIONS.find(c => c.id === cId)
+        const cond = PROFILE_CONDITIONS.find(c => c.id === cId)
         if (cond) {
           cond.joints.forEach(j => allJoints.add(j))
         }
@@ -144,7 +135,7 @@ export function MedicalConditionsSection({ userId, onSave }: MedicalConditionsSe
               Select Any Conditions You Have (Optional)
             </label>
             <div className="grid md:grid-cols-2 gap-3">
-              {MEDICAL_CONDITIONS.map(condition => (
+              {PROFILE_CONDITIONS.map(condition => (
                 <label key={condition.id} className="flex items-center gap-2 p-3 border-2 border-gray-200 rounded-lg hover:border-indigo-300 cursor-pointer transition-colors">
                   <input
                     type="checkbox"
@@ -271,7 +262,7 @@ export function MedicalConditionsSection({ userId, onSave }: MedicalConditionsSe
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {data.medicalConditions.map(condId => {
-                    const cond = MEDICAL_CONDITIONS.find(c => c.id === condId)
+                    const cond = PROFILE_CONDITIONS.find(c => c.id === condId)
                     return (
                       <span
                         key={condId}

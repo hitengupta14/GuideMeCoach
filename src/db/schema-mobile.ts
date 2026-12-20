@@ -7,6 +7,7 @@ import {
   decimal,
   integer,
   varchar,
+  index,
 } from 'drizzle-orm/pg-core';
 
 // Use a simple function for boolean column
@@ -107,6 +108,50 @@ export const payments = pgTable('payments', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
+
+// What we asked the customer to pay. Written when the order is created, so a later
+// payment is checked against our own record instead of data sent with the event.
+export const paymentOrders = pgTable(
+  'payment_orders',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    // Kept if the account is deleted: this is a financial record.
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    razorpayOrderId: text('razorpay_order_id').notNull().unique(),
+    planType: varchar('plan_type', { length: 20 }).notNull(), // premium, premium-yearly
+    amountPaise: integer('amount_paise').notNull(),
+    currency: varchar('currency', { length: 3 }).notNull(),
+    status: varchar('status', { length: 20 }).default('created').notNull(), // created, paid
+    razorpayPaymentId: text('razorpay_payment_id').unique(),
+    metadata: jsonb('metadata').$type<Record<string, any>>().default({}).notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (t) => ({
+    statusCreatedIdx: index('payment_orders_status_created_idx').on(t.status, t.createdAt),
+  })
+);
+
+// Every signed payment webhook, so a failure can be seen and replayed.
+export const paymentWebhookEvents = pgTable(
+  'payment_webhook_events',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    eventId: text('event_id').notNull().unique(),
+    eventType: text('event_type').notNull(),
+    // received, processed, ignored, rejected (needs a person), failed (will be retried)
+    status: varchar('status', { length: 20 }).default('received').notNull(),
+    attempts: integer('attempts').default(0).notNull(),
+    razorpayOrderId: text('razorpay_order_id'),
+    razorpayPaymentId: text('razorpay_payment_id'),
+    reason: text('reason'),
+    receivedAt: timestamp('received_at').defaultNow().notNull(),
+    processedAt: timestamp('processed_at'),
+  },
+  (t) => ({
+    statusIdx: index('payment_webhook_events_status_idx').on(t.status),
+  })
+);
 
 // Mobile app sessions (for tracking mobile usage)
 export const mobileSessions = pgTable('mobile_sessions', {

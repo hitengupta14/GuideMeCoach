@@ -5,10 +5,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { verifySession } from '@/lib/auth-helpers'
 import { computeProfileCompletion, setProfileCompleteCookie } from '@/lib/profile-completion'
 
-export async function GET(req: Request) {
+export async function GET(req: NextRequest) {
   try {
-    const nextReq = new NextRequest(req)
-    const userId = await verifySession(nextReq)
+    const userId = await verifySession(req)
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
@@ -61,10 +60,9 @@ export async function GET(req: Request) {
   }
 }
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
-    const nextReq = new NextRequest(req)
-    const userId = await verifySession(nextReq)
+    const userId = await verifySession(req)
 
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })

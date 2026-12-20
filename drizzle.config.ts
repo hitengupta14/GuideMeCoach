@@ -9,9 +9,10 @@ if (!connectionString) {
 export default {
   // Include both core and mobile/payment schemas so migrations cover everything.
   schema: ['./src/db/schema.ts', './src/db/schema-mobile.ts'],
-  out: './drizzle',
+  // `drizzle/` holds the old, incomplete history and is kept for reference only.
+  out: './migrations',
   driver: 'pg',
   dbCredentials: {
-    connectionString: process.env.DATABASE_URL || 'postgresql://postgres:0705@localhost:5432/guidemecoach',
+    connectionString: connectionString,
   },
 } satisfies Config

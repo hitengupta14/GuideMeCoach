@@ -2,6 +2,7 @@ import {
   pgTable, 
   text, 
   integer, 
+  doublePrecision,
   timestamp, 
   uuid, 
   boolean,
@@ -454,10 +455,10 @@ export const workoutLogs = pgTable(
     completedSets: integer('completed_sets'),
     plannedReps: text('planned_reps'),
     completedReps: text('completed_reps'), // e.g., "10,9,8"
-    weight: integer('weight'), // in kg
+    weight: doublePrecision('weight'), // in kg; decimals allowed (22.5)
     duration: integer('duration'), // in seconds for cardio
 
-    rpe: integer('rpe'), // Rate of Perceived Exertion (1-10)
+    rpe: doublePrecision('rpe'), // Rate of Perceived Exertion (1-10, half points allowed)
     notes: text('notes'),
 
     performedAt: timestamp('performed_at').defaultNow(),
@@ -489,8 +490,8 @@ export const workoutSets = pgTable(
     isWarmup: boolean('is_warmup').default(false).notNull(),
     setNumber: integer('set_number').notNull(),
     completedReps: integer('completed_reps'),
-    weight: integer('weight'), // kg
-    rpe: integer('rpe'), // 1-10
+    weight: doublePrecision('weight'), // kg; decimals allowed (22.5)
+    rpe: doublePrecision('rpe'), // 1-10, half points allowed
     notes: text('notes'),
     performedAt: timestamp('performed_at').defaultNow(),
     createdAt: timestamp('created_at').defaultNow(),

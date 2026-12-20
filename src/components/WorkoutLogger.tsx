@@ -243,8 +243,8 @@ export default function WorkoutLogger({ planExercises, dayName, planId }: Workou
             setNumber: s.setNumber,
             isWarmup: s.isWarmup,
             completedReps: reps,
-            weight: Number.isFinite(weightRaw) ? Math.round(weightRaw as number) : undefined,
-            rpe: Number.isFinite(rpeRaw) ? Math.round(rpeRaw as number) : undefined,
+            weight: Number.isFinite(weightRaw) ? weightRaw : undefined,
+            rpe: Number.isFinite(rpeRaw) ? rpeRaw : undefined,
             notes: s.notes ? String(s.notes).slice(0, 2000) : undefined,
           } satisfies LocalSummarySet
         })
@@ -584,8 +584,8 @@ export default function WorkoutLogger({ planExercises, dayName, planId }: Workou
       .map((s) => Number(s.rpe))
       .filter((n) => Number.isFinite(n))
 
-    const weight = weights.length > 0 ? Math.round(Math.max(...weights)) : undefined
-    const rpe = rpes.length > 0 ? Math.round(rpes.reduce((a, b) => a + b, 0) / rpes.length) : undefined
+    const weight = weights.length > 0 ? Math.max(...weights) : undefined
+    const rpe = rpes.length > 0 ? Math.round((rpes.reduce((a, b) => a + b, 0) / rpes.length) * 2) / 2 : undefined
     const notes = savedSets.map((s) => s.notes).filter(Boolean).join('\n').slice(0, 2000) || undefined
 
     const payload = {

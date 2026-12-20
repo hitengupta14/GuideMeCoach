@@ -93,7 +93,11 @@ export default function AIPlannerScreen() {
     },
     onError: (error: any) => {
       if (error.message !== 'Upgrade required') {
-        Alert.alert('Error', 'Failed to generate plan. Please try again.');
+        // 422 explains why we cannot build a plan; retrying would not help.
+        Alert.alert(
+          error?.status === 422 ? 'Plan not available' : 'Error',
+          error?.status === 422 ? error.message : 'Failed to generate plan. Please try again.'
+        );
       }
     },
   });

@@ -1,4 +1,5 @@
 import { MEDICAL_CONDITIONS, GOAL_CONFIGURATIONS, EXPERIENCE_LEVEL_CONFIG } from './config'
+import { normalizeConditions } from './safety'
 import type { UserPreferences } from './types'
 
 interface Exercise {
@@ -30,36 +31,26 @@ interface ExerciseMuscleRelation {
 }
 
 /**
- * Filter exercises based on medical conditions
+ * Keep only exercises that have been marked safe for every reported condition.
+ * An exercise with no safety data is left out, because "not reviewed" is not "safe".
  */
 export function filterByMedicalConditions(
   exercises: Exercise[],
   conditions: string[]
 ): { safe: Exercise[]; risky: Exercise[] } {
+  const reported = normalizeConditions(conditions)
   const safe: Exercise[] = []
   const risky: Exercise[] = []
 
-  exercises.forEach((exercise) => {
-    let isSafe = true
-
-    for (const condition of conditions) {
-      const config = MEDICAL_CONDITIONS[condition as keyof typeof MEDICAL_CONDITIONS]
-      if (!config) continue
-
-      // Check if exercise has medical flags
-      const notRecommendedFor = exercise.medicalFlags?.notRecommendedFor || []
-      if (notRecommendedFor.some((c) => c.toLowerCase().includes(condition.toLowerCase()))) {
-        isSafe = false
-        break
-      }
-    }
-
-    if (isSafe) {
-      safe.push(exercise)
-    } else {
-      risky.push(exercise)
-    }
-  })
+  for (const exercise of exercises) {
+    const blocked = normalizeConditions(exercise.medicalFlags?.notRecommendedFor)
+    const cleared = normalizeConditions(exercise.medicalFlags?.safeFor)
+    // "other" can never be cleared: we do not know what the condition is.
+    const isSafe = reported.every(
+      (c) => c !== 'other' && cleared.includes(c) && !blocked.includes(c)
+    )
+    ;(isSafe ? safe : risky).push(exercise)
+  }
 
   return { safe, risky }
 }

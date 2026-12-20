@@ -12,6 +12,7 @@ import { getPremiumStatus } from '@/lib/entitlements'
 import { withApiTelemetry } from '@/lib/api-telemetry'
 import type { WeeklyPlan } from '@/lib/planner/types'
 import { filterByEquipment, filterByExperienceLevel, filterByGoal, filterByLocation, filterByMedicalConditions } from '@/lib/planner/filters'
+import { isPlanRestricted, normalizeConditions, PLAN_RESTRICTED_CODE, PLAN_RESTRICTED_MESSAGE } from '@/lib/planner/safety'
 import { sanitizePlanExercises } from '@/lib/planner/whitelist'
 
 function slugify(name: string): string {
@@ -527,6 +528,9 @@ async function generatePlan(request: NextRequest) {
       .select({
         medicalConditions: userMedicalHistory.medicalConditions,
         affectedJoints: userMedicalHistory.affectedJoints,
+        excludeHighImpactActivities: userMedicalHistory.excludeHighImpactActivities,
+        excludeHeavyLifting: userMedicalHistory.excludeHeavyLifting,
+        excludeOverheadMovements: userMedicalHistory.excludeOverheadMovements,
       })
       .from(userMedicalHistory)
       .where(eq(userMedicalHistory.userId, userId))
@@ -537,11 +541,37 @@ async function generatePlan(request: NextRequest) {
     const requestMedicalConditions = Array.isArray(medicalConditions) ? (medicalConditions as string[]) : []
     const profileMedicalConditions = (user.medicalConditions || []) as string[]
 
+    // Checked before the cache, the quota and the model, so a restricted plan is never
+    // served, charged for or stored.
+    if (
+      isPlanRestricted({
+        conditions: [storedMedicalConditions, profileMedicalConditions, requestMedicalConditions],
+        affectedJoints,
+        painAreas: user.painAreas,
+        exclusions: [
+          medicalData?.excludeHighImpactActivities,
+          medicalData?.excludeHeavyLifting,
+          medicalData?.excludeOverheadMovements,
+        ],
+      })
+    ) {
+      return NextResponse.json(
+        {
+          error: PLAN_RESTRICTED_MESSAGE,
+          message: PLAN_RESTRICTED_MESSAGE,
+          code: PLAN_RESTRICTED_CODE,
+        },
+        { status: 422 }
+      )
+    }
+
     const activeMedical = Array.from(
       new Set(
-        [...storedMedicalConditions, ...profileMedicalConditions, ...requestMedicalConditions]
-          .map((c) => (typeof c === 'string' ? c.trim().toLowerCase() : ''))
-          .filter(Boolean)
+        normalizeConditions([
+          ...storedMedicalConditions,
+          ...profileMedicalConditions,
+          ...requestMedicalConditions,
+        ])
       )
     )
 
@@ -648,8 +678,8 @@ async function generatePlan(request: NextRequest) {
 
     logger.info('Medical conditions for AI plan', {
       userId,
-      conditions: activeMedical,
-      affectedJoints,
+      conditionCount: activeMedical.length,
+      affectedJointCount: affectedJoints.length,
     })
 
     // Build an allowed exercise catalog for AI to pick from (existing approved exercises only).

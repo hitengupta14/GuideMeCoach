@@ -48,7 +48,7 @@ export default function DashboardPage() {
             <div className="bg-white dark:bg-gray-900 rounded-lg shadow-lg dark:shadow-gray-800/50 p-6 hover:shadow-xl transition-shadow cursor-pointer border border-gray-200 dark:border-gray-800">
               <div className="text-4xl mb-4"></div>
               <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Create Plan</h3>
-              <p className="text-gray-600 dark:text-gray-400">Generate a personalized 12-week workout plan</p>
+              <p className="text-gray-600 dark:text-gray-400">Build a weekly workout plan</p>
             </div>
           </Link>
 

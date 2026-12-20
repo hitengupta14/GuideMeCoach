@@ -7,6 +7,10 @@ import { generateProgressivePlan } from '@/lib/planner/generator'
 import { applyHardConstraints } from '@/lib/planner/constraints'
 import { sanitizePlanExercises } from '@/lib/planner/whitelist'
 import type { UserPreferences } from '@/lib/planner/types'
+import { PLAN_RESTRICTED_CODE, PLAN_RESTRICTED_MESSAGE } from '@/lib/planner/safety'
+import { isUserPlanRestricted } from '@/lib/planner/user-restriction'
+import { verifySession } from '@/lib/auth-helpers'
+import { aiRateLimiter } from '@/lib/rate-limit'
 
 /**
  * POST /api/planner/generate
@@ -14,7 +18,29 @@ import type { UserPreferences } from '@/lib/planner/types'
  */
 export async function POST(request: NextRequest) {
   try {
+    const userId = await verifySession(request)
+    if (!userId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    const rateLimit = await aiRateLimiter(request)
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests. Please try again later.' },
+        { status: 429, headers: { 'Retry-After': String(rateLimit.retryAfter ?? 3600) } }
+      )
+    }
+
     const preferences: UserPreferences = await request.json()
+    if (await isUserPlanRestricted(userId, preferences?.medicalConditions)) {
+      return NextResponse.json(
+        {
+          error: PLAN_RESTRICTED_MESSAGE,
+          message: PLAN_RESTRICTED_MESSAGE,
+          code: PLAN_RESTRICTED_CODE,
+        },
+        { status: 422 }
+      )
+    }
 
     // Validate required high-signal fields
     const missingFields: string[] = []
@@ -102,6 +128,13 @@ export async function POST(request: NextRequest) {
       (sum, week) => sum + week.days.reduce((daySum, day) => daySum + day.exercises.length, 0),
       0
     )
+
+    if (totalExercises === 0) {
+      return NextResponse.json(
+        { error: 'We could not build a plan from these choices. Please use the custom planner.' },
+        { status: 422 }
+      )
+    }
 
     return NextResponse.json({
       success: true,

@@ -24,10 +24,6 @@ export async function GET(
         id: videos.id,
         status: videos.status,
         s3Key: videos.s3Key,
-        aiAnalysis: videos.aiAnalysis,
-        formScore: videos.formScore,
-        improvements: videos.improvements,
-        analyzedAt: videos.analyzedAt,
         createdAt: videos.createdAt,
         updatedAt: videos.updatedAt,
       })
@@ -43,32 +39,13 @@ export async function GET(
       )
     }
 
-    const analysis = video.aiAnalysis || {}
-    const formScore =
-      typeof video.formScore === 'string'
-        ? Number(video.formScore)
-        : typeof (video.formScore as any) === 'number'
-          ? (video.formScore as any)
-          : typeof (analysis as any)?.formScore === 'number'
-            ? (analysis as any).formScore
-            : undefined
-
-    const improvements =
-      Array.isArray(video.improvements) && video.improvements.length > 0
-        ? video.improvements
-        : Array.isArray((analysis as any)?.improvements)
-          ? (analysis as any).improvements
-          : undefined
-
+    // Scores saved before analysis was switched off were invented, so they are not returned.
     return NextResponse.json({
       success: true,
       data: {
         status: video.status,
-        formScore: Number.isFinite(formScore as number) ? formScore : undefined,
-        keyPoints: Array.isArray((analysis as any)?.keyPoints) ? (analysis as any).keyPoints : undefined,
-        improvements,
+        analysisAvailable: false,
         videoUrl: buildPublicVideoUrl(video.s3Key),
-        analyzedAt: video.analyzedAt ? new Date(video.analyzedAt).toISOString() : undefined,
         createdAt: video.createdAt ? new Date(video.createdAt).toISOString() : undefined,
         updatedAt: video.updatedAt ? new Date(video.updatedAt).toISOString() : undefined,
       },

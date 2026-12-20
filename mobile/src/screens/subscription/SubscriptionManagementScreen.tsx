@@ -164,7 +164,7 @@ export default function SubscriptionManagementScreen({ navigation }: any) {
             <View style={styles.metaRow}>
               <View style={[styles.metaChip, { backgroundColor: `${colors.primary}14` }]}>
                 <MaterialCommunityIcons name="calendar" size={14} color={colors.primary} />
-                <Text style={[typography.caption1, { color: colors.text, fontWeight: '700' }]}>Renews/Ends: {endsAtLabel}</Text>
+                <Text style={[typography.caption1, { color: colors.text, fontWeight: '700' }]}>Ends: {endsAtLabel}</Text>
               </View>
               {pendingLabel ? (
                 <View style={[styles.metaChip, { backgroundColor: `${colors.warning}18` }]}>
@@ -235,7 +235,7 @@ export default function SubscriptionManagementScreen({ navigation }: any) {
                 onPress={async () => {
                   try {
                     await resumeMutation.mutateAsync();
-                    Alert.alert('Resumed', 'Your subscription will continue renewing automatically.');
+                    Alert.alert('Resumed', 'Your cancellation request was removed. Premium stays on until its end date.');
                   } catch {
                     Alert.alert('Error', 'Failed to resume subscription.');
                   }

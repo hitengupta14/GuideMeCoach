@@ -12,7 +12,6 @@ const baseSections = [
     items: [
       { title: 'AI Coach Chat', icon: 'message-text', route: 'ChatConversations' },
       { title: 'Planner', icon: 'robot', route: 'Planner' },
-      { title: 'Form Analysis', icon: 'video', route: 'FormAnalysis' },
       { title: 'Form Feedback', icon: 'comment-text', route: 'FormFeedback' },
       { title: 'AI Insights', icon: 'brain', route: 'AiInsights' },
       { title: 'AI Hub', icon: 'sparkles', route: 'AIHub' },

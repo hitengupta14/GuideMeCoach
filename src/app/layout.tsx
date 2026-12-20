@@ -11,7 +11,7 @@ export const metadata: Metadata = {
     default: 'GuideMeCoach - Structured Exercise Knowledge Platform',
     template: '%s | GuideMeCoach'
   },
-  description: 'Comprehensive exercise library with 500+ exercises, muscle-wise navigation, video demonstrations, and medical-safe filtering. Built for Indian fitness enthusiasts.',
+  description: 'Comprehensive exercise library with 500+ exercises, step-by-step instructions, and muscle-wise navigation. Built for Indian fitness enthusiasts.',
   keywords: ['exercise library', 'workout guide', 'fitness', 'muscle exercises', 'gym exercises', 'home workouts', 'India fitness', 'training guide'],
   authors: [{ name: 'GuideMeCoach' }],
   creator: 'GuideMeCoach',
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   metadataBase: new URL('https://guidemecoach.com'),
   openGraph: {
     title: 'GuideMeCoach - Structured Exercise Knowledge Platform',
-    description: 'Comprehensive exercise library with medical-safe filtering and personalized training guidance',
+    description: 'Comprehensive exercise library with step-by-step instructions and personalized training guidance',
     url: 'https://guidemecoach.com',
     siteName: 'GuideMeCoach',
     locale: 'en_IN',

@@ -11,6 +11,10 @@
     {
       "path": "/api/cron/ai-cache-cleanup",
       "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/cron/payment-reconciliation",
+      "schedule": "0 5 * * *"
     }
   ]
 }

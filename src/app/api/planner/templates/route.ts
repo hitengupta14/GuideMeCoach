@@ -118,7 +118,7 @@ const WORKOUT_TEMPLATES = {
 }
 
 // GET - List available templates
-export async function GET(req: Request) {
+export async function GET(req: NextRequest) {
   try {
     const templates = Object.entries(WORKOUT_TEMPLATES).map(([key, value]) => ({
       id: key,
@@ -136,10 +136,9 @@ export async function GET(req: Request) {
 }
 
 // POST - Apply template to user's plan
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
-    const nextReq = new NextRequest(req)
-    const userId = await verifySession(nextReq)
+    const userId = await verifySession(req)
 
     if (!userId) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 })

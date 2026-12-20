@@ -17,7 +17,7 @@ export function Footer() {
               <h3 className="text-white dark:text-gray-200 font-bold text-lg">GuideMeCoach</h3>
             </div>
             <p className="text-sm leading-relaxed">
-              Structured Exercise Knowledge Platform with medical-safe filtering 
+              Structured Exercise Knowledge Platform with step-by-step instructions 
               and personalized training guidance for Indian fitness enthusiasts.
             </p>
           </div>
@@ -37,7 +37,7 @@ export function Footer() {
             <h4 className="text-white dark:text-gray-200 font-semibold mb-4">About</h4>
             <p className="text-sm leading-relaxed">
               Building the authoritative source for exercise knowledge in India. 
-              500+ exercises with detailed instructions, videos, and alternatives.
+              500+ exercises with step-by-step instructions.
             </p>
           </div>
         </div>

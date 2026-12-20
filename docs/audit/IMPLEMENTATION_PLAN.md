@@ -1,0 +1,246 @@
+# Implementation plan
+
+Nine stages. Each ends with a working app and a review. Work starts only after approval.
+
+## Working rules
+
+- One concern per pull request, with no redesign mixed into fixes.
+- Write a failing test first for every reproduced defect.
+- Keep existing API responses compatible. Add new fields or versions, then retire old ones after mobile clients update.
+- Database changes add first and remove much later.
+- Put risky changes behind a flag that can be turned off.
+- Update these documents when behaviour changes.
+
+## Definition of done
+
+Types, lint, build and tests pass. Success, failure, empty and permission cases are covered. Screens pass keyboard, contrast and phone checks in both themes. Errors are reported. Rollback is written down.
+
+## Stage 1: Stabilization
+
+**Goal:** stop losing payments, workouts and trust.
+
+| ID | Issue | Severity | Size |
+|---|---|---|---|
+| QA-01 | There are no automated tests | P1 | L |
+| QA-02 | Error monitoring never starts | P1 | S |
+| QA-03 | Eight routes wrap the request in a way that can crash | P1 | S |
+| PAY-01 | A failed activation is acknowledged as success | P0 | M |
+| PAY-02 | Upgrading mid-month can leave AI locked | P0 | S |
+| PAY-03 | Amount, plan and capture state are not checked | P0 | M |
+| PAY-04 | Checkout promises a 7-day free trial that does not exist | P0 | S |
+| PAY-05 | Activation depends on order notes reaching the payment event | P0 | S |
+| UX-01 | Web notifications never appear | P0 | S |
+| UX-02 | Landing claims do not match the product | P1 | S |
+| DB-01 | The database cannot be rebuilt from migrations | P1 | M |
+| WRK-01 | Sets with decimal weights or RPE cannot be saved | P0 | M |
+| AI-01 | The "medical-safe" filter removes nothing | P0 | L |
+| AI-02 | Condition names do not match between the form and the safety rules | P0 | M |
+| AI-04 | Joint and pain data do not protect the AI plan | P1 | M |
+| AI-08 | Video form analysis is fake | P1 | S |
+| SEC-08 | Two expensive endpoints are open to anyone | P1 | S |
+
+Order:
+
+1. Turn on error monitoring and create a test setup with a disposable database.
+2. Correct false claims and the trial; mount the toast region. No migration needed.
+3. Restrict generated plans for users with declared conditions until reviewed safety data exists.
+4. Fix quota calculation.
+5. Back up production, then settle the migration baseline.
+6. Store decimal weights and effort.
+7. Add payment orders, webhook retries and reconciliation.
+8. Load and review exercise safety data, then lift the restriction.
+
+**Exit:** payment failure, replay, wrong amount and missing-note tests pass; 22.5 kg saves on web and mobile; no exercise ruled out for a declared condition appears in a plan.
+
+**Rollback:** each item ships separately. The plan restriction is a flag. New payment tables can be ignored without affecting old records.
+
+### Stage 1 status (21 December 2026)
+
+Code is complete on the branch `stage-1-stabilization`. It is not deployed. Follow [DEPLOYMENT.md](../DEPLOYMENT.md): the database migration must run before the new code goes live.
+
+| Status | Issues |
+|---|---|
+| Fixed in code | QA-01, QA-02, QA-03, PAY-01, PAY-02, PAY-03, PAY-04, PAY-05, UX-01, UX-02, DB-01, WRK-01, AI-02, SEC-08 |
+| Made safe, not finished | AI-01 and AI-04: generated plans are paused for anyone who reports a condition, injury or pain. Lifting the pause needs exercise safety data reviewed by a qualified professional. |
+| Made honest, not built | AI-08: video form analysis now says it is not available. |
+
+Exit criteria:
+
+- Payment failure, replay, wrong amount and missing-note tests pass.
+- 22.5 kg saves through the API used by web and mobile. It has not been tried on a physical phone.
+- Users who report a condition get no generated plan, so no ruled-out exercise can appear in one.
+
+Still to check: a Razorpay test-mode purchase, live AI output, real email delivery, and the migration on a copy of production.
+
+Found during Stage 1 and not fixed:
+
+- Body weight and measurements are still stored as whole numbers, so 72.5 kg cannot be kept accurately.
+- Only 11 of 536 exercises show alternatives, and 45 of the 78 alternative links point to exercises that are not in the seeded catalog.
+- Only 4 of 536 seeded exercises have a demo video.
+- On the AI planner page in dark mode, unselected buttons are almost unreadable.
+
+## Stage 2: Security and architecture
+
+**Goal:** close account and privacy gaps, and create safe places for business rules.
+
+| ID | Issue | Severity | Size |
+|---|---|---|---|
+| SEC-01 | Support admins receive password hashes | P1 | S |
+| SEC-02 | Account pre-hijacking through Google sign-in | P1 | S |
+| SEC-03 | Changing a password does not end other sessions | P1 | S |
+| SEC-04 | Refresh rotation breaks with two tabs and is not single-use | P1 | M |
+| SEC-05 | Refresh tokens are stored in plaintext and sent to browser JavaScript | P1 | M |
+| SEC-06 | Deleting an account leaves health data behind | P1 | M |
+| SEC-07 | A support admin can block the super admin | P1 | S |
+| SEC-09 | Framework is past end of life and has known advisories | P1 | L |
+| SEC-10 | Profile update returns token hashes to the account owner | P2 | S |
+| SEC-11 | Profile and medical inputs lack schema validation | P2 | M |
+| SEC-12 | Account enumeration and weak hashing cost | P2 | M |
+| SEC-13 | CSP is loose for scripts and blocks exercise videos | P2 | M |
+| SEC-14 | Health details reach logs and caches | P2 | S |
+| SEC-15 | A database connection string with a password is committed | P2 | S |
+| DB-02 | Missing uniqueness rules | P1 | M |
+| DB-03 | Hard delete fails for anyone who has paid | P1 | M |
+| DB-04 | Health and billing facts are stored in more than one place | P2 | L |
+| DB-05 | Timestamps have no timezone and some types are wrong | P2 | M |
+| QA-04 | Dead and duplicated code hides real behaviour | P2 | M |
+| PAY-09 | Signature comparison is not constant-time | P2 | S |
+
+Move rules out of routes in this order: payments, workouts, planning, AI. Each moves only when a test covers it. Upgrade Next.js on its own branch, following the official steps one major version at a time.
+
+**Exit:** old sessions end after a password change; two tabs stay signed in; deletion leaves no health data; the app runs on a supported framework version.
+
+**Rollback:** accept old and new refresh tokens during the change. Keep the previous deployment ready during the framework upgrade.
+
+## Stage 3: Design system
+
+**Goal:** shared tokens and components, used first on simple pages.
+
+| ID | Issue | Severity | Size |
+|---|---|---|---|
+| UX-04 | Forms are unusable with a screen reader | P1 | M |
+| UX-09 | Interaction patterns are inconsistent | P2 | L |
+| UX-10 | Some text is too faint | P2 | S |
+
+Build tokens, buttons, fields, dialogs, toasts, panels and states. Prove them on Settings and Pricing.
+
+**Exit:** both themes and all states reviewed on real pages; no critical accessibility findings there.
+
+## Stage 4: Core redesign
+
+**Goal:** Today, Plan, Train, Progress and Coach.
+
+| ID | Issue | Severity | Size |
+|---|---|---|---|
+| UX-03 | Dark mode is broken on core screens | P1 | L |
+| UX-05 | No clear next step for returning users | P1 | L |
+| UX-07 | One failed request blanks the Progress page | P1 | S |
+| UX-08 | Exercise picker renders all 536 exercises | P2 | M |
+| WRK-02 | Opening a workout counts as completing it | P1 | M |
+| WRK-03 | Offline sync can duplicate workouts | P1 | M |
+
+Release in this order: Train, Today, Plan, Progress, Coach, then landing and onboarding. The logger comes first because it is used most.
+
+**Exit:** a new user can sign up, get a plan, log a workout and see the result on a phone without help. Old addresses redirect.
+
+**Rollback:** each destination has its own flag and the old page stays until it is stable.
+
+## Stage 5: AI
+
+**Goal:** useful, safe and explainable coaching.
+
+| ID | Issue | Severity | Size |
+|---|---|---|---|
+| AI-03 | The advertised 12-week generator produces empty plans and is unreachable | P1 | L |
+| AI-05 | When AI fails, a user can receive another user's plan | P1 | S |
+| AI-06 | AI outages are recorded as successes and charged to the user | P1 | S |
+| AI-07 | Adaptive advice is wrong for common users | P1 | M |
+| AI-10 | AI plans hold one week and use little of the profile | P2 | L |
+| AI-11 | The coach does not know the user | P2 | L |
+| AI-12 | Model output and quota writes are loosely handled | P2 | M |
+
+Build one gateway for context, limits, validation, cost and failure. Create the test cases before changing prompts.
+
+**Exit:** no safety violations in the test set; failures never cost a credit; every proposal gives its reason.
+
+## Stage 6: Analytics and engagement
+
+**Goal:** trustworthy progress and healthy motivation.
+
+| ID | Issue | Severity | Size |
+|---|---|---|---|
+| AI-09 | Recovery score ignores pain | P1 | M |
+| WRK-04 | Achievements can never be earned | P1 | M |
+| WRK-05 | Days and weeks are calculated in server time | P2 | M |
+| WRK-06 | Some calculations are wrong | P2 | M |
+
+**Exit:** streaks and achievements come only from completed work, and match hand-checked examples.
+
+## Stage 7: Admin and business
+
+**Goal:** run the business without database access.
+
+| ID | Issue | Severity | Size |
+|---|---|---|---|
+| PAY-06 | Refunds, disputes and failed payments are not recorded | P1 | M |
+| PAY-07 | There is no renewal, yet the UI behaves as if there is | P1 | L |
+| PAY-08 | Pricing presentation is inconsistent | P2 | M |
+| PAY-10 | Invoices are not reliable financial documents | P2 | M |
+| UX-06 | Admin is unusable on phones | P1 | M |
+| ADM-01 | Email campaigns are unsafe at scale | P1 | L |
+| ADM-02 | Two settings do nothing | P2 | S |
+| ADM-03 | No revenue view and unreliable totals | P2 | M |
+
+**Exit:** admin revenue matches Razorpay for a chosen period; campaigns can pause, resume and respect unsubscribes.
+
+## Stage 8: Performance
+
+**Goal:** stay quick with real data.
+
+| ID | Issue | Severity | Size |
+|---|---|---|---|
+| PERF-01 | Repeated and full-table queries | P2 | S |
+| PERF-02 | Lists are not paginated | P2 | M |
+| PERF-03 | Data fetching bypasses the cache | P2 | M |
+| PERF-04 | Progress carries the heaviest bundle | P3 | S |
+| DB-06 | Index script is partly broken and not in the schema | P2 | S |
+
+**Exit:** budgets in [PERFORMANCE_AUDIT.md](PERFORMANCE_AUDIT.md) are met with a large test account.
+
+## Stage 9: Production readiness
+
+**Goal:** release with confidence.
+
+| ID | Issue | Severity | Size |
+|---|---|---|---|
+| PAY-11 | Razorpay in the iOS app may be rejected by App Review | P1 | L |
+| MOB-01 | Store identity is still a placeholder | P1 | S |
+| MOB-02 | Wearable connections are placeholders or built on retiring services | P2 | L |
+| MOB-03 | Mobile lint fails on vendored files and admin ships to everyone | P3 | S |
+
+Also required: restore drill, rollback drill, load test, device testing, screen-reader testing, privacy and terms review, store privacy forms, alert owners and a support guide.
+
+**Exit:** the checklist is signed off, with no open P0 and no unaccepted P1.
+
+## Tests to build
+
+| Layer | Covers |
+|---|---|
+| Unit | Pricing, quotas, progression, recovery, dates, safety rules |
+| Database | Migrations, constraints, deletion, ownership |
+| API | Login, roles, webhooks, workouts, AI failure |
+| Browser | Signup, plan, log, upgrade, admin |
+| Mobile | Offline sync, session refresh, resume |
+| AI cases | Safety, validity, quality, injection |
+| Accessibility | Automated on each page, manual per release |
+
+Use the test runner that fits the current setup with the fewest additions, and agree on it at the start of Stage 1.
+
+## Access and help needed
+
+- Razorpay test account and webhook settings
+- A staging database and a masked production schema dump
+- A limited AI key for testing
+- The production Node version
+- A qualified reviewer for exercise safety
+- Apple and Google developer accounts

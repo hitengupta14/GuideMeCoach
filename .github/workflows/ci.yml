@@ -10,9 +10,19 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: guidemecoach_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       NEXT_TELEMETRY_DISABLED: "1"
       DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/postgres"
+      TEST_DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/guidemecoach_test"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -31,6 +41,17 @@ jobs:
 
       - name: Lint (web)
         run: npm run lint
+
+      - name: Typecheck (web)
+        run: npm run typecheck
+
+      - name: Migrations match the schema
+        run: |
+          npm run db:generate
+          test -z "$(git status --porcelain migrations)"
+
+      - name: Tests
+        run: npm test
 
       - name: Build (web)
         run: npm run build

@@ -146,7 +146,7 @@ function UnifiedPlannerContent() {
               AI Generation {!hasAccess && <span className="text-xs">Premium</span>}
             </h3>
             <p className="text-sm text-gray-600">
-              Let our AI create a personalized plan based on your goals, experience level, equipment, and medical conditions.
+              Let our AI create a personalized plan based on your goals, experience level, and equipment.
             </p>
           </div>
 

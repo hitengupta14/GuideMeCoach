@@ -3,6 +3,7 @@ import { db } from '@/db'
 import { exercises, workoutSessions, workoutSets } from '@/db/schema'
 import { and, eq, asc } from 'drizzle-orm'
 import { verifySession } from '@/lib/auth-helpers'
+import { firstIssue, setInput } from '@/lib/workout-input'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,13 +16,10 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json()
-    const { sessionId, exerciseId, setNumber, completedReps, weight, rpe, notes, isWarmup } = body as {
+    const { sessionId, exerciseId, setNumber, notes, isWarmup } = body as {
       sessionId?: string
       exerciseId?: string
       setNumber?: number
-      completedReps?: number
-      weight?: number
-      rpe?: number
       notes?: string
       isWarmup?: boolean
     }
@@ -33,9 +31,15 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    if (!Number.isFinite(setNumber) || setNumber < 1) {
+    if (!Number.isInteger(setNumber) || setNumber < 1) {
       return NextResponse.json({ error: 'setNumber must be >= 1' }, { status: 400 })
     }
+
+    const numbers = setInput.safeParse(body)
+    if (!numbers.success) {
+      return NextResponse.json({ error: firstIssue(numbers.error) }, { status: 400 })
+    }
+    const { weight, rpe, completedReps } = numbers.data
 
     // Ownership check: session must belong to the authenticated user.
     const session = await db
@@ -59,18 +63,18 @@ export async function POST(request: NextRequest) {
         exerciseId,
         isWarmup: warmup,
         setNumber,
-        completedReps: typeof completedReps === 'number' ? completedReps : undefined,
-        weight: typeof weight === 'number' ? weight : undefined,
-        rpe: typeof rpe === 'number' ? rpe : undefined,
+        completedReps,
+        weight,
+        rpe,
         notes: typeof notes === 'string' ? notes : undefined,
         performedAt: new Date(),
       })
       .onConflictDoUpdate({
         target: [workoutSets.sessionId, workoutSets.exerciseId, workoutSets.isWarmup, workoutSets.setNumber],
         set: {
-          completedReps: typeof completedReps === 'number' ? completedReps : undefined,
-          weight: typeof weight === 'number' ? weight : undefined,
-          rpe: typeof rpe === 'number' ? rpe : undefined,
+          completedReps,
+          weight,
+          rpe,
           notes: typeof notes === 'string' ? notes : undefined,
           performedAt: new Date(),
         },

@@ -7,6 +7,7 @@ import { decidePricing } from '@/lib/pricing';
 import { verifySession } from '@/lib/auth-helpers';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 import { logger } from '@/lib/logger';
+import { recordPaymentOrder } from '@/lib/payments';
 
 /**
  * Detect user's country from request headers
@@ -107,6 +108,20 @@ export const POST = withApiTelemetry(
           displayRegion: typeof displayRegion === 'string' ? displayRegion : '',
         }
       )
+
+      // Must be saved before checkout opens: activation checks the payment against this record.
+      await recordPaymentOrder({
+        userId,
+        razorpayOrderId: order.orderId,
+        planType: planType as PlanType,
+        amountPaise: decision.amountPaise,
+        currency: decision.currency,
+        metadata: {
+          tier: decision.tier,
+          pricingReason: decision.reason,
+          displayRegion: typeof displayRegion === 'string' ? displayRegion : undefined,
+        },
+      })
 
       const plan = RAZORPAY_PLANS[planType as PlanType]
 

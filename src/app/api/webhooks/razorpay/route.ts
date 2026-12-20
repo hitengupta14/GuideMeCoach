@@ -1,24 +1,26 @@
+import { createHash } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/db'
-import { entitlements, users, subscriptionHistory } from '@/db/schema'
-import { payments } from '@/db/schema-mobile'
+import { entitlements, users } from '@/db/schema'
+import { paymentWebhookEvents } from '@/db/schema-mobile'
 import { eq, sql } from 'drizzle-orm'
 import { verifyWebhookSignature } from '@/lib/razorpay'
-import { sendPaymentSuccessEmail } from '@/lib/email'
 import { logger } from '@/lib/logger'
-import type { PricingTier } from '@/lib/pricing'
 import { withApiTelemetry } from '@/lib/api-telemetry'
 import { isEntitlementsAvailable } from '@/lib/entitlements'
+import { activatePayment, razorpayGateway, type RazorpayPayment } from '@/lib/payments'
 
 /**
  * Razorpay Webhook Handler
- * Handles subscription events: payment.authorized, subscription.activated, subscription.cancelled, etc.
+ * Grants access for captured payments only; see `src/lib/payments.ts`.
  * 
  * Configure webhook URL in Razorpay Dashboard:
  * URL: https://yourdomain.com/api/webhooks/razorpay
- * Events: payment.authorized, payment.failed, subscription.activated, subscription.cancelled
+ * Events: payment.captured, order.paid, payment.authorized, payment.failed
  */
 export const dynamic = 'force-dynamic'
+
+type Outcome = { status: 'processed' | 'ignored' | 'rejected'; reason?: string }
 
 export const POST = withApiTelemetry(
   async (req: NextRequest) => {
@@ -32,10 +34,7 @@ export const POST = withApiTelemetry(
       )
     }
 
-    // Verify webhook signature
-    const isValid = verifyWebhookSignature(body, signature)
-
-    if (!isValid) {
+    if (!verifyWebhookSignature(body, signature)) {
       logger.warn('Invalid Razorpay webhook signature')
       return NextResponse.json(
         { success: false, error: 'Invalid signature' },
@@ -44,266 +43,113 @@ export const POST = withApiTelemetry(
     }
 
     const event = JSON.parse(body)
-    const eventType = event.event
+    const eventType = String(event.event)
+    const payment = event.payload?.payment?.entity as RazorpayPayment | undefined
+    // Razorpay repeats the same id when it retries a delivery.
+    const eventId =
+      req.headers.get('x-razorpay-event-id') || createHash('sha256').update(body).digest('hex')
 
-    logger.info('Razorpay webhook received', { eventType })
+    // Save the event first, so a failure below leaves a record that can be replayed.
+    const [record] = await db
+      .insert(paymentWebhookEvents)
+      .values({
+        eventId,
+        eventType,
+        attempts: 1,
+        razorpayOrderId: payment?.order_id,
+        razorpayPaymentId: payment?.id,
+      })
+      .onConflictDoUpdate({
+        target: paymentWebhookEvents.eventId,
+        set: { attempts: sql`${paymentWebhookEvents.attempts} + 1` },
+      })
+      .returning()
 
-    switch (eventType) {
-      case 'payment.authorized':
-      case 'payment.captured':
-        await handlePaymentSuccess(event.payload.payment.entity)
-        break
-
-      case 'payment.failed':
-        await handlePaymentFailed(event.payload.payment.entity)
-        break
-
-      case 'subscription.activated':
-        await handleSubscriptionActivated(event.payload.subscription.entity)
-        break
-
-      case 'subscription.cancelled':
-      case 'subscription.completed':
-        await handleSubscriptionCancelled(event.payload.subscription.entity)
-        break
-
-      case 'subscription.charged':
-        // Treat recurring subscription charges as successful payments too.
-        await handlePaymentSuccess(event.payload.payment.entity)
-        break
-
-      default:
-        logger.info('Razorpay webhook unhandled', { eventType })
+    if (record.status === 'processed' || record.status === 'ignored') {
+      return NextResponse.json({ success: true, received: true, duplicate: true })
     }
 
-    return NextResponse.json({ success: true, received: true })
+    logger.info('Razorpay webhook received', { eventType, eventId })
+
+    try {
+      const outcome = await handleEvent(eventType, event.payload, payment)
+      await saveOutcome(record.id, outcome.status, outcome.reason)
+      if (outcome.status === 'rejected') {
+        // A retry cannot fix this, so accept the delivery and alert a person instead.
+        logger.error('Razorpay webhook needs attention', new Error(outcome.reason), {
+          eventId,
+          eventType,
+          razorpayPaymentId: payment?.id,
+        })
+      }
+      return NextResponse.json({ success: true, received: true })
+    } catch (error) {
+      logger.error('Razorpay webhook failed; Razorpay will retry', error, {
+        eventId,
+        eventType,
+        razorpayPaymentId: payment?.id,
+      })
+      await saveOutcome(record.id, 'failed', String((error as Error)?.message ?? error)).catch(
+        () => {}
+      )
+      return NextResponse.json({ success: false, error: 'Processing failed' }, { status: 500 })
+    }
   },
   { name: 'webhooks.razorpay', includeUserId: false }
 )
 
-function addSubscriptionDuration(from: Date, planType: string | undefined): Date {
-  const next = new Date(from)
-  if (planType === 'premium-yearly') {
-    next.setFullYear(next.getFullYear() + 1)
-  } else {
-    // Default to monthly if unknown.
-    next.setMonth(next.getMonth() + 1)
-  }
-  return next
+async function saveOutcome(id: string, status: Outcome['status'] | 'failed', reason?: string) {
+  await db
+    .update(paymentWebhookEvents)
+    .set({ status, reason: reason?.slice(0, 500) ?? null, processedAt: new Date() })
+    .where(eq(paymentWebhookEvents.id, id))
 }
 
-async function handlePaymentSuccess(payment: any) {
-  const razorpayPaymentId: string | undefined = payment?.id
-  const razorpayOrderId: string | undefined = payment?.order_id
-  const userId: string | undefined = payment?.notes?.userId
-  const planType: string | undefined = payment?.notes?.planType
-  const tier = payment?.notes?.tier as PricingTier | undefined
-  const pricingReason: string | undefined = payment?.notes?.pricingReason
-  const displayRegion: string | undefined = payment?.notes?.displayRegion
-
-  if (!userId || !razorpayPaymentId) {
-    logger.warn('Razorpay payment missing userId/paymentId; skipping', {
-      hasUserId: Boolean(userId),
-      hasPaymentId: Boolean(razorpayPaymentId),
-    })
-    return
-  }
-
-  const now = new Date()
-
-  const inferredCountry =
-    payment?.card?.issuer_country || (payment?.method === 'upi' ? 'IN' : null)
-  const detectedCountry = inferredCountry
-    ? String(inferredCountry).toUpperCase()
-    : 'UNKNOWN'
-
-  const mismatchAttempt =
-    displayRegion && tier ? String(displayRegion) !== String(tier) : false
-
-  try {
-    const entitlementsAvailable = await isEntitlementsAvailable()
-
-    const result = await db.transaction(async (tx) => {
-      // Deduplicate by Razorpay payment id.
-      const inserted = await tx
-        .insert(payments)
-        .values({
-          userId,
-          provider: 'razorpay',
-          razorpayPaymentId,
-          razorpayOrderId,
-          amount: payment?.amount?.toString?.() ?? '0',
-          currency: payment?.currency || 'INR',
-          status: 'succeeded',
-          description: `Razorpay payment (${planType || 'premium'})`,
-          metadata: {
-            planType,
-            tier,
-            pricingReason,
-            displayRegion,
-            pricingMismatchAttempt: mismatchAttempt,
-          },
-          detectedCountry: detectedCountry !== 'UNKNOWN' ? detectedCountry : undefined,
-          chargedCurrency: payment?.currency || 'INR',
-          chargedAmount:
-            typeof payment?.amount === 'number'
-              ? (payment.amount / 100).toFixed(2)
-              : undefined,
-        })
-        .onConflictDoNothing({ target: payments.razorpayPaymentId })
-        .returning({ id: payments.id })
-
-      if (inserted.length === 0) {
-        // Already processed (or missing unique constraint migration).
-        return { applied: false as const }
-      }
-
-      const [user] = await tx
-        .select({
-          isPremium: users.isPremium,
-          subscriptionEndsAt: users.subscriptionEndsAt,
-          pendingPlanType: users.pendingPlanType,
-          pendingPlanStartsAt: users.pendingPlanStartsAt,
-          billingCountry: users.billingCountry,
-          pricingTier: users.pricingTier,
-          email: users.email,
-          name: users.name,
-        })
-        .from(users)
-        .where(eq(users.id, userId))
-        .limit(1)
-
-      if (!user) {
-        throw new Error('User not found for Razorpay payment')
-      }
-
-      const hadActiveSubscription =
-        Boolean(user.isPremium) &&
-        Boolean(user.subscriptionEndsAt) &&
-        (user.subscriptionEndsAt as Date).getTime() > now.getTime()
-
-      const baseDate = hadActiveSubscription && user.subscriptionEndsAt
-        ? user.subscriptionEndsAt
-        : now
-
-      const nextEndsAt = addSubscriptionDuration(baseDate, planType)
-
-      if (entitlementsAvailable) {
-        // Canonical: premium entitlement (do not shorten).
-        await tx
-          .insert(entitlements)
-          .values({
-            userId,
-            feature: 'premium',
-            source: 'razorpay_webhook',
-            startsAt: now,
-            endsAt: nextEndsAt,
-            metadata: {
-              planType: planType === 'premium-yearly' ? 'premium-yearly' : 'premium',
-              provider: 'razorpay',
-              razorpayPaymentId,
-              razorpayOrderId,
-              tier,
-              pricingReason,
-              displayRegion,
-              pricingMismatchAttempt: mismatchAttempt,
-            },
-            createdAt: now,
-            updatedAt: now,
-          })
-          .onConflictDoUpdate({
-            target: [entitlements.userId, entitlements.feature],
-            set: {
-              source: 'razorpay_webhook',
-              startsAt: now,
-              endsAt: sql`CASE
-                WHEN ${entitlements.endsAt} IS NULL THEN NULL
-                WHEN ${entitlements.endsAt} < ${nextEndsAt} THEN ${nextEndsAt}
-                ELSE ${entitlements.endsAt}
-              END`,
-              metadata: {
-                planType: planType === 'premium-yearly' ? 'premium-yearly' : 'premium',
-                provider: 'razorpay',
-                razorpayPaymentId,
-                razorpayOrderId,
-                tier,
-                pricingReason,
-                displayRegion,
-                pricingMismatchAttempt: mismatchAttempt,
-              },
-              updatedAt: sql`now()`,
-            },
-          })
-      }
-
-      // Lock pricing tier after first successful payment.
-      const updateData: any = {
-        isPremium: true,
-        subscriptionEndsAt: nextEndsAt,
-        pendingPlanType: null,
-        pendingPlanStartsAt: null,
-        updatedAt: now,
-      }
-      if (!user.billingCountry && detectedCountry !== 'UNKNOWN') {
-        updateData.billingCountry = detectedCountry
-      }
-      if (!user.pricingTier && tier) {
-        updateData.pricingTier = tier
-      }
-
-      await tx.update(users).set(updateData).where(eq(users.id, userId))
-
-      await tx.insert(subscriptionHistory).values({
-        userId,
-        action: hadActiveSubscription ? 'renewed' : 'purchased',
-        startDate: now,
-        endDate: nextEndsAt,
-        planName: planType || null,
-        amount: typeof payment?.amount === 'number' ? payment.amount : null,
-        currency: payment?.currency || 'INR',
-        razorpayOrderId: razorpayOrderId,
-        notes: 'Razorpay webhook: payment success',
-      })
-
-      return {
-        applied: true as const,
-        subscriptionEndsAt: nextEndsAt,
-        email: user.email,
-        name: user.name,
-        amountPaise: typeof payment?.amount === 'number' ? payment.amount : 0,
-        planType: planType === 'premium-yearly' ? ('premium-yearly' as const) : ('premium' as const),
-      }
-    })
-
-    if (result.applied) {
-      await sendPaymentSuccessEmail({
-        email: result.email,
-        name: result.name || 'User',
-        planType: result.planType,
-        amount: result.amountPaise,
-        subscriptionEndsAt: result.subscriptionEndsAt.toISOString(),
-      })
-      logger.info('Razorpay payment applied', {
-        userId,
-        razorpayPaymentId,
-        planType: result.planType,
-      })
+async function handleEvent(
+  eventType: string,
+  payload: any,
+  payment: RazorpayPayment | undefined
+): Promise<Outcome> {
+  switch (eventType) {
+    case 'payment.authorized': {
+      // Authorized money is only reserved. Ask Razorpay whether it has been captured since.
+      if (!payment?.id) return { status: 'rejected', reason: 'Event has no payment' }
+      return applyPayment(await razorpayGateway.fetchPayment(payment.id))
     }
-  } catch (error) {
-    logger.error('Failed to process Razorpay payment', error as Error, {
-      userId,
-      razorpayPaymentId,
-    })
+
+    case 'payment.captured':
+    case 'order.paid':
+    case 'subscription.charged':
+      if (!payment) return { status: 'rejected', reason: 'Event has no payment' }
+      return applyPayment(payment)
+
+    case 'payment.failed':
+      return {
+        status: 'ignored',
+        reason: payload?.payment?.entity?.error_description || 'Payment failed',
+      }
+
+    case 'subscription.activated':
+      await handleSubscriptionActivated(payload.subscription.entity)
+      return { status: 'processed' }
+
+    case 'subscription.cancelled':
+    case 'subscription.completed':
+      await handleSubscriptionCancelled(payload.subscription.entity)
+      return { status: 'processed' }
+
+    default:
+      return { status: 'ignored', reason: 'Event type is not used' }
   }
 }
 
-async function handlePaymentFailed(payment: any) {
-  const userId = payment?.notes?.userId
-  logger.info('Razorpay payment failed', {
-    userId: userId || 'unknown',
-    razorpayPaymentId: payment?.id,
-    orderId: payment?.order_id,
-  })
+async function applyPayment(payment: RazorpayPayment): Promise<Outcome> {
+  const result = await activatePayment(payment)
+  if (result.outcome === 'rejected') return { status: 'rejected', reason: result.reason }
+  if (result.outcome === 'not_captured') {
+    return { status: 'ignored', reason: 'Payment is not captured yet' }
+  }
+  return { status: 'processed' }
 }
 
 async function handleSubscriptionActivated(subscription: any) {

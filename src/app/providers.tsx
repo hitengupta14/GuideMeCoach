@@ -2,7 +2,9 @@
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useState } from 'react'
+import { Toaster } from 'react-hot-toast'
 import { ThemeProvider } from '@/components/ThemeProvider'
+import { ErrorReporting } from '@/components/ErrorReporting'
 import { PlanProvider } from '@/context/PlanContext'
 
 export function Providers({ children }: { children: React.ReactNode }) {
@@ -24,6 +26,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <QueryClientProvider client={queryClient}>
         <PlanProvider>
           {children}
+          <ErrorReporting />
+          <Toaster
+            position="top-center"
+            toastOptions={{ className: '!bg-white !text-gray-900 dark:!bg-gray-800 dark:!text-white' }}
+          />
         </PlanProvider>
       </QueryClientProvider>
     </ThemeProvider>

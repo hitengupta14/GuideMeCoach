@@ -93,7 +93,7 @@ export default function UpgradeModal({
               ₹299<span className="text-lg text-gray-600 dark:text-gray-400">/month</span>
             </p>
             <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-              7 days free trial • Cancel anytime
+              One payment, no automatic renewal
             </p>
           </div>
 

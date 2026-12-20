@@ -265,11 +265,11 @@ export default function UpgradeModal({ visible, feature, onClose }: UpgradeModal
               <View style={styles.trustBadges}>
                 <View style={styles.trustBadge}>
                   <MaterialCommunityIcons name="shield-check" size={16} color="#10B981" />
-                  <Text style={styles.trustBadgeText}>7-day trial</Text>
+                  <Text style={styles.trustBadgeText}>One payment</Text>
                 </View>
                 <View style={styles.trustBadge}>
                   <MaterialCommunityIcons name="close-circle" size={16} color="#10B981" />
-                  <Text style={styles.trustBadgeText}>Cancel anytime</Text>
+                  <Text style={styles.trustBadgeText}>No auto-renewal</Text>
                 </View>
                 <View style={styles.trustBadge}>
                   <MaterialCommunityIcons name="shield-star" size={16} color="#10B981" />

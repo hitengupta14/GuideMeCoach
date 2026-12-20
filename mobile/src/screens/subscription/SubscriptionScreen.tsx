@@ -62,7 +62,7 @@ export default function SubscriptionScreen({ navigation }: any) {
           color={colors.primary}
         />
         <Text style={[styles.infoText, { color: colors.textSecondary }]}>
-          Cancel anytime. No long-term commitment required.
+          One payment. It does not renew automatically.
         </Text>
       </View>
     </ScrollView>

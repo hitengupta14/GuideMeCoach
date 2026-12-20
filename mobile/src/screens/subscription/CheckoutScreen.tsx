@@ -516,11 +516,11 @@ export default function CheckoutScreen() {
                 size={32}
                 color="#10b981"
               />
-              <Text style={styles.trustBadgeText}>7-Day Free Trial</Text>
+              <Text style={styles.trustBadgeText}>One Payment</Text>
             </View>
             <View style={styles.trustBadge}>
               <MaterialCommunityIcons name="close-circle" size={32} color="#10b981" />
-              <Text style={styles.trustBadgeText}>Cancel Anytime</Text>
+              <Text style={styles.trustBadgeText}>No Auto-Renewal</Text>
             </View>
           </View>
         </View>
@@ -555,8 +555,7 @@ export default function CheckoutScreen() {
           <View style={styles.faqItem}>
             <Text style={styles.faqQuestion}>When will I be charged?</Text>
             <Text style={styles.faqAnswer}>
-              You get a 7-day free trial. Your first payment will be charged after the
-              trial ends. You can cancel anytime during the trial.
+              You pay the full price now, once. We never charge you again automatically.
             </Text>
           </View>
 
@@ -569,10 +568,10 @@ export default function CheckoutScreen() {
           </View>
 
           <View style={styles.faqItem}>
-            <Text style={styles.faqQuestion}>Can I cancel my subscription?</Text>
+            <Text style={styles.faqQuestion}>When does Premium end?</Text>
             <Text style={styles.faqAnswer}>
-              Yes, you can cancel anytime from your profile settings. You'll retain
-              access until the end of your billing period.
+              After one month or one year, depending on the plan you choose. Buy again whenever
+              you want to continue.
             </Text>
           </View>
 

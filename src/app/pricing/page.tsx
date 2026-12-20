@@ -44,7 +44,7 @@ const PRICING_PLANS = [
       'Priority support',
       'Ad-free experience',
     ],
-    cta: 'Start Free Trial',
+    cta: 'Get Premium',
     highlighted: true,
   },
   {
@@ -61,7 +61,7 @@ const PRICING_PLANS = [
       'Early access to new features',
       'Save up to 30% vs monthly',
     ],
-    cta: 'Start Free Trial',
+    cta: 'Get Premium',
     highlighted: false,
   },
 ]
@@ -170,7 +170,7 @@ function PricingContent() {
               </p>
               {subscriptionStatus.daysRemaining > 0 && (
                 <p className="text-green-700 dark:text-green-300 text-sm mt-2">
-                  Renews in {subscriptionStatus.daysRemaining} day{subscriptionStatus.daysRemaining !== 1 ? 's' : ''}
+                  Ends in {subscriptionStatus.daysRemaining} day{subscriptionStatus.daysRemaining !== 1 ? 's' : ''}
                 </p>
               )}
               {subscriptionStatus.pendingPlanType && (
@@ -195,7 +195,7 @@ function PricingContent() {
               Create a free account to upgrade anytime
             </h2>
             <p className="text-gray-600 dark:text-gray-400 mb-6">
-              You can browse pricing now. To start a trial or manage billing, you’ll need to sign in.
+              You can browse pricing now. To upgrade or manage billing, you’ll need to sign in.
             </p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <Link
@@ -377,8 +377,8 @@ function PricingContent() {
           <div className="grid md:grid-cols-2 gap-8">
             {[
               {
-                q: 'Can I cancel anytime?',
-                a: 'Yes! Cancel your subscription anytime without penalties. No long-term contracts.',
+                q: 'Will I be charged again?',
+                a: 'No. You pay once for one month or one year, and Premium ends on that date. We never charge you again automatically.',
               },
               {
                 q: 'Do you offer refunds?',
@@ -390,7 +390,7 @@ function PricingContent() {
               },
               {
                 q: 'Is there a free trial?',
-                a: 'Get 7 days free when you upgrade to Premium. No credit card required to start.',
+                a: 'No. You pay the full price when you upgrade, and Premium starts as soon as the payment is confirmed. You can use the free plan for as long as you like.',
               },
             ].map((faq, index) => (
               <div key={index}>

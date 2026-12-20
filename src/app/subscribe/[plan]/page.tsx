@@ -62,7 +62,6 @@ export default function SubscribePage() {
   const planParam = Array.isArray((params as any).plan) ? (params as any).plan?.[0] : (params as any).plan;
   const planKey = (planParam || "premium") as keyof typeof PLANS;
   const plan = PLANS[planKey] || PLANS.premium;
-  const billingFrequencyLabel = plan.period === "year" ? "yearly" : "monthly";
 
   const planType: PlanType = planKey === "premium-yearly" ? "premium-yearly" : "premium";
   const formatInrFromPaise = (paise: number) =>
@@ -315,7 +314,7 @@ export default function SubscribePage() {
           </button>
 
           <p className="text-center text-sm text-gray-600 dark:text-gray-400">
-            7-day free trial, then billed {billingFrequencyLabel}. Cancel anytime.
+            One payment for one {plan.period}. It does not renew automatically.
           </p>
         </div>
 
@@ -328,12 +327,10 @@ export default function SubscribePage() {
           <div className="space-y-6">
             <div>
               <h4 className="font-semibold text-gray-900 dark:text-white mb-2">
-                Can I cancel anytime?
+                Will I be charged again?
               </h4>
               <p className="text-gray-600 dark:text-gray-400">
-                Yes, you can cancel your subscription anytime from your account
-                settings. Your access will continue until the end of your
-                billing period.
+                No. You pay once for one month or one year, and Premium ends on that date. We never charge you again automatically.
               </p>
             </div>
 
@@ -342,8 +339,7 @@ export default function SubscribePage() {
 	                Is there a free trial?
 	              </h4>
 	              <p className="text-gray-600 dark:text-gray-400">
-	                Yes! You get a 7-day free trial. After that, you'll be charged
-	                {billingFrequencyLabel} unless you cancel.
+	                No. You pay the full price when you upgrade, and Premium starts as soon as the payment is confirmed. You can use the free plan for as long as you like.
 	              </p>
 	            </div>
 
