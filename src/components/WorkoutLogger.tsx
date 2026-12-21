@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { ArrowLeftRight, CloudOff, RefreshCw, Timer } from 'lucide-react'
 import { csrfFetch } from '@/lib/csrf-client'
+import { useSubscriptionStatus } from '@/hooks/useSubscriptionStatus'
+import { useNavFocus } from '@/components/nav/focus'
+import { cn } from '@/lib/cn'
+import { Button, Dialog, ErrorState, Field, Notice, Skeleton, StatusPill, TextInput, useConfirm } from '@/components/ui'
 
 const QUEUE_KEY = 'workoutSyncQueue:v1'
 const LOCAL_SUMMARY_KEY_PREFIX = 'workoutLocalSummary:v1:'
@@ -19,6 +24,8 @@ interface WorkoutLoggerProps {
   planExercises: PlannedExercise[]
   dayName?: string
   planId?: string
+  /** Called after the person discards the workout, so the page can go back to choosing. */
+  onDiscarded?: () => void
 }
 
 type SetEntry = {
@@ -39,8 +46,15 @@ function formatSeconds(seconds: number) {
   return `${m}:${String(s).padStart(2, '0')}`
 }
 
-export default function WorkoutLogger({ planExercises, dayName, planId }: WorkoutLoggerProps) {
+export default function WorkoutLogger({ planExercises, dayName, planId, onDiscarded }: WorkoutLoggerProps) {
   const router = useRouter()
+  const confirm = useConfirm()
+  const { isPremium } = useSubscriptionStatus()
+  // Navigation steps aside while a workout is open, so a stray tap cannot leave it.
+  useNavFocus(true)
+  const [setError, setSetError] = useState<{ index: number; message: string } | null>(null)
+  const [swapError, setSwapError] = useState<string | null>(null)
+  const [discarding, setDiscarding] = useState(false)
   const [sessionId, setSessionId] = useState<string | null>(null)
   const [sessionError, setSessionError] = useState<string | null>(null)
   const [currentExerciseIndex, setCurrentExerciseIndex] = useState(0)
@@ -421,16 +435,15 @@ export default function WorkoutLogger({ planExercises, dayName, planId }: Workou
     ].filter((s) => s.weight > 0)
   }, [workingWeight])
 
-  const addWarmupSets = () => {
+  const addWarmupSets = async () => {
     if (!warmupSuggestions.length) return
+    if (currentSets.some((s) => s.isWarmup)) {
+      const ok = await confirm({ title: 'Replace your warm-up sets?', body: 'The warm-up sets for this exercise are replaced with the suggested ones.', confirmLabel: 'Replace warm-up sets' })
+      if (!ok) return
+    }
     setExerciseSets((prev) => {
       const next = prev.map((arr) => arr.slice())
       const existing = next[currentExerciseIndex] || []
-      const hasExistingWarmups = existing.some((s) => s.isWarmup)
-      if (hasExistingWarmups) {
-        const ok = confirm('Replace existing warm-up sets for this exercise?')
-        if (!ok) return prev
-      }
 
       const working = existing.filter((s) => !s.isWarmup)
       const warmups: SetEntry[] = warmupSuggestions.map((s) => ({
@@ -492,22 +505,23 @@ export default function WorkoutLogger({ planExercises, dayName, planId }: Workou
     if (!set) return
 
     const repsNum = Number(set.reps)
-    if (!Number.isFinite(repsNum) || repsNum < 0) {
-      alert('Enter reps as a number (0 or more).')
+    if (set.reps.trim() === '' || !Number.isFinite(repsNum) || repsNum < 0) {
+      setSetError({ index: setIdx, message: 'Enter the reps you did, as a number.' })
       return
     }
 
     const weightNum = set.weight === '' ? undefined : Number(set.weight)
     if (set.weight !== '' && (!Number.isFinite(weightNum) || (weightNum as number) < 0)) {
-      alert('Enter weight as a number (0 or more).')
+      setSetError({ index: setIdx, message: 'Enter the weight as a number of kg, or leave it empty.' })
       return
     }
 
     const rpeNum = set.rpe === '' ? undefined : Number(set.rpe)
     if (set.rpe !== '' && (!Number.isFinite(rpeNum) || (rpeNum as number) < 1 || (rpeNum as number) > 10)) {
-      alert('RPE must be between 1 and 10.')
+      setSetError({ index: setIdx, message: 'Effort (RPE) is a number from 1 to 10, or leave it empty.' })
       return
     }
+    setSetError(null)
 
     const payload = {
       sessionId,
@@ -565,7 +579,7 @@ export default function WorkoutLogger({ planExercises, dayName, planId }: Workou
         return
       }
 
-      alert(e instanceof Error ? e.message : 'Failed to save set')
+      setSetError({ index: setIdx, message: 'This set was not saved. Check the numbers and try again.' })
       markSaving(setIdx, false)
     }
   }
@@ -630,7 +644,7 @@ export default function WorkoutLogger({ planExercises, dayName, planId }: Workou
     if (!sessionId) return
     const anyDone = currentSets.some((s) => (s.saved || s.pending) && !s.isWarmup)
     if (!anyDone) {
-      const ok = confirm('You have not saved any sets for this exercise. Skip it?')
+      const ok = await confirm({ title: 'Skip this exercise?', body: 'No sets are saved for it.', confirmLabel: 'Skip exercise' })
       if (!ok) return
     }
 
@@ -651,8 +665,37 @@ export default function WorkoutLogger({ planExercises, dayName, planId }: Workou
     }
   }
 
-  const finishWorkout = async () => {
+  const discardWorkout = async () => {
     if (!sessionId) return
+    const ok = await confirm({
+      title: 'Discard this workout?',
+      body: 'It will not count toward your streak or progress. Sets already saved stay in your history.',
+      confirmLabel: 'Discard workout',
+      danger: true,
+    })
+    if (!ok) return
+    setDiscarding(true)
+    const url = `/api/workouts/sessions/${sessionId}`
+    const payload = { status: 'abandoned' }
+    try {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        enqueueRequest(url, 'PUT', payload)
+      } else {
+        await flushQueue()
+        const res = await csrfFetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+        if (!res.ok) enqueueRequest(url, 'PUT', payload)
+      }
+    } catch {
+      enqueueRequest(url, 'PUT', payload)
+    } finally {
+      setDiscarding(false)
+    }
+    if (onDiscarded) onDiscarded()
+    else router.push('/workouts')
+  }
+
+  const finishWorkout = async () => {
+    if (!sessionId || finishingWorkout) return
 
     const duration = Math.round((Date.now() - sessionStartTime.getTime()) / 60000)
     const completedAtIso = new Date().toISOString()
@@ -709,6 +752,7 @@ export default function WorkoutLogger({ planExercises, dayName, planId }: Workou
     try {
       setSwapOpen(true)
       setSwapLoading(true)
+      setSwapError(null)
       setSwapOptions([])
 
       const res = await fetch(`/api/workouts/swap-options?exerciseId=${encodeURIComponent(currentExercise.exerciseId)}`, {
@@ -720,8 +764,7 @@ export default function WorkoutLogger({ planExercises, dayName, planId }: Workou
       const options = Array.isArray(data?.options) ? data.options : []
       setSwapOptions(options)
     } catch (e) {
-      alert(e instanceof Error ? e.message : 'Failed to load alternatives')
-      setSwapOpen(false)
+      setSwapError(e instanceof Error ? e.message : 'Alternatives could not be loaded.')
     } finally {
       setSwapLoading(false)
     }
@@ -792,482 +835,340 @@ export default function WorkoutLogger({ planExercises, dayName, planId }: Workou
 
   if (sessionError && !sessionId) {
     return (
-      <div className="max-w-xl mx-auto p-6 bg-white rounded-lg shadow-lg text-center">
-        <div className="text-xl font-bold text-gray-900">Couldn’t start your workout</div>
-        <div className="text-sm text-red-700 mt-2">{sessionError}</div>
-        <div className="mt-6 flex justify-center gap-3">
-          <button
-            onClick={() => window.location.reload()}
-            className="px-4 py-2 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700"
-          >
-            Retry
-          </button>
-          <button
-            onClick={() => router.back()}
-            className="px-4 py-2 bg-gray-100 text-gray-800 rounded-lg font-semibold hover:bg-gray-200"
-          >
-            Back
-          </button>
-        </div>
-      </div>
+      <ErrorState title="Your workout could not start" onRetry={() => window.location.reload()}>
+        {sessionError}
+      </ErrorState>
     )
   }
 
   if (!sessionId) {
-    return <div className="text-center py-8">Starting workout…</div>
+    return (
+      <div className="space-y-3" aria-busy="true">
+        <p role="status" className="text-muted">Starting your workout…</p>
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-48 w-full" />
+      </div>
+    )
   }
 
   if (!currentExercise) {
-    return <div className="text-center py-8">No exercises in this workout.</div>
+    return <Notice tone="info">This workout has no exercises.</Notice>
+  }
+
+  const isLastExercise = currentExerciseIndex === workoutExercises.length - 1
+  const elapsedMinutes = Math.round((now - sessionStartTime.getTime()) / 60000)
+
+  const renderSet = (set: SetEntry) => {
+    const setIdx = currentSets.findIndex((s) => s.isWarmup === set.isWarmup && s.setNumber === set.setNumber)
+    const done = set.saved || set.pending
+    const label = set.isWarmup ? `Warm-up ${set.setNumber}` : `Set ${set.setNumber}`
+    const error = setError?.index === setIdx ? setError.message : null
+    return (
+      <li
+        key={`${set.isWarmup ? 'w' : 's'}-${set.setNumber}`}
+        className={cn('rounded-panel border p-4', done ? 'border-success/50 bg-success/5' : 'border-line bg-surface')}
+      >
+        <fieldset>
+          <legend className="mb-3 flex w-full items-center justify-between gap-3">
+            <span className="font-display text-base font-bold text-fg">{label}</span>
+            {set.pending ? (
+              <StatusPill tone="caution">Waiting to sync</StatusPill>
+            ) : set.saved ? (
+              <StatusPill tone="success">Saved</StatusPill>
+            ) : null}
+          </legend>
+          <div className="grid grid-cols-3 gap-3">
+            <Field label="Reps">
+              <TextInput
+                type="number"
+                inputMode="numeric"
+                min={0}
+                value={set.reps}
+                onChange={(e) => updateSet(setIdx, 'reps', e.target.value)}
+                aria-invalid={error?.includes('reps') || undefined}
+              />
+            </Field>
+            <Field label="Weight">
+              <TextInput
+                type="number"
+                min={0}
+                step={0.5}
+                unit="kg"
+                value={set.weight}
+                onChange={(e) => updateSet(setIdx, 'weight', e.target.value)}
+                aria-invalid={error?.includes('weight') || undefined}
+              />
+            </Field>
+            <Field label="Effort, 1–10">
+              <TextInput
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={10}
+                value={set.rpe}
+                onChange={(e) => updateSet(setIdx, 'rpe', e.target.value)}
+                aria-invalid={error?.includes('RPE') || undefined}
+              />
+            </Field>
+          </div>
+          <details className="mt-3 group" open={set.notes !== '' && set.notes !== 'Warm-up' ? true : undefined}>
+            <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-muted hover:text-fg">
+              Add a note
+            </summary>
+            <Field label={`Note for ${label.toLowerCase()}`}>
+              <TextInput value={set.notes} onChange={(e) => updateSet(setIdx, 'notes', e.target.value)} />
+            </Field>
+          </details>
+          {error && (
+            <Notice tone="danger" live className="mt-3">
+              {error}
+            </Notice>
+          )}
+          <Button
+            className="mt-3"
+            fullWidth
+            variant={done ? 'secondary' : 'primary'}
+            loading={set.saving}
+            onClick={() => saveSet(setIdx)}
+          >
+            {done ? `Update ${label.toLowerCase()}` : `Save ${label.toLowerCase()}`}
+          </Button>
+        </fieldset>
+      </li>
+    )
   }
 
   return (
-    <div className="max-w-3xl mx-auto p-6 bg-white rounded-lg shadow-lg">
-      {finishingWorkout ? (
-        <div className="mb-4 rounded-lg border border-indigo-200 bg-indigo-50 p-3">
-          <div className="text-sm font-semibold text-indigo-900">Finishing workout…</div>
-          <div className="text-xs text-indigo-800 mt-1">Syncing your data before you see the summary.</div>
-        </div>
-      ) : null}
-
-      {!isOnline || pendingSyncCount > 0 ? (
-        <div
-          className={`mb-4 rounded-lg border p-3 ${
-            !isOnline ? 'bg-yellow-50 border-yellow-200' : 'bg-blue-50 border-blue-200'
-          }`}
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <div className="text-sm font-semibold text-gray-900">
-                {!isOnline ? 'Offline mode' : 'Pending sync'}
-              </div>
-              <div className="text-xs text-gray-700 mt-1">
-                {!isOnline
-                  ? 'You can keep logging. We’ll sync automatically when you’re back online.'
-                  : `${pendingSyncCount} item(s) waiting to sync.`}
-              </div>
-            </div>
-            <button
-              onClick={() => flushQueue()}
-              disabled={!isOnline || pendingSyncCount === 0}
-              className="px-3 py-2 bg-white border border-gray-300 rounded-lg text-xs font-semibold hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Sync now
-            </button>
-          </div>
-        </div>
-      ) : null}
-
-      <div className="mb-6">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-2xl font-bold">
+    <div className="space-y-5">
+      <header className="space-y-3">
+        <div className="flex items-center justify-between gap-3 text-sm text-muted">
+          <span className="tabular">
             Exercise {currentExerciseIndex + 1} of {workoutExercises.length}
-          </h2>
-          <span className="text-gray-500">
-            {Math.round((now - sessionStartTime.getTime()) / 60000)} min
           </span>
+          <span className="tabular">{elapsedMinutes} min</span>
         </div>
-        <div className="w-full bg-gray-200 rounded-full h-2">
-          <div
-            className="bg-indigo-600 h-2 rounded-full transition-all"
-            style={{ width: `${progressPct}%` }}
-          ></div>
+        <div
+          role="progressbar"
+          aria-label="Workout progress"
+          aria-valuemin={0}
+          aria-valuemax={workoutExercises.length}
+          aria-valuenow={currentExerciseIndex + 1}
+          className="h-1.5 w-full overflow-hidden rounded-full bg-raised"
+        >
+          <div className="h-full rounded-full bg-action-fill transition-all duration-panel" style={{ width: `${progressPct}%` }} />
         </div>
-      </div>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="font-display text-title text-fg">{currentExercise.exerciseName}</h1>
+            <p className="tabular mt-1 text-muted">
+              {currentExercise.sets} sets of {currentExercise.reps} reps. Rest {restTargetSeconds} s.
+            </p>
+          </div>
+          <Button variant="secondary" onClick={openSwap} icon={<ArrowLeftRight className="h-5 w-5" aria-hidden="true" />}>
+            Swap
+          </Button>
+        </div>
+      </header>
 
-      {/* Rest Timer */}
+      {finishingWorkout && (
+        <Notice tone="info" live title="Finishing your workout">
+          Saving everything before showing your summary.
+        </Notice>
+      )}
+
+      {(!isOnline || pendingSyncCount > 0) && (
+        <div className="flex flex-col gap-3 rounded-panel border border-caution/50 bg-caution/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex gap-3">
+            <CloudOff className="mt-0.5 h-5 w-5 shrink-0 text-caution" aria-hidden="true" />
+            <div role="status">
+              <p className="font-semibold text-fg">{!isOnline ? 'You are offline' : 'Waiting to sync'}</p>
+              <p className="text-sm text-fg">
+                {!isOnline
+                  ? 'Keep logging. Everything is saved on this device and sent when you are back online.'
+                  : `${pendingSyncCount} ${pendingSyncCount === 1 ? 'change is' : 'changes are'} waiting to be sent.`}
+              </p>
+            </div>
+          </div>
+          <Button
+            variant="secondary"
+            onClick={() => flushQueue()}
+            disabled={!isOnline || pendingSyncCount === 0}
+            icon={<RefreshCw className="h-5 w-5" aria-hidden="true" />}
+          >
+            Sync now
+          </Button>
+        </div>
+      )}
+
       {restRemaining !== null && (
-        <div className={`mb-6 rounded-lg border p-4 ${restRunning ? 'bg-indigo-50 border-indigo-200' : 'bg-gray-50 border-gray-200'}`}>
+        <section
+          aria-label="Rest timer"
+          className={cn('rounded-panel border p-4', restRunning ? 'border-action-fill bg-action-fill/10' : 'border-line bg-surface')}
+        >
           <div className="flex items-center justify-between gap-4">
-            <div>
-              <div className="text-sm font-semibold text-gray-900">Rest Timer</div>
-              <div className="text-2xl font-bold text-indigo-700">{formatSeconds(restRemaining)}</div>
-              <div className="text-xs text-gray-600">Target: {restTargetSeconds}s</div>
+            <div className="flex items-center gap-3">
+              <Timer className="h-6 w-6 text-action" aria-hidden="true" />
+              <div>
+                <p className="tabular font-display text-metric text-fg" aria-live="off">
+                  {formatSeconds(restRemaining)}
+                </p>
+                <p className="text-sm text-muted">
+                  {restRemaining === 0 ? 'Rest is over. Start your next set.' : `Rest. Target ${restTargetSeconds} s.`}
+                </p>
+              </div>
             </div>
             <div className="flex gap-2">
-              {restRunning ? (
-                <button
-                  onClick={() => setRestRunning(false)}
-                  className="px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-semibold hover:bg-gray-50"
-                >
-                  Pause
-                </button>
-              ) : (
-                <button
-                  onClick={() => setRestRunning(true)}
-                  className="px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-semibold hover:bg-gray-50"
-                >
-                  Resume
-                </button>
-              )}
-              <button
+              <Button variant="secondary" onClick={() => setRestRunning(!restRunning)}>
+                {restRunning ? 'Pause' : 'Resume'}
+              </Button>
+              <Button
+                variant="quiet"
                 onClick={() => {
                   setRestRunning(false)
                   setRestRemaining(null)
                 }}
-                className="px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-semibold hover:bg-gray-50"
               >
-                Skip
-              </button>
+                Skip rest
+              </Button>
             </div>
           </div>
-        </div>
+          {restRemaining === 0 && <span className="sr-only" role="status">Rest is over.</span>}
+        </section>
       )}
 
-      <div className="space-y-6">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h3 className="text-3xl font-bold text-gray-900 mb-1">{currentExercise.exerciseName}</h3>
-            <p className="text-sm text-gray-600">
-              Target: {currentExercise.sets} sets × {currentExercise.reps} reps • Rest {restTargetSeconds}s
-            </p>
-          </div>
-          <button
-            onClick={openSwap}
-            className="px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-semibold hover:bg-gray-50"
+      <section aria-labelledby="warmup-heading" className="rounded-panel bg-surface p-4">
+        <h2 id="warmup-heading" className="font-display text-base font-bold text-fg">
+          Warm-up
+        </h2>
+        <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
+          <Field
+            label="Your working weight"
+            hint="Optional. Used to suggest lighter warm-up sets."
+            className="flex-1"
           >
-            Swap
-          </button>
+            <TextInput
+              type="number"
+              min={0}
+              step={0.5}
+              unit="kg"
+              value={workingWeight}
+              onChange={(e) => {
+                const v = e.target.value
+                setWorkingWeights((prev) => {
+                  const next = prev.slice()
+                  next[currentExerciseIndex] = v
+                  return next
+                })
+              }}
+            />
+          </Field>
+          <Button variant="secondary" onClick={addWarmupSets} disabled={!warmupSuggestions.length}>
+            Add warm-up sets
+          </Button>
         </div>
-
-        {/* Warm-up Suggestions */}
-        <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
-          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
-            <div className="flex-1">
-              <label className="block text-xs font-semibold text-gray-700 mb-1">Working Weight (kg)</label>
-              <input
-                type="number"
-                min="0"
-                step="0.5"
-                value={workingWeight}
-                onChange={(e) => {
-                  const v = e.target.value
-                  setWorkingWeights((prev) => {
-                    const next = prev.slice()
-                    next[currentExerciseIndex] = v
-                    return next
-                  })
-                }}
-                className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                placeholder="Optional (used to suggest warm-up sets)"
-              />
-            </div>
-            <button
-              onClick={addWarmupSets}
-              disabled={!warmupSuggestions.length}
-              className="px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-semibold hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Add Warm-up Sets
-            </button>
-          </div>
-          {warmupSuggestions.length > 0 ? (
-            <div className="mt-3 text-xs text-gray-600">
-              Suggested warm-up:{' '}
-              {warmupSuggestions.map((s) => `${s.reps} reps @ ${s.weight}kg`).join(' • ')}
-            </div>
-          ) : (
-            <div className="mt-3 text-xs text-gray-500">
-              Tip: Enter a working weight to generate warm-up sets (keeps joints safer and performance higher).
-            </div>
-          )}
-        </div>
-
-        {/* Warm-up Sets */}
-        {warmupSets.length > 0 && (
-          <div className="space-y-3">
-            <div className="text-sm font-bold text-gray-900">Warm-up</div>
-            {warmupSets.map((set, idx) => {
-              const setIdx = currentSets.findIndex(
-                (s) => s.isWarmup && s.setNumber === set.setNumber
-              )
-              return (
-                <div
-                  key={`w-${set.setNumber}`}
-                  className="border border-gray-200 rounded-lg p-4 bg-amber-50"
-                >
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="font-semibold text-gray-900">Warm-up Set {set.setNumber}</div>
-                    {set.pending ? (
-                      <span className="text-xs font-semibold bg-yellow-100 text-yellow-800 px-2 py-1 rounded">
-                        Pending Sync
-                      </span>
-                    ) : set.saved ? (
-                      <span className="text-xs font-semibold bg-green-100 text-green-800 px-2 py-1 rounded">
-                        Saved
-                      </span>
-                    ) : null}
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-gray-700 mb-1">Reps</label>
-                      <input
-                        type="number"
-                        min="0"
-                        value={set.reps}
-                        onChange={(e) => updateSet(setIdx, 'reps', e.target.value)}
-                        className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-gray-700 mb-1">Weight (kg)</label>
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.5"
-                        value={set.weight}
-                        onChange={(e) => updateSet(setIdx, 'weight', e.target.value)}
-                        className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-gray-700 mb-1">RPE</label>
-                      <input
-                        type="number"
-                        min="1"
-                        max="10"
-                        value={set.rpe}
-                        onChange={(e) => updateSet(setIdx, 'rpe', e.target.value)}
-                        className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                        placeholder="optional"
-                      />
-                    </div>
-
-                    <div className="flex items-end">
-                      <button
-                        onClick={() => saveSet(setIdx)}
-                        disabled={set.saving}
-                        className="w-full px-4 py-2 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        {set.saving ? 'Saving…' : set.saved || set.pending ? 'Update' : 'Save'}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="mt-3">
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">Notes</label>
-                    <input
-                      type="text"
-                      value={set.notes}
-                      onChange={(e) => updateSet(setIdx, 'notes', e.target.value)}
-                      className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                      placeholder="optional"
-                    />
-                  </div>
-                </div>
-              )
-            })}
-          </div>
+        {warmupSuggestions.length > 0 && (
+          <p className="tabular mt-2 text-sm text-muted">
+            Suggested: {warmupSuggestions.map((s) => `${s.reps} reps at ${s.weight} kg`).join(', then ')}.
+          </p>
         )}
+      </section>
 
-        {/* Working Sets */}
-        <div className="space-y-3">
-          <div className="text-sm font-bold text-gray-900">Working Sets</div>
-          {workingSetsOnly.map((set) => {
-            const setIdx = currentSets.findIndex(
-              (s) => !s.isWarmup && s.setNumber === set.setNumber
-            )
-            return (
-              <div
-                key={`s-${set.setNumber}`}
-                className="border border-gray-200 rounded-lg p-4 bg-gray-50"
-              >
-                <div className="flex items-center justify-between mb-3">
-                  <div className="font-semibold text-gray-900">Set {set.setNumber}</div>
-                  {set.pending ? (
-                    <span className="text-xs font-semibold bg-yellow-100 text-yellow-800 px-2 py-1 rounded">
-                      Pending Sync
-                    </span>
-                  ) : set.saved ? (
-                    <span className="text-xs font-semibold bg-green-100 text-green-800 px-2 py-1 rounded">
-                      Saved
-                    </span>
-                  ) : null}
-                </div>
+      {warmupSets.length > 0 && <ol className="space-y-3">{warmupSets.map(renderSet)}</ol>}
 
-                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">Reps</label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={set.reps}
-                      onChange={(e) => updateSet(setIdx, 'reps', e.target.value)}
-                      className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                      placeholder="e.g. 10"
-                    />
-                  </div>
+      <section aria-labelledby="sets-heading">
+        <h2 id="sets-heading" className="sr-only">
+          Working sets
+        </h2>
+        <ol className="space-y-3">{workingSetsOnly.map(renderSet)}</ol>
+      </section>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">Weight (kg)</label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.5"
-                      value={set.weight}
-                      onChange={(e) => updateSet(setIdx, 'weight', e.target.value)}
-                      className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                      placeholder="optional"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">RPE</label>
-                    <input
-                      type="number"
-                      min="1"
-                      max="10"
-                      value={set.rpe}
-                      onChange={(e) => updateSet(setIdx, 'rpe', e.target.value)}
-                      className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                      placeholder="optional"
-                    />
-                  </div>
-
-                  <div className="flex items-end">
-                    <button
-                      onClick={() => saveSet(setIdx)}
-                      disabled={set.saving}
-                      className="w-full px-4 py-2 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {set.saving ? 'Saving…' : set.saved || set.pending ? 'Update' : 'Save'}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="mt-3">
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Notes</label>
-                  <input
-                    type="text"
-                    value={set.notes}
-                    onChange={(e) => updateSet(setIdx, 'notes', e.target.value)}
-                    className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                    placeholder="optional"
-                  />
-                </div>
-              </div>
-            )
-          })}
-        </div>
-
-        {/* Smart Suggestions */}
-        <div className="space-y-3">
-          <button
-            onClick={fetchNextSuggestions}
-            className="w-full bg-blue-50 text-blue-700 border border-blue-200 py-2 rounded-lg font-medium hover:bg-blue-100 transition-colors"
-          >
-            {suggestLoading ? 'Fetching suggestions…' : 'What should I do next?'}
-          </button>
-
+      {isPremium && (
+        <section className="space-y-3">
+          <Button variant="quiet" loading={suggestLoading} onClick={fetchNextSuggestions}>
+            What should I do next?
+          </Button>
           {suggestions && (
-            <div className="p-4 bg-indigo-50 border border-indigo-200 rounded-lg">
+            <div className="rounded-panel bg-surface p-4">
               {suggestions.nextSuggestions?.length > 0 && (
-                <div className="mb-3">
-                  <h4 className="font-bold text-gray-900 mb-2">Next Suggestions</h4>
-                  <ul className="space-y-2 text-sm">
+                <>
+                  <h3 className="font-display text-base font-bold text-fg">Try next</h3>
+                  <ul className="mt-2 space-y-2">
                     {suggestions.nextSuggestions.map((s: any, idx: number) => (
-                      <li key={idx} className="flex items-start gap-2">
-                        <span className="text-indigo-600">→</span>
-                        <div>
-                          <p className="font-medium text-gray-900">{s.exerciseName}</p>
-                          <p className="text-gray-700 text-xs">{s.reason}</p>
-                        </div>
+                      <li key={idx}>
+                        <p className="font-semibold text-fg">{s.exerciseName}</p>
+                        <p className="text-sm text-muted">{s.reason}</p>
                       </li>
                     ))}
                   </ul>
-                </div>
+                </>
               )}
-
               {suggestions.alternativeExercises?.length > 0 && (
-                <div>
-                  <h4 className="font-bold text-gray-900 mb-2">Equipment-based Alternatives</h4>
-                  <ul className="space-y-2 text-sm">
+                <>
+                  <h3 className="mt-4 font-display text-base font-bold text-fg">Swaps for your equipment</h3>
+                  <ul className="mt-2 space-y-2">
                     {suggestions.alternativeExercises.map((a: any, idx: number) => (
-                      <li key={idx} className="flex items-start gap-2">
-                        <span className="text-indigo-600">↔</span>
-                        <div>
-                          <p className="font-medium text-gray-900">{a.exerciseName}</p>
-                          <p className="text-gray-700 text-xs">
-                            Swap for: {a.swapFor} — {a.reason}
-                          </p>
-                        </div>
+                      <li key={idx}>
+                        <p className="font-semibold text-fg">
+                          {a.exerciseName} <span className="font-normal text-muted">instead of {a.swapFor}</span>
+                        </p>
+                        <p className="text-sm text-muted">{a.reason}</p>
                       </li>
                     ))}
                   </ul>
-                </div>
+                </>
               )}
+              <p className="mt-3 text-sm text-muted">Suggested by AI. Skip anything that hurts.</p>
             </div>
           )}
-        </div>
+        </section>
+      )}
 
-        <button
-          onClick={finishExercise}
-          className="w-full bg-indigo-600 text-white py-3 rounded-lg font-semibold hover:bg-indigo-700 transition-colors"
-        >
-          {currentExerciseIndex < workoutExercises.length - 1 ? 'Next Exercise' : 'Finish Workout'}
-          {!allWorkingSetsDone ? ' (can skip unsaved sets)' : ''}
-        </button>
+      <div className="sticky bottom-0 -mx-4 space-y-2 border-t border-line bg-canvas/95 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur">
+        <Button size="lg" fullWidth loading={finishingWorkout} onClick={finishExercise}>
+          {isLastExercise ? 'Finish workout' : 'Next exercise'}
+        </Button>
+        {!allWorkingSetsDone && (
+          <p className="text-center text-sm text-muted">Unsaved sets are skipped.</p>
+        )}
+        <Button variant="quiet" fullWidth loading={discarding} onClick={discardWorkout}>
+          Discard workout
+        </Button>
       </div>
 
-      {/* Swap Exercise Modal */}
-      {swapOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full max-h-[80vh] overflow-hidden flex flex-col">
-            <div className="p-4 border-b border-gray-200 flex items-center justify-between">
-              <div>
-                <h4 className="text-lg font-bold text-gray-900">Swap Exercise</h4>
-                <p className="text-sm text-gray-600">Choose an alternative that fits you better today.</p>
-              </div>
-              <button
-                onClick={() => setSwapOpen(false)}
-                className="text-2xl leading-none text-gray-600 hover:text-gray-900"
-                aria-label="Close"
-              >
-                
-              </button>
-            </div>
-
-            <div className="p-4 overflow-y-auto flex-1">
-              {swapLoading ? (
-                <div className="flex items-center justify-center py-10">
-                  <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-indigo-600"></div>
-                </div>
-              ) : swapOptions.length === 0 ? (
-                <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 text-gray-700">
-                  No alternatives found for this exercise yet.
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {swapOptions.map((alt) => (
-                    <button
-                      key={alt.alternativeId}
-                      onClick={() => applySwap({ alternativeId: alt.alternativeId, name: alt.name })}
-                      className="w-full text-left p-4 rounded-lg border border-gray-200 hover:border-indigo-400 hover:bg-indigo-50 transition"
-                    >
-                      <div className="flex items-start justify-between gap-4">
-                        <div>
-                          <div className="font-bold text-gray-900">{alt.name}</div>
-                          <div className="text-sm text-gray-600 mt-1">
-                            {alt.type} • {alt.difficulty}
-                          </div>
-                          {alt.equipment?.length ? (
-                            <div className="text-xs text-gray-500 mt-2">
-                              Equipment: {alt.equipment.join(', ')}
-                            </div>
-                          ) : null}
-                        </div>
-                        <div className="text-indigo-700 font-semibold">Swap →</div>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+      <Dialog
+        open={swapOpen}
+        onClose={() => setSwapOpen(false)}
+        title={`Swap ${currentExercise.exerciseName}`}
+        description="Pick an alternative that suits you today. Its sets start empty."
+      >
+        {swapLoading ? (
+          <div className="space-y-2" aria-busy="true">
+            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-16 w-full" />
           </div>
-        </div>
-      )}
+        ) : swapError ? (
+          <ErrorState onRetry={openSwap}>{swapError}</ErrorState>
+        ) : swapOptions.length === 0 ? (
+          <Notice tone="info">No alternatives are listed for this exercise yet.</Notice>
+        ) : (
+          <ul className="space-y-2">
+            {swapOptions.map((alt) => (
+              <li key={alt.alternativeId}>
+                <button
+                  type="button"
+                  onClick={() => applySwap({ alternativeId: alt.alternativeId, name: alt.name })}
+                  className="w-full rounded-control border border-line p-3 text-left hover:bg-raised"
+                >
+                  <p className="font-semibold text-fg">{alt.name}</p>
+                  <p className="mt-1 text-sm capitalize text-muted">
+                    {[alt.type?.replace(/_/g, ' '), alt.difficulty, alt.equipment?.join(', ')].filter(Boolean).join('. ')}
+                  </p>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Dialog>
     </div>
   )
 }

@@ -28,6 +28,8 @@ const config: Config = {
       },
     },
     extend: {
+      // A bare `border` or `divide-y` uses the theme's line colour, so it follows light and dark.
+      borderColor: { DEFAULT: 'rgb(var(--c-line))' },
       colors: {
         ...semanticColors,
         // Legacy scales: still used by pages not yet moved to the semantic colours above.

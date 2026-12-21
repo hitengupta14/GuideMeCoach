@@ -75,12 +75,15 @@ const ConfirmContext = createContext<((options: ConfirmOptions) => Promise<boole
 
 /** Lets any component ask a yes/no question in a real dialog instead of window.confirm. */
 export function ConfirmProvider({ children }: { children: ReactNode }) {
+  // The last question stays in place while the dialog animates closed, so it never shows empty.
   const [options, setOptions] = useState<ConfirmOptions | null>(null)
+  const [open, setOpen] = useState(false)
   const resolver = useRef<((value: boolean) => void) | null>(null)
 
   const confirm = useCallback((next: ConfirmOptions) => {
     resolver.current?.(false)
     setOptions(next)
+    setOpen(true)
     return new Promise<boolean>((resolve) => {
       resolver.current = resolve
     })
@@ -89,14 +92,14 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   const settle = (value: boolean) => {
     resolver.current?.(value)
     resolver.current = null
-    setOptions(null)
+    setOpen(false)
   }
 
   return (
     <ConfirmContext.Provider value={confirm}>
       {children}
       <Dialog
-        open={options !== null}
+        open={open}
         onClose={() => settle(false)}
         title={options?.title ?? ''}
         description={options?.body}

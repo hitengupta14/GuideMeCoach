@@ -344,10 +344,10 @@ export default function WorkoutSummaryPage() {
 
   if (sessionLoading || loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
+      <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading summary…</p>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-action-fill mx-auto mb-4"></div>
+          <p className="text-muted">Loading summary…</p>
         </div>
       </div>
     )
@@ -355,21 +355,21 @@ export default function WorkoutSummaryPage() {
 
   if (error || !session) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 px-4 py-12">
-        <div className="max-w-xl mx-auto bg-white rounded-xl shadow-lg p-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Workout Summary</h1>
-          <p className="text-red-700 font-semibold">Couldn’t load this workout.</p>
-          <p className="text-red-700 text-sm mt-1">{error || 'Unknown error'}</p>
+      <div className="min-h-screen px-4 py-12">
+        <div className="max-w-xl mx-auto bg-surface rounded-xl shadow-lg p-8">
+          <h1 className="text-3xl font-bold text-fg mb-2">Workout Summary</h1>
+          <p className="text-danger font-semibold">Couldn’t load this workout.</p>
+          <p className="text-danger text-sm mt-1">{error || 'Unknown error'}</p>
           <div className="mt-6 flex gap-3">
             <Link
               href="/today"
-              className="px-6 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 font-semibold"
+              className="px-6 py-3 bg-action-fill text-on-action rounded-lg hover:bg-action-fill/90 font-semibold"
             >
               Back to Today
             </Link>
             <button
               onClick={() => router.back()}
-              className="px-6 py-3 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300 font-semibold"
+              className="px-6 py-3 bg-raised text-fg rounded-lg hover:bg-line font-semibold"
             >
               Back
             </button>
@@ -380,10 +380,10 @@ export default function WorkoutSummaryPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 px-4 py-12">
+    <div className="min-h-screen px-4 py-12">
       <div className="max-w-4xl mx-auto space-y-6">
         {offlineSummary ? (
-          <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 text-yellow-900">
+          <div className="bg-caution/10 border border-caution/50 rounded-xl p-4 text-caution">
             <div className="font-semibold">Offline summary</div>
             <div className="text-sm mt-1">
               Your workout is saved on this device. It’ll sync when you’re back online.
@@ -391,21 +391,21 @@ export default function WorkoutSummaryPage() {
           </div>
         ) : null}
 
-        <div className="bg-white rounded-xl shadow-lg p-8">
+        <div className="bg-surface rounded-xl shadow-lg p-8">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <p className="text-sm font-semibold text-green-700">Workout Complete</p>
-              <h1 className="text-3xl font-bold text-gray-900 mt-1">{session.dayName}</h1>
-              <p className="text-gray-600 mt-2">
+              <p className="text-sm font-semibold text-success">Workout Complete</p>
+              <h1 className="text-3xl font-bold text-fg mt-1">{session.dayName}</h1>
+              <p className="text-muted mt-2">
                 {new Date(session.completedAt).toLocaleString()} • {session.duration} min • {stats.exercises} exercises
               </p>
               {stats.volume > 0 ? (
-                <p className="text-gray-500 text-sm mt-1">Estimated volume: {Math.round(stats.volume)} kg-reps</p>
+                <p className="text-muted text-sm mt-1">Estimated volume: {Math.round(stats.volume)} kg-reps</p>
               ) : null}
             </div>
             <Link
               href="/today"
-              className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 font-semibold"
+              className="px-4 py-2 bg-action-fill text-on-action rounded-lg hover:bg-action-fill/90 font-semibold"
             >
               Today
             </Link>
@@ -413,41 +413,41 @@ export default function WorkoutSummaryPage() {
         </div>
 
         {progressionSuggestions.length > 0 ? (
-          <div className="bg-white rounded-xl shadow-lg p-8">
-            <h2 className="text-xl font-bold text-gray-900 mb-2">Next Time Suggestions</h2>
-            <p className="text-sm text-gray-600 mb-4">
+          <div className="bg-surface rounded-xl shadow-lg p-8">
+            <h2 className="text-xl font-bold text-fg mb-2">Next Time Suggestions</h2>
+            <p className="text-sm text-muted mb-4">
               Based on what you actually lifted today (working sets only).
             </p>
             <div className="space-y-3">
               {progressionSuggestions.map((s) => (
-                <div key={s.exerciseId} className="p-4 rounded-xl border border-gray-200 bg-gray-50">
-                  <div className="font-bold text-gray-900">{s.exerciseName}</div>
-                  <div className="text-sm font-semibold text-indigo-700 mt-1">{s.title}</div>
-                  <div className="text-sm text-gray-700 mt-1">{s.detail}</div>
+                <div key={s.exerciseId} className="p-4 rounded-xl border border-line bg-raised">
+                  <div className="font-bold text-fg">{s.exerciseName}</div>
+                  <div className="text-sm font-semibold text-action mt-1">{s.title}</div>
+                  <div className="text-sm text-fg mt-1">{s.detail}</div>
                 </div>
               ))}
             </div>
           </div>
         ) : null}
 
-        <div className="bg-white rounded-xl shadow-lg p-8">
-          <h2 className="text-xl font-bold text-gray-900 mb-4">What You Logged</h2>
+        <div className="bg-surface rounded-xl shadow-lg p-8">
+          <h2 className="text-xl font-bold text-fg mb-4">What You Logged</h2>
           {logs.length === 0 ? (
-            <p className="text-gray-600">No exercise logs were recorded.</p>
+            <p className="text-muted">No exercise logs were recorded.</p>
           ) : (
             <div className="space-y-3">
               {logs.map((l) => (
-                <div key={l.id} className="p-4 rounded-xl border border-gray-200 bg-gray-50">
+                <div key={l.id} className="p-4 rounded-xl border border-line bg-raised">
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex-1">
-                      <div className="font-bold text-gray-900">{l.exerciseName}</div>
-                      <div className="text-sm text-gray-700 mt-1">
+                      <div className="font-bold text-fg">{l.exerciseName}</div>
+                      <div className="text-sm text-fg mt-1">
                         {l.completedSets ?? l.plannedSets ?? '–'} sets •{' '}
                         {l.completedReps ?? l.plannedReps ?? '–'} reps
                         {l.weight ? ` • ${l.weight} kg` : ''}
                         {l.rpe ? ` • RPE ${l.rpe}` : ''}
                       </div>
-                      {l.notes ? <div className="text-sm text-gray-600 mt-2 italic">{l.notes}</div> : null}
+                      {l.notes ? <div className="text-sm text-muted mt-2 italic">{l.notes}</div> : null}
                     </div>
                   </div>
                 </div>
@@ -456,30 +456,30 @@ export default function WorkoutSummaryPage() {
           )}
         </div>
 
-        <div className="bg-white rounded-xl shadow-lg p-8">
+        <div className="bg-surface rounded-xl shadow-lg p-8">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h2 className="text-xl font-bold text-gray-900">Pain & Red Flag Check-in</h2>
-              <p className="text-sm text-gray-600 mt-1">
+              <h2 className="text-xl font-bold text-fg">Pain & Red Flag Check-in</h2>
+              <p className="text-sm text-muted mt-1">
                 Optional, but powerful — helps the app keep you training safely.
               </p>
             </div>
             <Link
               href="/medical-disclaimer"
-              className="text-sm font-semibold text-indigo-700 hover:text-indigo-800"
+              className="text-sm font-semibold text-action hover:text-action"
             >
               Medical disclaimer
             </Link>
           </div>
 
           {painSaved ? (
-            <div className="mt-4 rounded-lg border border-green-200 bg-green-50 p-4 text-green-900">
+            <div className="mt-4 rounded-lg border border-success/50 bg-success/10 p-4 text-success">
               Saved. Thanks — we’ll use this to recommend safer options and recovery guidance.
             </div>
           ) : null}
 
           {painError ? (
-            <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4 text-red-900">
+            <div className="mt-4 rounded-lg border border-danger/50 bg-danger/10 p-4 text-danger">
               {painError}
             </div>
           ) : null}
@@ -495,28 +495,32 @@ export default function WorkoutSummaryPage() {
               { key: 'ankle', label: 'Ankle' },
               { key: 'neck', label: 'Neck' },
             ].map((j) => (
-              <div key={j.key} className="rounded-lg border border-gray-200 bg-gray-50 p-4">
+              <div key={j.key} className="rounded-lg border border-line bg-raised p-4">
                 <div className="flex items-center justify-between">
-                  <div className="font-semibold text-gray-900">{j.label}</div>
-                  <div className="text-sm font-bold text-indigo-700">{pain[j.key] ?? 0}/10</div>
+                  <label htmlFor={`pain-${j.key}`} className="font-semibold text-fg">
+                    {j.label} pain
+                  </label>
+                  <div className="tabular text-sm font-bold text-fg" aria-hidden="true">{pain[j.key] ?? 0}/10</div>
                 </div>
                 <input
+                  id={`pain-${j.key}`}
                   type="range"
                   min={0}
                   max={10}
+                  aria-valuetext={`${pain[j.key] ?? 0} out of 10`}
                   value={pain[j.key] ?? 0}
                   onChange={(e) =>
                     setPain((prev) => ({ ...prev, [j.key]: Number(e.target.value) }))
                   }
-                  className="w-full mt-3"
+                  className="mt-3 w-full accent-action-fill"
                 />
               </div>
             ))}
           </div>
 
-          <div className="mt-6">
-            <div className="font-semibold text-gray-900">Red flags (check any)</div>
-            <div className="mt-2 grid grid-cols-1 md:grid-cols-2 gap-2 text-sm text-gray-800">
+          <fieldset className="mt-6">
+            <legend className="font-semibold text-fg">Red flags (check any)</legend>
+            <div className="mt-2 grid grid-cols-1 md:grid-cols-2 gap-x-4 text-sm text-fg">
               {[
                 { key: 'chest_pain', label: 'Chest pain or pressure' },
                 { key: 'dizziness', label: 'Dizziness / faintness' },
@@ -525,9 +529,10 @@ export default function WorkoutSummaryPage() {
                 { key: 'swelling', label: 'Swelling / sudden inflammation' },
                 { key: 'unusual_weakness', label: 'Unusual weakness or loss of strength' },
               ].map((f) => (
-                <label key={f.key} className="flex items-center gap-2">
+                <label key={f.key} className="flex min-h-11 items-center gap-3">
                   <input
                     type="checkbox"
+                    className="h-5 w-5 shrink-0 accent-action-fill"
                     checked={Boolean(redFlags[f.key])}
                     onChange={(e) =>
                       setRedFlags((prev) => ({ ...prev, [f.key]: e.target.checked }))
@@ -537,16 +542,17 @@ export default function WorkoutSummaryPage() {
                 </label>
               ))}
             </div>
-          </div>
+          </fieldset>
 
           <div className="mt-6">
-            <label className="block text-sm font-semibold text-gray-900 mb-2">
+            <label htmlFor="pain-notes" className="block text-sm font-semibold text-fg mb-2">
               Notes (optional)
             </label>
             <textarea
+              id="pain-notes"
               value={painNotes}
               onChange={(e) => setPainNotes(e.target.value)}
-              className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full rounded-control border border-border-strong bg-surface px-3 py-2 text-fg"
               rows={3}
               placeholder="e.g., right knee felt sharp on squats"
               maxLength={2000}
@@ -554,14 +560,14 @@ export default function WorkoutSummaryPage() {
           </div>
 
           {painSummary.selectedFlags.length > 0 || painSummary.maxPain >= 7 ? (
-            <div className="mt-6 rounded-lg border border-red-200 bg-red-50 p-4 text-red-900">
+            <div className="mt-6 rounded-lg border border-danger/50 bg-danger/10 p-4 text-danger">
               <div className="font-semibold">Safety note</div>
               <div className="text-sm mt-1">
                 If you’re experiencing red flags or severe pain, stop training and seek professional medical advice.
               </div>
             </div>
           ) : painSummary.maxPain >= 4 ? (
-            <div className="mt-6 rounded-lg border border-yellow-200 bg-yellow-50 p-4 text-yellow-900">
+            <div className="mt-6 rounded-lg border border-caution/50 bg-caution/10 p-4 text-caution">
               <div className="font-semibold">Training adjustment</div>
               <div className="text-sm mt-1">
                 Consider reducing load, shortening range of motion, or using safer alternatives for any painful joint.
@@ -607,13 +613,13 @@ export default function WorkoutSummaryPage() {
                 }
               }}
               disabled={painSubmitting || painSaved}
-              className="px-6 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-6 py-3 bg-action-fill text-on-action rounded-lg hover:bg-action-fill/90 font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {painSaved ? 'Saved' : painSubmitting ? 'Saving…' : 'Save Check-in'}
             </button>
             <Link
               href="/profile"
-              className="px-6 py-3 bg-gray-100 text-gray-800 rounded-lg hover:bg-gray-200 font-semibold"
+              className="px-6 py-3 bg-raised text-fg rounded-lg hover:bg-line font-semibold"
             >
               Update Medical Profile
             </Link>
@@ -623,24 +629,24 @@ export default function WorkoutSummaryPage() {
         <div className="grid md:grid-cols-3 gap-4">
           <Link
             href="/recovery"
-            className="bg-white rounded-xl shadow-lg p-6 hover:shadow-xl transition border border-gray-200"
+            className="bg-surface rounded-xl shadow-lg p-6 hover:shadow-xl transition border border-line"
           >
-            <div className="text-lg font-bold text-gray-900">Recovery</div>
-            <div className="text-sm text-gray-600 mt-1">Log soreness + see rest guidance.</div>
+            <div className="text-lg font-bold text-fg">Recovery</div>
+            <div className="text-sm text-muted mt-1">Log soreness + see rest guidance.</div>
           </Link>
           <Link
             href="/progress"
-            className="bg-white rounded-xl shadow-lg p-6 hover:shadow-xl transition border border-gray-200"
+            className="bg-surface rounded-xl shadow-lg p-6 hover:shadow-xl transition border border-line"
           >
-            <div className="text-lg font-bold text-gray-900">Progress</div>
-            <div className="text-sm text-gray-600 mt-1">Streak, workouts, and trends.</div>
+            <div className="text-lg font-bold text-fg">Progress</div>
+            <div className="text-sm text-muted mt-1">Streak, workouts, and trends.</div>
           </Link>
           <Link
             href="/today"
-            className="bg-white rounded-xl shadow-lg p-6 hover:shadow-xl transition border border-gray-200"
+            className="bg-surface rounded-xl shadow-lg p-6 hover:shadow-xl transition border border-line"
           >
-            <div className="text-lg font-bold text-gray-900">Next Workout</div>
-            <div className="text-sm text-gray-600 mt-1">Back to Today’s workout.</div>
+            <div className="text-lg font-bold text-fg">Next Workout</div>
+            <div className="text-sm text-muted mt-1">Back to Today’s workout.</div>
           </Link>
         </div>
       </div>
