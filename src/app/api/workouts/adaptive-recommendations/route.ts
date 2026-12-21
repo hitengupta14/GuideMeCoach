@@ -99,6 +99,8 @@ async function getAdaptiveRecommendations(request: NextRequest) {
       .map((s) => metricsMap.get(s.id)?.avgRpe || 0)
       .filter((n) => n > 0)
     const avgRpe = rpeValues.length ? rpeValues.reduce((a, b) => a + b, 0) / rpeValues.length : 5
+    // Without logged RPE the 5 above is a placeholder, not a measurement: no intensity advice from it.
+    const measuredRpe = rpeValues.length ? avgRpe : null
 
     let recovery10 = 7
     if (avgRpe >= 8.5) recovery10 -= 2
@@ -125,8 +127,28 @@ async function getAdaptiveRecommendations(request: NextRequest) {
       }
     })
 
-    // Get adaptive recommendations with timeout
+    const stats = {
+      totalWorkouts: recentWorkouts.length,
+      averageRecovery: recovery10,
+      currentStreak: calculateStreak(recentWorkouts),
+      lastWorkout: recentWorkouts[0]?.completedAt || null,
+    }
     const userIsPremium = premium.isPremium
+
+    // Too little history to adjust anything: say so instead of advising from defaults, and
+    // spend no AI quota on it.
+    if (recentWorkouts.length < MIN_WORKOUTS_FOR_ADVICE) {
+      return NextResponse.json({
+        recommendations: null,
+        needsMoreWorkouts: true,
+        minimumWorkouts: MIN_WORKOUTS_FOR_ADVICE,
+        isPremium: userIsPremium,
+        type: 'none',
+        stats,
+      })
+    }
+
+    // Get adaptive recommendations with timeout
     let recommendations
     let type: 'ai' | 'formula' = 'formula'
     let quotaInfo: any = null
@@ -170,7 +192,7 @@ async function getAdaptiveRecommendations(request: NextRequest) {
           quotaInfo = quota
           if (!quota.allowed) {
             // Fall back to formula-based recommendations when AI quota is exhausted.
-            recommendations = generateSimpleRecommendations(recovery10, avgRpe, workoutsThisWeek)
+            recommendations = generateSimpleRecommendations(recovery10, measuredRpe, workoutsThisWeek)
             type = 'formula'
           } else {
             const startTime = Date.now()
@@ -208,12 +230,12 @@ async function getAdaptiveRecommendations(request: NextRequest) {
         }
       } else {
         // Free users get simple formula-based recommendations
-        recommendations = generateSimpleRecommendations(recovery10, avgRpe, workoutsThisWeek)
+        recommendations = generateSimpleRecommendations(recovery10, measuredRpe, workoutsThisWeek)
       }
     } catch (aiError) {
       logger.error('AI adaptive recommendations failed', aiError as Error)
       // Fallback to simple recommendations for premium users if AI fails
-      recommendations = generateSimpleRecommendations(recovery10, avgRpe, workoutsThisWeek)
+      recommendations = generateSimpleRecommendations(recovery10, measuredRpe, workoutsThisWeek)
       type = 'formula'
     }
 
@@ -236,18 +258,16 @@ async function getAdaptiveRecommendations(request: NextRequest) {
             resetAt: quotaInfo.resetAt,
           }
         : undefined,
-      stats: {
-        totalWorkouts: recentWorkouts.length,
-        averageRecovery: recovery10,
-        currentStreak: calculateStreak(recentWorkouts),
-        lastWorkout: recentWorkouts[0]?.completedAt || null,
-      },
+      stats,
     })
   } catch (error) {
     logger.error('Adaptive recommendations error', error as Error)
     return NextResponse.json({ error: 'Failed to fetch recommendations' }, { status: 500 })
   }
 }
+
+/** Fewer finished workouts than this in 30 days is not enough to adjust a programme from. */
+const MIN_WORKOUTS_FOR_ADVICE = 3
 
 export const GET = withApiTelemetry(getAdaptiveRecommendations, { name: 'workouts.adaptive-recommendations' })
 
@@ -275,7 +295,7 @@ function calculateStreak(workouts: typeof workoutSessions.$inferSelect[]): numbe
 }
 
 // Formula-based simple recommendations for free users
-function generateSimpleRecommendations(recovery: number, avgRpe: number, workoutsThisWeek: number) {
+function generateSimpleRecommendations(recovery: number, avgRpe: number | null, workoutsThisWeek: number) {
   let shouldDeload = false
   let volumeChange = 0
   let volumeRationale = 'Maintain current volume'
@@ -283,22 +303,25 @@ function generateSimpleRecommendations(recovery: number, avgRpe: number, workout
   let recoveryFocus: string[] = []
 
   // Deload logic
-  if (recovery < 4 && avgRpe > 8) {
+  if (avgRpe !== null && recovery < 4 && avgRpe > 8) {
     shouldDeload = true
   }
 
   // Volume adjustment
-  if (avgRpe < 5 && recovery > 7) {
+  if (avgRpe !== null && avgRpe < 5 && recovery > 7) {
     volumeChange = 10
     volumeRationale = 'You can handle more volume - gradually increase'
-  } else if (avgRpe > 8.5 || recovery < 4) {
+  } else if ((avgRpe !== null && avgRpe > 8.5) || recovery < 4) {
     volumeChange = -15
     volumeRationale = 'Reduce volume to improve recovery'
   }
 
   // Intensity adjustment
-  if (avgRpe < 5.5) {
-    intensityRecommendation = 'Increase intensity - push closer to failure'
+  if (avgRpe === null) {
+    intensityRecommendation = 'Keep your current intensity'
+  } else if (avgRpe < 5.5) {
+    // Gradual and with reps in reserve: the app cannot see form or fatigue.
+    intensityRecommendation = 'Add a little weight or a rep or two, still leaving 1-2 reps in reserve'
   } else if (avgRpe > 8.5) {
     intensityRecommendation = 'Reduce intensity - leave 2-3 reps in reserve'
   }
@@ -322,7 +345,10 @@ function generateSimpleRecommendations(recovery: number, avgRpe: number, workout
     intensityAdjustment: {
       current: 'Current intensity',
       recommended: intensityRecommendation,
-      rationale: 'Based on average RPE and recovery',
+      rationale:
+        avgRpe === null
+          ? 'Log how hard each set felt (RPE) to get an intensity suggestion.'
+          : 'Based on average RPE and recovery',
     },
     exerciseSwaps: [],
     recoveryFocus,

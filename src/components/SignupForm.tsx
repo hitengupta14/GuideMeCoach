@@ -32,7 +32,7 @@ export default function SignupForm() {
     password: '',
     confirmPassword: '',
   })
-  const [redirectPath, setRedirectPath] = useState('/dashboard')
+  const [redirectPath, setRedirectPath] = useState('/today')
   const [loading, setLoading] = useState(false)
   const [resending, setResending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -45,7 +45,7 @@ export default function SignupForm() {
     const redirect = sanitizeRedirectPath(params.get('redirect'))
     if (redirect) {
       // Never redirect signups directly to admin routes.
-      setRedirectPath(redirect.startsWith('/admin') ? '/dashboard' : redirect)
+      setRedirectPath(redirect.startsWith('/admin') ? '/today' : redirect)
     }
   }, [])
 

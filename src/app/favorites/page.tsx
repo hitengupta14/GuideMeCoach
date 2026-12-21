@@ -77,10 +77,10 @@ export default function FavoritesPage() {
               <p className="text-gray-600 dark:text-gray-400 mt-2">Your collection of favorite exercises ({favorites.length})</p>
             </div>
             <Link
-              href="/dashboard"
+              href="/today"
               className="inline-flex items-center justify-center px-4 py-2 rounded-lg border border-indigo-200 dark:border-indigo-900 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-300 font-semibold hover:bg-indigo-100 dark:hover:bg-indigo-900/30 transition-colors"
             >
-              ← Back to Dashboard
+              ← Back to Today
             </Link>
           </div>
         </div>

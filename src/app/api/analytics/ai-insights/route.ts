@@ -107,6 +107,9 @@ async function aiInsights(request: NextRequest) {
 
     // Generate AI insights with timeout
     let insights
+    // Set when there is nothing honest to show: the client says so instead of showing filler.
+    let needsMoreWorkouts = false
+    let aiUnavailable = false
     
     // For free users, provide basic insights without AI
     if (!isPremium) {
@@ -128,6 +131,10 @@ async function aiInsights(request: NextRequest) {
         plateauRisks: [],
         trends: [],
       }
+    } else if (recentSessions.length === 0) {
+      // Nothing to analyse: no AI call, no quota spent.
+      insights = null
+      needsMoreWorkouts = true
     } else {
       // Premium users get full AI analysis
       try {
@@ -243,20 +250,16 @@ async function aiInsights(request: NextRequest) {
           errorMessage: (aiError as Error).message,
         })
 
-        // Return fallback insights if AI fails
-        insights = {
-          summary: 'Unable to generate AI insights at this time. Please try again later.',
-          strengths: ['Keep tracking your workouts consistently', 'Monitor your energy levels'],
-          improvements: ['Review your form on compound lifts', 'Ensure adequate rest between sessions'],
-          recommendations: ['Continue current training frequency', 'Track nutrition alongside workouts'],
-          plateauRisks: [],
-          trends: [],
-        }
+        // No stand-in text dressed up as analysis: report that the AI was unavailable.
+        insights = null
+        aiUnavailable = true
       }
     }
 
     return NextResponse.json({
       insights,
+      ...(needsMoreWorkouts && { needsMoreWorkouts }),
+      ...(aiUnavailable && { aiUnavailable }),
       stats: {
         totalWorkouts: recentSessions.length,
         avgDuration: recentSessions.reduce((sum, s) => sum + s.duration, 0) / recentSessions.length || 0,

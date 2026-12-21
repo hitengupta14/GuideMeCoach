@@ -121,6 +121,8 @@ Minimum height is 44; 56 in the logger. Loading keeps the width and label. A dis
 
 Bottom bar with five labelled items on phones; side rail on desktop. Mark the current page visually and with `aria-current`. Provide a "skip to content" link.
 
+As built (Stage 4): desktop shows the five destinations in the header instead of a side rail. With only five items and a 70rem content width, a rail would take width from the logger and the charts for no gain, and one header serves both signed-in and signed-out pages. Pages inside a destination appear as a row of section tabs under the header on every screen size. Source: `src/components/nav/`.
+
 ## 10. Panels and lists
 
 Use rows for repeated items and panels for distinct topics. If a whole row is clickable, it must contain one link, not nested buttons.

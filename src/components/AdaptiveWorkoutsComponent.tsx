@@ -1,11 +1,13 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { Loader, AlertCircle, CheckCircle, TrendingUp, Zap } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { CheckCircle, TrendingUp, Zap } from 'lucide-react'
+import { ButtonLink, EmptyState, ErrorState, Notice, Skeleton } from '@/components/ui'
 
 interface Recommendation {
   shouldDeload: boolean
-  deloadRecommendation?: string
+  deloadRecommendation?: string | null
   volumeAdjustment: {
     current: string
     recommended: string
@@ -33,200 +35,165 @@ interface Stats {
   lastWorkout: string | null
 }
 
-export default function AdaptiveWorkoutsComponent({ userId }: { userId: string }) {
-  const [data, setData] = useState<{ recommendations: Recommendation; stats: Stats } | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+type AdaptiveResponse = {
+  recommendations: Recommendation | null
+  needsMoreWorkouts?: boolean
+  minimumWorkouts?: number
+  stats: Stats
+}
 
-  useEffect(() => {
-    const fetchRecommendations = async () => {
-      try {
-        setLoading(true)
-        const response = await fetch('/api/workouts/adaptive-recommendations', {
-          credentials: 'include',
-        })
+// userId stays in the props for existing callers; the API reads the user from the session.
+export default function AdaptiveWorkoutsComponent(_props: { userId: string }) {
+  const query = useQuery({
+    queryKey: ['adaptive-recommendations'],
+    queryFn: async (): Promise<AdaptiveResponse> => {
+      const response = await fetch('/api/workouts/adaptive-recommendations', { credentials: 'include' })
+      if (!response.ok) throw new Error('Request failed')
+      return response.json()
+    },
+    retry: 1,
+  })
 
-        if (!response.ok) {
-          throw new Error('Failed to fetch recommendations')
-        }
-
-        const result = await response.json()
-        setData(result)
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'An error occurred')
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    fetchRecommendations()
-  }, [])
-
-  if (loading) {
+  if (query.isPending) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <Loader className="w-8 h-8 animate-spin text-indigo-600" />
+      <div className="space-y-3" aria-busy="true">
+        <Skeleton className="h-20 w-full" />
+        <Skeleton className="h-32 w-full" />
       </div>
     )
   }
 
-  if (error || !data) {
+  if (query.isError) {
     return (
-      <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex gap-3">
-        <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
-        <div>
-          <p className="font-medium text-red-900">{error || 'Failed to load recommendations'}</p>
-          <p className="text-red-800 text-sm mt-1">Make sure you have logged some workouts.</p>
-        </div>
-      </div>
+      <ErrorState onRetry={() => query.refetch()} retrying={query.isFetching}>
+        Your workout suggestions could not be loaded.
+      </ErrorState>
     )
   }
 
-  const { recommendations, stats } = data
+  const { recommendations, stats } = query.data
+
+  if (!recommendations) {
+    const minimum = query.data.minimumWorkouts ?? 3
+    return (
+      <EmptyState
+        title="Log a few workouts first"
+        action={<ButtonLink href="/workouts" variant="secondary">Log a workout</ButtonLink>}
+      >
+        Suggestions start after {minimum} finished workouts in 30 days. You have {stats.totalWorkouts} so far.
+      </EmptyState>
+    )
+  }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h2 className="text-2xl font-bold text-gray-900">Adaptive Training Coach</h2>
-        <p className="text-gray-600 mt-1">AI-powered recommendations based on your recent performance</p>
-      </div>
+    <div className="space-y-5">
+      <dl className="grid grid-cols-3 gap-3">
+        <Stat label="Workouts, 30 days" value={stats.totalWorkouts} />
+        <Stat label="Recovery" value={`${stats.averageRecovery}/10`} />
+        <Stat label="Streak" value={`${stats.currentStreak} ${stats.currentStreak === 1 ? 'day' : 'days'}`} />
+      </dl>
 
-      {/* Performance Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white border border-gray-200 rounded-lg p-4 shadow-sm">
-          <p className="text-gray-600 text-sm font-medium">Total Workouts</p>
-          <p className="text-3xl font-bold text-gray-900 mt-1">{stats.totalWorkouts}</p>
-        </div>
-        <div className="bg-white border border-gray-200 rounded-lg p-4 shadow-sm">
-          <p className="text-gray-600 text-sm font-medium">Recovery Rating</p>
-          <p className="text-3xl font-bold text-gray-900 mt-1">{stats.averageRecovery}/10</p>
-        </div>
-        <div className="bg-white border border-gray-200 rounded-lg p-4 shadow-sm">
-          <p className="text-gray-600 text-sm font-medium">Current Streak</p>
-          <p className="text-3xl font-bold text-gray-900 mt-1">{stats.currentStreak} days</p>
-        </div>
-      </div>
-
-      {/* Deload Warning */}
       {recommendations.shouldDeload && (
-        <div className="bg-yellow-50 border-l-4 border-yellow-400 rounded-lg p-4">
-          <div className="flex gap-3">
-            <AlertCircle className="w-6 h-6 text-yellow-600 flex-shrink-0 mt-0.5" />
-            <div>
-              <h3 className="font-bold text-yellow-900">Deload Week Recommended</h3>
-              <p className="text-yellow-800 mt-1">{recommendations.deloadRecommendation}</p>
-              <p className="text-yellow-800 text-sm mt-2">
-                 Deload weeks improve recovery, prevent plateaus, and reduce injury risk.
-              </p>
-            </div>
-          </div>
-        </div>
+        <Notice tone="caution" title="A lighter week is recommended">
+          {recommendations.deloadRecommendation}
+        </Notice>
       )}
 
-      {/* Motivational Tip */}
-      <div className="bg-gradient-to-r from-indigo-50 to-purple-50 border border-indigo-200 rounded-lg p-4">
-        <p className="text-indigo-900 text-lg">
-          <Zap className="w-5 h-5 text-indigo-600 inline-block mr-2 -mt-1" aria-hidden="true" />
-          {recommendations.motivationalTip}
-        </p>
-      </div>
+      <p className="flex items-start gap-2 text-fg">
+        <Zap className="mt-0.5 h-5 w-5 shrink-0 text-action" aria-hidden="true" />
+        {recommendations.motivationalTip}
+      </p>
 
-      {/* Volume Adjustment */}
-      <div className="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
-        <div className="flex items-center gap-2 mb-4">
-          <TrendingUp className="w-6 h-6 text-blue-600" />
-          <h3 className="text-lg font-bold text-gray-900">Volume Adjustment</h3>
-        </div>
+      <Adjustment
+        icon={<TrendingUp className="h-5 w-5 text-info" aria-hidden="true" />}
+        title="Volume"
+        recommended={recommendations.volumeAdjustment.recommended}
+        rationale={
+          <>
+            {recommendations.volumeAdjustment.change !== 0 && (
+              <span className="tabular font-semibold">
+                {recommendations.volumeAdjustment.change > 0 ? '+' : ''}
+                {recommendations.volumeAdjustment.change}%.{' '}
+              </span>
+            )}
+            {recommendations.volumeAdjustment.rationale}
+          </>
+        }
+      />
 
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <p className="text-gray-600 text-sm font-medium">Current</p>
-              <p className="text-gray-900">{recommendations.volumeAdjustment.current}</p>
-            </div>
-            <div>
-              <p className="text-gray-600 text-sm font-medium">Recommended</p>
-              <p className="text-indigo-700 font-semibold">{recommendations.volumeAdjustment.recommended}</p>
-            </div>
-          </div>
+      <Adjustment
+        icon={<Zap className="h-5 w-5 text-caution" aria-hidden="true" />}
+        title="Intensity"
+        recommended={recommendations.intensityAdjustment.recommended}
+        rationale={recommendations.intensityAdjustment.rationale}
+      />
 
-          <div className="bg-blue-50 border border-blue-200 rounded p-3">
-            <p className="text-sm font-semibold text-blue-900 mb-1">
-              Change: {recommendations.volumeAdjustment.change > 0 ? '+' : ''}
-              {recommendations.volumeAdjustment.change}%
-            </p>
-            <p className="text-sm text-blue-800">{recommendations.volumeAdjustment.rationale}</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Intensity Adjustment */}
-      <div className="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
-        <div className="flex items-center gap-2 mb-4">
-          <Zap className="w-6 h-6 text-orange-600" />
-          <h3 className="text-lg font-bold text-gray-900">Intensity Adjustment</h3>
-        </div>
-
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <p className="text-gray-600 text-sm font-medium">Current</p>
-              <p className="text-gray-900">{recommendations.intensityAdjustment.current}</p>
-            </div>
-            <div>
-              <p className="text-gray-600 text-sm font-medium">Recommended</p>
-              <p className="text-orange-700 font-semibold">{recommendations.intensityAdjustment.recommended}</p>
-            </div>
-          </div>
-
-          <div className="bg-orange-50 border border-orange-200 rounded p-3">
-            <p className="text-sm text-orange-800">{recommendations.intensityAdjustment.rationale}</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Exercise Swaps */}
-      {recommendations.exerciseSwaps && recommendations.exerciseSwaps.length > 0 && (
-        <div className="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
-          <h3 className="text-lg font-bold text-gray-900 mb-4">Exercise Modifications</h3>
-          <div className="space-y-3">
+      {recommendations.exerciseSwaps?.length > 0 && (
+        <section>
+          <h3 className="font-display text-base font-bold text-fg">Exercise changes</h3>
+          <ul className="mt-2 space-y-2">
             {recommendations.exerciseSwaps.map((swap, idx) => (
-              <div key={idx} className="bg-gray-50 rounded-lg p-4 border border-gray-200">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-gray-900 font-semibold">{swap.from}</span>
-                  <span className="text-gray-600">→</span>
-                  <span className="text-indigo-700 font-semibold">{swap.to}</span>
-                </div>
-                <p className="text-gray-800 text-sm">{swap.reason}</p>
-              </div>
+              <li key={idx} className="rounded-control bg-raised p-3">
+                <p className="font-semibold text-fg">
+                  {swap.from} <span className="text-muted">to</span> {swap.to}
+                </p>
+                <p className="mt-1 text-sm text-muted">{swap.reason}</p>
+              </li>
             ))}
-          </div>
-        </div>
+          </ul>
+        </section>
       )}
 
-      {/* Recovery Focus */}
-      {recommendations.recoveryFocus && recommendations.recoveryFocus.length > 0 && (
-        <div className="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
-          <h3 className="text-lg font-bold text-gray-900 mb-4">Recovery Focus Areas</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      {recommendations.recoveryFocus?.length > 0 && (
+        <section>
+          <h3 className="font-display text-base font-bold text-fg">Recovery</h3>
+          <ul className="mt-2 space-y-2">
             {recommendations.recoveryFocus.map((focus, idx) => (
-              <div key={idx} className="flex items-center gap-3 p-3 bg-green-50 border border-green-200 rounded-lg">
-                <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-                <p className="text-green-900 font-medium">{focus}</p>
-              </div>
+              <li key={idx} className="flex items-center gap-2 text-fg">
+                <CheckCircle className="h-5 w-5 shrink-0 text-success" aria-hidden="true" />
+                {focus}
+              </li>
             ))}
-          </div>
-        </div>
+          </ul>
+        </section>
       )}
 
-      {/* Tips */}
-      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-        <p className="text-blue-900 text-sm">
-          <strong>Tip:</strong>These recommendations are based on your performance patterns. The AI adapts as you
-          continue logging workouts. Remember to prioritize consistency and recovery for sustainable progress!
-        </p>
-      </div>
+      <p className="text-sm text-muted">
+        Based on the workouts you have logged. They change as you log more. Stop and get checked by a
+        professional if anything hurts.
+      </p>
     </div>
+  )
+}
+
+function Stat({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className="rounded-control bg-raised p-3">
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className="tabular mt-1 font-display text-xl font-bold text-fg">{value}</dd>
+    </div>
+  )
+}
+
+function Adjustment({
+  icon,
+  title,
+  recommended,
+  rationale,
+}: {
+  icon: ReactNode
+  title: string
+  recommended: string
+  rationale: ReactNode
+}) {
+  return (
+    <section className="rounded-control border border-line p-4">
+      <h3 className="flex items-center gap-2 font-display text-base font-bold text-fg">
+        {icon}
+        {title}
+      </h3>
+      <p className="mt-2 font-semibold text-fg">{recommended}</p>
+      <p className="mt-1 text-sm text-muted">{rationale}</p>
+    </section>
   )
 }

@@ -226,6 +226,18 @@ Release in this order: Train, Today, Plan, Progress, Coach, then landing and onb
 
 **Rollback:** each destination has its own flag and the old page stays until it is stable.
 
+### Stage 4 status (21 December 2026, in progress)
+
+Done:
+
+- **WRK-02.** A workout opens as `in_progress` and counts only when finished; discarding marks it `abandoned`. Migration 0007, with a backfill for opened-and-never-used sessions. Every workout count filters on finished sessions.
+- **UX-05 navigation.** Five destinations: Today, Plan, Train, Progress and Coach. Older pages sit inside them as section tabs. Desktop puts the destinations in the header rather than a side rail (reason in DESIGN_SYSTEM_SPECIFICATION.md). Phones get a labelled bottom bar. The account menu holds Profile, Premium, Nutrition, Export and tools, Settings, Admin and Log out. The logger can hide navigation while a workout is open (`useNavFocus`).
+- `/dashboard` redirects to `/today`. Its two unique panels moved to Coach → Insights; Nutrition and the profile summary already had their own pages. `/ai-features` redirects to `/pricing`.
+- **Coach → Insights** now loads each panel on its own, with retry, and in both themes. Three honesty fixes on the way:
+  - Workout adjustments need 3 finished workouts in 30 days. Intensity advice needs logged effort (RPE); before, missing RPE was read as "easy" and produced "push closer to failure".
+  - When the AI is unavailable, weekly insights say so. They used to show six stock lines as if they were analysis. With no workouts there is no AI call at all.
+  - Exercise suggestions never worked from the dashboard, because it always sent an empty exercise list. The API now uses the person's own recent exercises when none are sent.
+
 ## Stage 5: AI
 
 **Goal:** useful, safe and explainable coaching.

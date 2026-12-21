@@ -90,3 +90,35 @@ test("today's next session moves on only after a finished workout", async () => 
   await finishSession(await request(`/api/workouts/sessions/${session.id}`, { userId, method: 'PUT', body: { duration: 35 } }), ctx(session.id))
   assert.equal(await next(), 'Lower')
 })
+
+test('workout suggestions wait for real history instead of advising from defaults', async () => {
+  const { GET: adaptive } = await import('@/app/api/workouts/adaptive-recommendations/route')
+  const { id: userId } = await createUser()
+  const suggestions = async () => (await adaptive(await request('/api/workouts/adaptive-recommendations', { userId }), ctx(''))).json()
+
+  const empty = await suggestions()
+  assert.equal(empty.recommendations, null)
+  assert.equal(empty.needsMoreWorkouts, true)
+  assert.equal(empty.stats.totalWorkouts, 0)
+
+  for (let i = 0; i < 3; i++) {
+    const session = await start(userId)
+    await finishSession(await request(`/api/workouts/sessions/${session.id}`, { userId, method: 'PUT', body: { duration: 30 } }), ctx(session.id))
+  }
+  const enough = await suggestions()
+  assert.ok(enough.recommendations)
+  // No effort (RPE) was logged, so there is nothing to base an intensity change on.
+  assert.equal(enough.recommendations.intensityAdjustment.recommended, 'Keep your current intensity')
+})
+
+test('premium insights say there is nothing to analyse instead of showing stock advice', async () => {
+  const { GET: insights } = await import('@/app/api/analytics/ai-insights/route')
+  const { grantPremiumAccess } = await import('@/lib/entitlements')
+  const { id: userId } = await createUser()
+  await grantPremiumAccess({ userId, planType: 'premium', source: 'test', endsAt: new Date(Date.now() + 30 * 86_400_000) })
+
+  const body = await (await insights(await request('/api/analytics/ai-insights?weeks=4', { userId }), ctx(''))).json()
+  assert.equal(body.insights, null)
+  assert.equal(body.needsMoreWorkouts, true)
+  assert.equal(body.stats.totalWorkouts, 0)
+})

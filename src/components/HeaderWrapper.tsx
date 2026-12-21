@@ -1,6 +1,7 @@
 'use client'
 
 import { Header } from './Header'
+import { SectionTabs } from './nav/SectionTabs'
 import { Suspense } from 'react'
 import { usePathname } from 'next/navigation'
 
@@ -15,6 +16,7 @@ export function HeaderWrapper() {
   return (
     <Suspense fallback={null}>
       <Header />
+      <SectionTabs />
     </Suspense>
   )
 }

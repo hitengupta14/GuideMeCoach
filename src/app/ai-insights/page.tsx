@@ -1,44 +1,59 @@
 'use client'
 
+import AdaptiveWorkoutsComponent from '@/components/AdaptiveWorkoutsComponent'
+import ExerciseRecommender from '@/components/ExerciseRecommender'
 import ProgressInsightsComponent from '@/components/ProgressInsightsComponent'
 import { useSession } from '@/hooks/useSession'
 import { PremiumPageGuard } from '@/components/PremiumPageGuard'
+import { ButtonLink, LockedState, PageHeader, Panel, Skeleton } from '@/components/ui'
 
-export default function ProgressPage() {
+/**
+ * Coach → Insights. Holds what used to sit on /dashboard: adaptive workout suggestions and
+ * exercise recommendations work for everyone (rule-based for free accounts), and the weekly
+ * AI insights stay Premium, shown as a locked panel rather than hiding the whole page.
+ */
+export default function InsightsPage() {
   const { user, isLoading } = useSession()
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading...</p>
-        </div>
+      <div className="mx-auto max-w-content space-y-4 px-4 py-8" aria-busy="true">
+        <Skeleton className="h-10 w-64" />
+        <Skeleton className="h-48 w-full" />
       </div>
     )
   }
 
-  if (!user) {
-    return null
-  }
+  if (!user) return null
 
-  // Wrap entire content with premium guard to block unsubscribed users
   return (
-    <PremiumPageGuard featureName="AI Weekly Insights">
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
-        <header className="bg-white shadow border-b border-gray-200">
-          <div className="max-w-7xl mx-auto px-4 py-6">
-            <h1 className="text-3xl font-bold text-gray-900">Your Progress & Analytics</h1>
-            <p className="text-gray-600 mt-2">Detailed insights, plateau detection, and AI recommendations</p>
-          </div>
-        </header>
+    <div className="mx-auto max-w-content space-y-6 px-4 py-8">
+      <PageHeader
+        title="Insights"
+        description="Suggestions built from the workouts you have logged and the equipment in your profile."
+      />
 
-        <div className="max-w-7xl mx-auto px-4 py-12">
-          <div className="bg-white rounded-lg shadow-lg p-8">
-            <ProgressInsightsComponent userId={user.id} />
-          </div>
-        </div>
+      <Panel title="Weekly insights" description="A summary of your training, trends and possible plateaus.">
+        <PremiumPageGuard
+          featureName="Weekly insights"
+          fallback={
+            <LockedState feature="Weekly insights are part of Premium" action={<ButtonLink href="/pricing">See Premium</ButtonLink>}>
+              Premium reads your logged workouts each week and points out what is improving and what has stalled.
+            </LockedState>
+          }
+        >
+          <ProgressInsightsComponent userId={user.id} />
+        </PremiumPageGuard>
+      </Panel>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Panel title="Adjusting your workouts">
+          <AdaptiveWorkoutsComponent userId={user.id} />
+        </Panel>
+        <Panel title="Exercises to try next">
+          <ExerciseRecommender availableEquipment={user.availableEquipment || undefined} />
+        </Panel>
       </div>
-    </PremiumPageGuard>
+    </div>
   )
 }

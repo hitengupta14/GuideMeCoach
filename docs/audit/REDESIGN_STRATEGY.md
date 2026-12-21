@@ -33,7 +33,7 @@ Five destinations replace today's spread of pages.
 
 Profile, subscription, devices, nutrition and settings sit in the account menu. Old addresses redirect, so saved links keep working.
 
-Phones use a bottom bar. Desktop uses a slim side rail. The logger hides navigation so nothing competes with the set being logged.
+Phones use a bottom bar. Desktop puts the same five destinations in the header (the side rail first planned here was dropped; see DESIGN_SYSTEM_SPECIFICATION.md, Navigation). The logger hides navigation so nothing competes with the set being logged.
 
 ## Key screens
 

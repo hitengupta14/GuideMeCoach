@@ -91,10 +91,10 @@ export async function proxy(request: NextRequest) {
     return res
   }
 
-  // Redirect to dashboard if accessing auth pages with active session
+  // Redirect to Today if accessing auth pages with active session
   if (!isApiRoute && sessionValid && pathname.startsWith('/auth/')) {
     const url = request.nextUrl.clone()
-    url.pathname = profileComplete ? '/dashboard' : '/profile'
+    url.pathname = profileComplete ? '/today' : '/profile'
     const res = NextResponse.redirect(url)
     res.headers.set('x-request-id', requestId)
     return res

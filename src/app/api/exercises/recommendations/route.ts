@@ -178,11 +178,37 @@ async function recommendExercises(request: NextRequest) {
 
     const premium = await getPremiumStatus(userId)
 
-    const body = await request.json()
-    const { lastExercises, availableEquipment } = body
+    const body = await request.json().catch(() => ({}))
+    const { availableEquipment } = body ?? {}
+    let lastExercises: string[] = Array.isArray(body?.lastExercises)
+      ? body.lastExercises.filter((name: unknown): name is string => typeof name === 'string').slice(0, 10)
+      : []
 
-    if (!lastExercises || !Array.isArray(lastExercises) || lastExercises.length === 0) {
-      return NextResponse.json({ error: 'No recent exercises provided' }, { status: 400 })
+    if (lastExercises.length === 0) {
+      if (!premium.isPremium) {
+        return NextResponse.json(
+          { error: 'Premium subscription required for AI recommendations' },
+          { status: 403 }
+        )
+      }
+      // No list from the client (Coach → Insights): use the exercises this user logged last.
+      const lastPerformed = sql`max(${workoutLogs.performedAt})`
+      const recent = await db
+        .select({ name: exercises.name })
+        .from(workoutLogs)
+        .innerJoin(exercises, eq(workoutLogs.exerciseId, exercises.id))
+        .where(eq(workoutLogs.userId, userId))
+        .groupBy(exercises.name)
+        .orderBy(desc(lastPerformed))
+        .limit(5)
+      lastExercises = recent.map((row) => row.name)
+    }
+
+    if (lastExercises.length === 0) {
+      return NextResponse.json(
+        { error: 'No recent exercises provided', code: 'NO_HISTORY' },
+        { status: 400 }
+      )
     }
 
     // Get user profile

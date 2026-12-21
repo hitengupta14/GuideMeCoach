@@ -41,7 +41,7 @@ export default function LoginForm() {
   const [error, setError] = useState<string | null>(null)
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null)
   const [banner, setBanner] = useState<{ title: string; body: string } | null>(null)
-  const [redirectPath, setRedirectPath] = useState('/dashboard')
+  const [redirectPath, setRedirectPath] = useState('/today')
   const router = useRouter()
 
   useEffect(() => {
@@ -112,10 +112,10 @@ export default function LoginForm() {
       // Determine redirect path
       let finalRedirect = redirectPath
       
-      // If requested path was /admin but user is not admin, redirect to dashboard
+      // If requested path was /admin but user is not admin, redirect to Today
       if (redirectPath.includes('/admin') && !data.data?.user?.isAdmin) {
-        console.warn('[LoginForm] User not admin, redirecting to dashboard instead')
-        finalRedirect = '/dashboard'
+        console.warn('[LoginForm] User not admin, redirecting to Today instead')
+        finalRedirect = '/today'
       }
 
       router.push(finalRedirect)

@@ -18,7 +18,7 @@ export default async function AdminLayout({
   }
 
   if (!user.isAdmin) {
-    redirect('/dashboard?error=not_admin')
+    redirect('/today?error=not_admin')
   }
 
   return (

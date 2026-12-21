@@ -170,8 +170,8 @@ function ProfilePageContent() {
               <p className="text-gray-600 mt-2">Manage your fitness profile and personal information</p>
             </div>
             {!isOnboarding ? (
-              <Link href="/dashboard" className="text-indigo-600 hover:text-indigo-700 font-semibold hover:bg-indigo-50 px-4 py-2 rounded-lg transition-colors">
-                ← Back to Dashboard
+              <Link href="/today" className="text-indigo-600 hover:text-indigo-700 font-semibold hover:bg-indigo-50 px-4 py-2 rounded-lg transition-colors">
+                ← Back to Today
               </Link>
             ) : null}
           </div>

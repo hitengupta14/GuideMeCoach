@@ -37,6 +37,16 @@ What changes for people:
 - Passwords are re-hashed with a stronger setting the next time each person logs in.
 - The mobile app now sends `X-Client: mobile`. Versions without it still get tokens because they send no `Origin` header. Once most people have updated, that fallback can be removed in `src/lib/refresh-token.ts`.
 
+## Stage 4 (migration 0007)
+
+`0007_session_status` adds `status` and `started_at` to `workout_sessions`. **The Stage 4 code reads `status` everywhere it counts workouts, so apply 0007 before deploying it.** Without it, Today, streaks, achievements, insights and the admin counts return errors.
+
+- Existing sessions become `completed`, with `started_at` copied from `created_at`.
+- A session with a duration of 0 and no logged exercises or sets is marked `abandoned`. These are workouts that were opened and never used, which used to count as done. They stop counting toward streaks, badges and totals, so some people's numbers may go down slightly. Count them on the restored copy first: `select count(*) from workout_sessions where duration = 0 and not exists (select 1 from workout_logs l where l.session_id = workout_sessions.id) and not exists (select 1 from workout_sets s where s.session_id = workout_sessions.id);`
+- The steps to undo it are in the comments at the top of the migration file.
+
+Pages that moved (temporary redirects, set in `next.config.js`): `/dashboard` goes to `/today`, whose panels now sit on Coach → Insights (`/ai-insights`); `/ai-features` goes to `/pricing`.
+
 ## Account deletion
 
 Deleting an account (by the person, or by an admin) removes workouts, plans, pain, soreness, measurements, medical history, chat, AI usage, favourites, achievements, wearable data, videos, push tokens and sessions, and anonymises the user row. These are kept:

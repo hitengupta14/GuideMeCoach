@@ -5,6 +5,7 @@ import './globals.css'
 import { Providers } from './providers'
 import { HeaderWrapper } from '@/components/HeaderWrapper'
 import { FooterWrapper } from '@/components/FooterWrapper'
+import { BottomNav } from '@/components/nav/BottomNav'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { THEME_BOOT_SCRIPT } from '@/components/ThemeProvider'
 
@@ -89,6 +90,7 @@ export default function RootLayout({
                 {children}
               </main>
               <FooterWrapper />
+              <BottomNav />
             </div>
           </Providers>
         </ErrorBoundary>

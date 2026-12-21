@@ -14,6 +14,15 @@ const nextConfig = {
       },
     ],
   },
+  // UX-05: the five destinations replace these pages. Temporary (307) so the paths stay free
+  // to reuse. /dashboard's panels now live on Coach → Insights (/ai-insights); /ai-features
+  // described the same plan that /pricing sells.
+  async redirects() {
+    return [
+      { source: '/dashboard', destination: '/today', permanent: false },
+      { source: '/ai-features', destination: '/pricing', permanent: false },
+    ];
+  },
 };
 
 module.exports = withSentryConfig(nextConfig, {
