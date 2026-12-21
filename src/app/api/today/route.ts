@@ -4,7 +4,7 @@ import { db } from '@/db'
 import { workoutPlans, workoutSessions } from '@/db/schema'
 import { verifySession } from '@/lib/auth-helpers'
 import type { WeeklyPlan, WorkoutDay } from '@/lib/planner/types'
-import { isCompletedSession } from '@/lib/workout-sessions'
+import { getOpenWorkout, isCompletedSession } from '@/lib/workout-sessions'
 
 export const dynamic = 'force-dynamic'
 
@@ -64,6 +64,9 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
+    // A workout opened and not yet finished or discarded, shown first on Today.
+    const openWorkout = await getOpenWorkout(userId)
+
     const activePlan = await db.query.workoutPlans.findFirst({
       where: and(eq(workoutPlans.userId, userId), eq(workoutPlans.isActive, true)),
     })
@@ -71,6 +74,7 @@ export async function GET(request: NextRequest) {
     if (!activePlan) {
       return NextResponse.json({
         hasActivePlan: false,
+        openWorkout,
       })
     }
 
@@ -87,6 +91,7 @@ export async function GET(request: NextRequest) {
           durationWeeks: activePlan.durationWeeks,
         },
         error: 'Active plan is missing structured workout days',
+        openWorkout,
       })
     }
 
@@ -117,6 +122,7 @@ export async function GET(request: NextRequest) {
         totalDays: days.length,
         completedSessionsForPlan: completedCount,
       },
+      openWorkout,
     })
   } catch (error) {
     console.error('Today API error:', error)

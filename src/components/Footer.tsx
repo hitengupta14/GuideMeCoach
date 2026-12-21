@@ -15,7 +15,7 @@ export function Footer() {
                 height={28}
                 className="h-7 w-7"
               />
-              <h3 className="text-white dark:text-gray-200 font-bold text-lg">GuideMeCoach</h3>
+              <p className="text-white dark:text-gray-200 font-bold text-lg">GuideMeCoach</p>
             </div>
             <p className="text-sm leading-relaxed">
               Structured Exercise Knowledge Platform with step-by-step instructions 
@@ -24,7 +24,7 @@ export function Footer() {
           </div>
           
           <div>
-            <h4 className="text-white dark:text-gray-200 font-semibold mb-4">Quick Links</h4>
+            <h2 className="text-white dark:text-gray-200 font-semibold mb-4">Quick Links</h2>
             <ul className="space-y-2 text-sm">
               <li><Link href="/exercises" className="hover:text-white dark:hover:text-gray-200 transition">Exercise Library</Link></li>
               <li><Link href="/body-map" className="hover:text-white dark:hover:text-gray-200 transition">Body Map</Link></li>
@@ -35,7 +35,7 @@ export function Footer() {
           </div>
           
           <div>
-            <h4 className="text-white dark:text-gray-200 font-semibold mb-4">About</h4>
+            <h2 className="text-white dark:text-gray-200 font-semibold mb-4">About</h2>
             <p className="text-sm leading-relaxed">
               Building the authoritative source for exercise knowledge in India. 
               500+ exercises with step-by-step instructions.

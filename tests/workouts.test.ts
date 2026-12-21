@@ -122,3 +122,24 @@ test('premium insights say there is nothing to analyse instead of showing stock 
   assert.equal(body.needsMoreWorkouts, true)
   assert.equal(body.stats.totalWorkouts, 0)
 })
+
+test('Today shows a workout left open, until it is finished', async () => {
+  const { id: userId } = await createUser()
+  const open = async () => (await (await today(await request('/api/today', { userId }))).json()).openWorkout
+
+  assert.equal(await open(), null)
+  const session = await start(userId, { dayName: 'Push' })
+  const [exercise] = await db
+    .insert(exercises)
+    .values({ name: `Open ${randomUUID()}`, slug: randomUUID(), category: 'strength', difficulty: 'beginner', equipment: ['none'], location: 'both', description: 'Test', stepByStep: [] })
+    .returning()
+  await saveSet(await request('/api/workouts/sets', { userId, body: { sessionId: session.id, exerciseId: exercise.id, setNumber: 1, completedReps: 8 } }))
+
+  const shown = await open()
+  assert.deepEqual([shown.id, shown.dayName, shown.setsLogged], [session.id, 'Push', 1])
+  assert.ok(shown.lastSetAt)
+
+  await finishSession(await request(`/api/workouts/sessions/${session.id}`, { userId, method: 'PUT', body: { duration: 20, completedAt: shown.lastSetAt } }), ctx(session.id))
+  assert.equal(await open(), null)
+  assert.equal(await streakOf(userId), 1)
+})
