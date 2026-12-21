@@ -1,12 +1,10 @@
 'use client'
 
-import toast from 'react-hot-toast'
 import Link from 'next/link'
 import Image from 'next/image'
-import { useState } from 'react'
 import { Exercise } from '@/db/schema'
-import { useSession } from '@/hooks/useSession'
-import { csrfFetch } from '@/lib/csrf-client'
+import { Heart } from 'lucide-react'
+import { useFavorites } from '@/lib/hooks/useFavorites'
 
 interface ExerciseCardProps {
   exercise: Exercise
@@ -14,9 +12,8 @@ interface ExerciseCardProps {
 }
 
 export function ExerciseCard({ exercise, onFavoriteChange }: ExerciseCardProps) {
-  const { user } = useSession({ required: false })
-  const [isFavorite, setIsFavorite] = useState(false)
-  const [isLoading, setIsLoading] = useState(false)
+  const favorites = useFavorites()
+  const saved = favorites.isFavorite(exercise.id)
 
   const difficultyColors: Record<string, string> = {
     beginner: 'bg-success/10 text-success',
@@ -24,47 +21,12 @@ export function ExerciseCard({ exercise, onFavoriteChange }: ExerciseCardProps) 
     advanced: 'bg-danger/10 text-danger',
   }
 
-  const categoryIcons: Record<string, string> = {
-    strength: '',
-    mobility: '',
-    rehab: '',
-    cardio: '',
-  }
-
-  const handleFavoriteClick = async (e: React.MouseEvent) => {
+  const handleFavoriteClick = (e: React.MouseEvent) => {
+    // The card is a link; the heart must not open the exercise.
     e.preventDefault()
     e.stopPropagation()
-
-    if (!user?.id) {
-      toast.error('Please log in to save favorites')
-      return
-    }
-
-    setIsLoading(true)
-    try {
-      if (isFavorite) {
-        await csrfFetch(`/api/users/${user.id}/favorites`, {
-          method: 'DELETE',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ exerciseId: exercise.id }),
-        })
-      } else {
-        await csrfFetch(`/api/users/${user.id}/favorites`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ exerciseId: exercise.id }),
-        })
-      }
-      
-      const newFavoriteState = !isFavorite
-      setIsFavorite(newFavoriteState)
-      onFavoriteChange?.(newFavoriteState)
-    } catch (error) {
-      console.error('Error updating favorite:', error)
-      toast.error('Failed to update favorite')
-    } finally {
-      setIsLoading(false)
-    }
+    favorites.toggle(exercise.id, exercise.name)
+    onFavoriteChange?.(!saved)
   }
 
   return (
@@ -83,19 +45,21 @@ export function ExerciseCard({ exercise, onFavoriteChange }: ExerciseCardProps) 
                 unoptimized
               />
             ) : (
-              <span className="text-3xl">{categoryIcons[exercise.category as string] || ''}</span>
+              <span aria-hidden="true" />
             )}
             <div className="flex items-center gap-2">
               <span className={`px-2 py-1 rounded text-xs font-semibold ${difficultyColors[exercise.difficulty as string]}`}>
                 {exercise.difficulty.charAt(0).toUpperCase() + exercise.difficulty.slice(1)}
               </span>
               <button
+                type="button"
                 onClick={handleFavoriteClick}
-                disabled={isLoading}
-                className="bg-surface hover:bg-surface p-1.5 rounded-full transition-colors disabled:opacity-50"
-                title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+                disabled={favorites.pendingId === exercise.id}
+                aria-pressed={saved}
+                aria-label={saved ? `Remove ${exercise.name} from saved` : `Save ${exercise.name}`}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full text-muted transition-colors hover:bg-raised hover:text-fg disabled:opacity-50"
               >
-                <span className="text-lg">{isFavorite ? '' : ''}</span>
+                <Heart className={saved ? 'h-5 w-5 fill-action text-action' : 'h-5 w-5'} aria-hidden="true" />
               </button>
             </div>
           </div>

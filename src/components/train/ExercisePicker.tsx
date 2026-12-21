@@ -25,10 +25,12 @@ export function ExercisePicker({
   selectedIds,
   onToggle,
   onFavorite,
+  isFavorite,
 }: {
   selectedIds: Set<string>
   onToggle: (exercise: PickerExercise) => void
   onFavorite?: (exercise: PickerExercise) => void
+  isFavorite?: (exerciseId: string) => boolean
 }) {
   const [search, setSearch] = useState('')
   const [debounced, setDebounced] = useState('')
@@ -141,9 +143,13 @@ export function ExercisePicker({
                     <button
                       type="button"
                       onClick={() => onFavorite(exercise)}
+                      aria-pressed={isFavorite?.(exercise.id) ?? false}
                       className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-muted hover:bg-raised hover:text-fg"
                     >
-                      <Heart className="h-5 w-5" aria-hidden="true" />
+                      <Heart
+                        className={isFavorite?.(exercise.id) ? 'h-5 w-5 fill-action text-action' : 'h-5 w-5'}
+                        aria-hidden="true"
+                      />
                       <span className="sr-only">Save {exercise.name}</span>
                     </button>
                   )}

@@ -1,12 +1,11 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import toast from 'react-hot-toast'
 import { X } from 'lucide-react'
 import WorkoutLogger from '@/components/WorkoutLogger'
 import { ExercisePicker, type PickerExercise } from '@/components/train/ExercisePicker'
 import { useSession } from '@/hooks/useSession'
-import { csrfFetch } from '@/lib/csrf-client'
+import { useFavorites } from '@/lib/hooks/useFavorites'
 import { Button, PageHeader, Panel, Skeleton } from '@/components/ui'
 
 type PlannedExercise = {
@@ -20,6 +19,7 @@ type PlannedExercise = {
 /** Train → Log a workout: choose exercises, then log them set by set. */
 export default function WorkoutsPage() {
   const { user, isLoading } = useSession()
+  const favorites = useFavorites()
   const [selected, setSelected] = useState<PlannedExercise[]>([])
   const [workoutMeta, setWorkoutMeta] = useState<{ dayName?: string; planId?: string } | null>(null)
   const [logging, setLogging] = useState(false)
@@ -50,21 +50,6 @@ export default function WorkoutsPage() {
         ? prev.filter((e) => e.exerciseId !== exercise.id)
         : [...prev, { exerciseId: exercise.id, exerciseName: exercise.name, sets: 3, reps: '10', restSeconds: 90 }]
     )
-  }
-
-  const favorite = async (exercise: PickerExercise) => {
-    if (!user) return
-    try {
-      const res = await csrfFetch(`/api/users/${user.id}/favorites`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ exerciseId: exercise.id }),
-      })
-      if (!res.ok) throw new Error()
-      toast.success(`${exercise.name} saved.`)
-    } catch {
-      toast.error(`${exercise.name} could not be saved.`)
-    }
   }
 
   if (isLoading) {
@@ -127,7 +112,12 @@ export default function WorkoutsPage() {
       )}
 
       <Panel title="Exercises">
-        <ExercisePicker selectedIds={selectedIds} onToggle={toggle} onFavorite={favorite} />
+        <ExercisePicker
+          selectedIds={selectedIds}
+          onToggle={toggle}
+          onFavorite={(exercise) => favorites.toggle(exercise.id, exercise.name)}
+          isFavorite={favorites.isFavorite}
+        />
       </Panel>
     </div>
   )

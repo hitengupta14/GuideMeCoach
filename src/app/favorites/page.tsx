@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { Bookmark, X } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
+import toast from 'react-hot-toast'
 import { useSession } from '@/hooks/useSession'
 import { csrfFetch } from '@/lib/csrf-client'
 
@@ -19,6 +21,7 @@ export default function FavoritesPage() {
   const { user, isLoading } = useSession({ required: true })
   const [favorites, setFavorites] = useState<Favorite[]>([])
   const [filter, setFilter] = useState('all')
+  const queryClient = useQueryClient()
 
   const fetchFavorites = async (userId: string) => {
     try {
@@ -46,12 +49,14 @@ export default function FavoritesPage() {
         body: JSON.stringify({ exerciseId }),
       })
 
-      if (response.ok) {
-        setFavorites(favorites.filter((f) => f.id !== favoriteId))
-      }
+      if (!response.ok) throw new Error('Request failed')
+      setFavorites(favorites.filter((f) => f.id !== favoriteId))
+      // Keep the hearts on exercise cards and in Train in step.
+      queryClient.invalidateQueries({ queryKey: ['favorites'] })
+      toast.success('Removed from saved.')
     } catch (error) {
       console.error('Error removing favorite:', error)
-      alert('Failed to remove favorite')
+      toast.error('That exercise could not be removed. Try again.')
     }
   }
 
