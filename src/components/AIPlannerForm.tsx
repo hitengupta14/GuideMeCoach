@@ -167,7 +167,7 @@ export default function AIPlannerForm() {
             <select
               value={formData.goal}
               onChange={(e) => setFormData({ ...formData, goal: e.target.value })}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white text-gray-900 placeholder:text-gray-500 focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
             >
               {goals.map(goal => (
                 <option key={goal.value} value={goal.value}>{goal.label}</option>
@@ -189,7 +189,7 @@ export default function AIPlannerForm() {
                   className={`px-4 py-2 rounded-lg border-2 transition-colors ${
                     formData.experienceLevel === level
                       ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
-                      : 'border-gray-300 hover:border-gray-400'
+                      : 'border-gray-300 bg-white text-gray-800 hover:border-gray-400'
                   }`}
                 >
                   {level.charAt(0).toUpperCase() + level.slice(1)}
@@ -251,7 +251,7 @@ export default function AIPlannerForm() {
                   className={`px-4 py-2 rounded-lg border-2 transition-colors ${
                     formData.preferredLocation === loc
                       ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
-                      : 'border-gray-300 hover:border-gray-400'
+                      : 'border-gray-300 bg-white text-gray-800 hover:border-gray-400'
                   }`}
                 >
                   {loc === 'home' ? 'Home' : loc === 'gym' ? 'Gym' : 'Both'}
@@ -270,13 +270,14 @@ export default function AIPlannerForm() {
             </label>
             <input
               type="number"
+              step="0.1"
               inputMode="decimal"
               min={20}
               max={400}
               value={formData.weightKg}
               onChange={(e) => setFormData({ ...formData, weightKg: e.target.value })}
               placeholder="e.g., 72"
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white text-gray-900 placeholder:text-gray-500 focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
             />
           </div>
 
@@ -294,7 +295,7 @@ export default function AIPlannerForm() {
                   className={`px-3 py-2 rounded-lg border text-sm transition-colors ${
                     formData.equipment.includes(equipment)
                       ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
-                      : 'border-gray-300 hover:border-gray-400'
+                      : 'border-gray-300 bg-white text-gray-800 hover:border-gray-400'
                   }`}
                 >
                   {equipment.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}

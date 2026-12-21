@@ -95,7 +95,7 @@ function ProfilePageContent() {
     const { name, value } = e.target
     setFormData((prev) => ({
       ...prev,
-      [name]: value === '' ? null : (name === 'height' || name === 'weight' || name === 'age' || name === 'currentWeight' || name === 'targetWeight' ? parseInt(value) : value),
+      [name]: value === '' ? null : (name === 'height' || name === 'age' ? parseInt(value) : name === 'weight' || name === 'currentWeight' || name === 'targetWeight' ? parseFloat(value) : value),
     }))
   }
 
@@ -328,6 +328,7 @@ function ProfilePageContent() {
                 <input
                   type="number"
                   name="currentWeight"
+                  step="0.1"
                   value={formData.currentWeight || ''}
                   onChange={handleChange}
                   disabled={!isEditing}
@@ -340,6 +341,7 @@ function ProfilePageContent() {
                 <input
                   type="number"
                   name="targetWeight"
+                  step="0.1"
                   value={formData.targetWeight || ''}
                   onChange={handleChange}
                   disabled={!isEditing}

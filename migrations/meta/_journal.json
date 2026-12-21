@@ -15,6 +15,13 @@
       "when": 1797792757612,
       "tag": "0001_stage1_payments_and_decimals",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1797829031789,
+      "tag": "0002_decimal_body_weight",
+      "breakpoints": true
     }
   ]
 }

@@ -121,7 +121,8 @@ export function QuestionnaireForm({ onSubmit, isLoading = false }: Questionnaire
               <input
                 type="number"
                 value={formData.weight || ''}
-                onChange={(e) => setFormData({ ...formData, weight: parseInt(e.target.value) })}
+                onChange={(e) => setFormData({ ...formData, weight: parseFloat(e.target.value) })}
+                step="0.1"
                 className="w-full px-3 py-2 border border-gray-300 rounded-md"
                 min="30"
                 max="200"
@@ -138,7 +139,8 @@ export function QuestionnaireForm({ onSubmit, isLoading = false }: Questionnaire
               <input
                 type="number"
                 value={formData.targetWeight || ''}
-                onChange={(e) => setFormData({ ...formData, targetWeight: parseInt(e.target.value) || undefined })}
+                onChange={(e) => setFormData({ ...formData, targetWeight: parseFloat(e.target.value) || undefined })}
+                step="0.1"
                 className="w-full px-3 py-2 border border-gray-300 rounded-md"
                 min="30"
                 max="200"

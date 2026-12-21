@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { eq } from 'drizzle-orm'
 import { client, db } from '@/db'
-import { aiUsageQuotas, userMedicalHistory, workoutPlans } from '@/db/schema'
+import { aiUsageQuotas, measurementEntries, userMedicalHistory, users, workoutPlans } from '@/db/schema'
 import { checkQuota, decrementQuota } from '@/lib/ai-quota'
 import { grantPremiumAccess } from '@/lib/entitlements'
 import { GET as getSets, POST as saveSet } from '@/app/api/workouts/sets/route'
@@ -11,7 +11,8 @@ import { POST as saveLog } from '@/app/api/workouts/logs/route'
 import { POST as aiGenerate } from '@/app/api/planner/ai-generate/route'
 import { POST as generate } from '@/app/api/planner/generate/route'
 import { POST as safeExercises } from '@/app/api/planner/safe-exercises/route'
-import { GET as measurements } from '@/app/api/analytics/measurements/route'
+import { GET as measurements, POST as saveMeasurements } from '@/app/api/analytics/measurements/route'
+import { PUT as updateProfile } from '@/app/api/users/profile/route'
 import { GET as profileCompletion } from '@/app/api/engagement/profile-completion/route'
 import { POST as analyzeVideo } from '@/app/api/v1/video/[id]/analyze/route'
 
@@ -47,6 +48,20 @@ test('decimal weights and effort are saved exactly and returned as numbers', asy
   const log = await saveLog(await request('/api/workouts/logs', { userId, body: { sessionId: session.id, exerciseId: exercise.id, weight: 102.25, rpe: 8.5 } }))
   const row = await log.json()
   assert.deepEqual([log.status, row.weight, row.rpe], [201, 102.25, 8.5])
+})
+
+test('body weight keeps its decimals', async () => {
+  const { id: userId } = await createUser()
+  const saved = await saveMeasurements(await request('/api/analytics/measurements', { userId, body: { weight: 72.5, targetWeight: 68.25 } }))
+  assert.equal(saved.status, 200)
+  const [user] = await db.select().from(users).where(eq(users.id, userId))
+  const [entry] = await db.select().from(measurementEntries).where(eq(measurementEntries.userId, userId))
+  assert.deepEqual([user.weight, user.currentWeight, user.targetWeight, entry.value], [72.5, 72.5, 68.3, 72.5])
+
+  const profile = await updateProfile(await request('/api/users/profile', { userId, method: 'PUT', body: { currentWeight: 71.4 } }))
+  assert.equal(profile.status, 200)
+  const [after] = await db.select().from(users).where(eq(users.id, userId))
+  assert.deepEqual([after.weight, after.currentWeight], [71.4, 71.4])
 })
 
 test('impossible set values get a clear 400', async () => {

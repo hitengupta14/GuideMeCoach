@@ -72,12 +72,14 @@ Exit criteria:
 
 Still to check: a Razorpay test-mode purchase, live AI output, real email delivery, and the migration on a copy of production.
 
-Found during Stage 1 and not fixed:
+Found during Stage 1 and fixed afterwards:
 
-- Body weight and measurements are still stored as whole numbers, so 72.5 kg cannot be kept accurately.
-- Only 11 of 536 exercises show alternatives, and 45 of the 78 alternative links point to exercises that are not in the seeded catalog.
-- Only 4 of 536 seeded exercises have a demo video.
-- On the AI planner page in dark mode, unselected buttons are almost unreadable.
+- Body weight and measurements now keep decimals (migration `0002_decimal_body_weight`).
+- Alternatives link only to exercises that exist and are approved. Only 11 of 536 exercises have any alternatives.
+- The AI planner form is readable in dark mode.
+- "Cancel subscription" and "Resume" are no longer offered to customers, because nothing renews. The routes remain for older app versions.
+
+Still true: only 4 of 536 seeded exercises have a demo video.
 
 ## Stage 2: Security and architecture
 

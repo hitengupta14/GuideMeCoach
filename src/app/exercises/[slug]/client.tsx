@@ -8,7 +8,7 @@ import { useParams, useRouter } from 'next/navigation'
 import { Exercise } from '@/db/schema'
 import { ExerciseAlternatives } from '@/components/ExerciseAlternatives'
 import { RelatedExercises } from '@/components/RelatedExercises'
-import { exerciseAlternatives } from '@/db/add-videos-alternatives'
+import type { exerciseAlternatives } from '@/db/add-videos-alternatives'
 import { usePlanHistory } from '@/context/PlanContext'
 
 type ExerciseWithMuscles = Exercise & {
@@ -55,7 +55,11 @@ async function fetchAllExercises() {
   return [...firstItems, ...rest]
 }
 
-export default function ExerciseDetailClientPage() {
+export default function ExerciseDetailClientPage({
+  alternatives,
+}: {
+  alternatives?: (typeof exerciseAlternatives)[string]
+}) {
   const [mounted, setMounted] = useState(false)
   const params = useParams()
   const router = useRouter()
@@ -349,7 +353,7 @@ export default function ExerciseDetailClientPage() {
             )}
 
             {/* Exercise Alternatives */}
-            <ExerciseAlternatives slug={slug} alternatives={exerciseAlternatives[slug]} />
+            <ExerciseAlternatives slug={slug} alternatives={alternatives} />
 
             {/* Related Exercises */}
             {allExercises && <RelatedExercises currentExercise={exercise} allExercises={allExercises} />}

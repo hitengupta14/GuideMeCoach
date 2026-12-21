@@ -121,6 +121,9 @@ export async function GET(req: NextRequest) {
   }
 }
 
+// Body weight is kept to 0.1 kg, which is what home scales show.
+const roundTenth = (n: number) => Math.round(n * 10) / 10
+
 // POST - Update measurements
 export async function POST(req: NextRequest) {
   try {
@@ -156,10 +159,10 @@ export async function POST(req: NextRequest) {
 
     const updateData: any = {}
     const normalizedWeight =
-      typeof weight === 'number' && Number.isFinite(weight) ? Math.round(weight) : undefined
+      typeof weight === 'number' && Number.isFinite(weight) ? roundTenth(weight) : undefined
     const normalizedTargetWeight =
       typeof targetWeight === 'number' && Number.isFinite(targetWeight)
-        ? Math.round(targetWeight)
+        ? roundTenth(targetWeight)
         : undefined
 
     if (normalizedWeight !== undefined) updateData.currentWeight = normalizedWeight

@@ -198,7 +198,7 @@ export const users = pgTable('users', {
   
   // Profile data
   height: integer('height'), // in cm
-  weight: integer('weight'), // in kg
+  weight: doublePrecision('weight'), // in kg; decimals allowed (72.5)
   age: integer('age'),
   gender: text('gender'), // 'male', 'female', 'other'
   experienceLevel: text('experience_level'), // 'beginner', 'intermediate', 'advanced'
@@ -213,8 +213,8 @@ export const users = pgTable('users', {
   painAreas: jsonb('pain_areas').$type<string[]>(),
   
   // Current weight tracking
-  currentWeight: integer('current_weight'), // in kg (for progress)
-  targetWeight: integer('target_weight'), // in kg (goal)
+  currentWeight: doublePrecision('current_weight'), // in kg (for progress)
+  targetWeight: doublePrecision('target_weight'), // in kg (goal)
   
   isPremium: boolean('is_premium').default(false),
   subscriptionEndsAt: timestamp('subscription_ends_at'),
@@ -735,7 +735,7 @@ export const measurementEntries = pgTable('measurement_entries', {
   id: uuid('id').defaultRandom().primaryKey(),
   userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
   type: text('type').notNull(), // e.g., 'weight'
-  value: integer('value').notNull(), // e.g., kg
+  value: doublePrecision('value').notNull(), // e.g., kg; decimals allowed
   recordedAt: timestamp('recorded_at').defaultNow().notNull(),
   notes: text('notes'),
   createdAt: timestamp('created_at').defaultNow(),

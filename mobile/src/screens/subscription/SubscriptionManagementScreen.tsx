@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, RefreshControl, Platform, Linking } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import * as FileSystem from 'expo-file-system';
 import ScreenHeader from '../../components/ScreenHeader';
 import { useThemeStore } from '../../store/theme';
@@ -67,7 +67,6 @@ function formatMoney(amountCents: unknown, currency: unknown): string {
 
 export default function SubscriptionManagementScreen({ navigation }: any) {
   const { colors } = useThemeStore();
-  const queryClient = useQueryClient();
 
   const statusQuery = useQuery({
     queryKey: ['subscription-status'],
@@ -88,28 +87,6 @@ export default function SubscriptionManagementScreen({ navigation }: any) {
   const history: any[] = (historyQuery.data as any)?.history || [];
   const payments: any[] = (paymentsQuery.data as any)?.payments || [];
 
-  const cancelMutation = useMutation({
-    mutationFn: async () => apiClient.cancelSubscription(),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['subscription-status'] }),
-        queryClient.invalidateQueries({ queryKey: ['subscription-history'] }),
-        queryClient.invalidateQueries({ queryKey: ['subscription-payments'] }),
-      ]);
-    },
-  });
-
-  const resumeMutation = useMutation({
-    mutationFn: async () => apiClient.resumeSubscription(),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['subscription-status'] }),
-        queryClient.invalidateQueries({ queryKey: ['subscription-history'] }),
-        queryClient.invalidateQueries({ queryKey: ['subscription-payments'] }),
-      ]);
-    },
-  });
-
   const refetchAll = async () => {
     await Promise.all([statusQuery.refetch(), historyQuery.refetch(), paymentsQuery.refetch()]);
   };
@@ -117,7 +94,6 @@ export default function SubscriptionManagementScreen({ navigation }: any) {
   const isPremium = Boolean(access?.isPremium);
   const planLabel = formatPlan(access?.planType);
   const endsAtLabel = access?.subscriptionEndsAt ? formatDate(access.subscriptionEndsAt) : '—';
-  const showResume = Boolean(access?.cancelAtPeriodEnd && access?.isPremium);
 
   const pendingLabel = useMemo(() => {
     if (!access?.pendingPlanType) return null;
@@ -189,71 +165,13 @@ export default function SubscriptionManagementScreen({ navigation }: any) {
               </Text>
             </TouchableOpacity>
 
-            {isPremium ? (
-              <TouchableOpacity
-                activeOpacity={0.85}
-                disabled={cancelMutation.isPending}
-                onPress={() => {
-                  Alert.alert(
-                    'Cancel subscription?',
-                    'You’ll keep premium access until your current period ends.',
-                    [
-                      { text: 'Keep', style: 'cancel' },
-                      {
-                        text: cancelMutation.isPending ? 'Cancelling…' : 'Cancel',
-                        style: 'destructive',
-                        onPress: async () => {
-                          try {
-                            await cancelMutation.mutateAsync();
-                            Alert.alert('Requested', 'Cancellation requested successfully.');
-                          } catch {
-                            Alert.alert('Error', 'Failed to cancel subscription.');
-                          }
-                        },
-                      },
-                    ]
-                  );
-                }}
-                style={[
-                  styles.secondaryBtn,
-                  {
-                    backgroundColor: colors.card,
-                    borderColor: colors.border,
-                    opacity: cancelMutation.isPending ? 0.8 : 1,
-                  },
-                ]}
-              >
-                <MaterialCommunityIcons name="close-circle-outline" size={18} color={colors.error} />
-                <Text style={[typography.label1, { color: colors.text }]}>Cancel</Text>
-              </TouchableOpacity>
-            ) : null}
-
-            {showResume ? (
-              <TouchableOpacity
-                activeOpacity={0.85}
-                disabled={resumeMutation.isPending}
-                onPress={async () => {
-                  try {
-                    await resumeMutation.mutateAsync();
-                    Alert.alert('Resumed', 'Your cancellation request was removed. Premium stays on until its end date.');
-                  } catch {
-                    Alert.alert('Error', 'Failed to resume subscription.');
-                  }
-                }}
-                style={[
-                  styles.secondaryBtn,
-                  {
-                    backgroundColor: colors.card,
-                    borderColor: colors.border,
-                    opacity: resumeMutation.isPending ? 0.8 : 1,
-                  },
-                ]}
-              >
-                <MaterialCommunityIcons name="autorenew" size={18} color={colors.primary} />
-                <Text style={[typography.label1, { color: colors.text }]}>Resume</Text>
-              </TouchableOpacity>
-            ) : null}
           </View>
+
+          {isPremium ? (
+            <Text style={[typography.body2, { color: colors.textSecondary, marginTop: spacing.md }]}>
+              This was a one-time payment. You won’t be charged again, and Premium ends on its own.
+            </Text>
+          ) : null}
 
           <Text style={[typography.heading3, { color: colors.text, marginTop: spacing.lg, marginBottom: spacing.md }]}>
             Billing history

@@ -7,7 +7,6 @@ import { CheckIcon, XMarkIcon } from '@heroicons/react/24/solid'
 import { useSubscriptionStatus } from '@/hooks/useSubscriptionStatus'
 import { useSession } from '@/hooks/useSession'
 import { PricingRegionSelector } from '@/components/PricingRegionSelector'
-import { csrfFetch } from '@/lib/csrf-client'
 import { decidePricing, type PlanType } from '@/lib/pricing'
 
 const PRICING_PLANS = [
@@ -67,7 +66,6 @@ const PRICING_PLANS = [
 ]
 
 function PricingContent() {
-  const [isCancelling, setIsCancelling] = useState(false)
   const [selectedRegion, setSelectedRegion] = useState<'india' | 'international'>('india')
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -99,36 +97,6 @@ function PricingContent() {
       refetch()
     }
   }, [searchParams, refetch])
-
-  const handleCancelSubscription = async () => {
-    if (!confirm('Are you sure you want to cancel your subscription? You\'ll keep premium access until your current period ends, but no renewal will occur.')) {
-      return
-    }
-
-    setIsCancelling(true)
-
-    try {
-      const response = await csrfFetch('/api/user/subscription/cancel', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      })
-
-      if (response.ok) {
-        alert('Subscription cancellation requested successfully!')
-        refetch() // Refresh subscription status
-      } else {
-        const error = await response.json()
-        alert(`Failed to cancel: ${error.message}`)
-      }
-    } catch (error) {
-      console.error('Error cancelling subscription:', error)
-      alert('Failed to cancel subscription')
-    } finally {
-      setIsCancelling(false)
-    }
-  }
 
   if (isLoading) {
     return (
@@ -178,13 +146,9 @@ function PricingContent() {
                   ⏳ {subscriptionStatus.pendingPlanType === 'premium-yearly' ? 'Yearly' : 'Monthly'} plan scheduled after current expires
                 </p>
               )}
-              <button
-                onClick={handleCancelSubscription}
-                disabled={isCancelling}
-                className="mt-4 text-sm text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 underline disabled:opacity-50"
-              >
-                {isCancelling ? 'Cancelling...' : 'Cancel Subscription'}
-              </button>
+              <p className="text-green-800 dark:text-green-200 text-sm mt-3">
+                This was a one-time payment. You won’t be charged again, and Premium ends on its own.
+              </p>
             </div>
           )}
         </div>
