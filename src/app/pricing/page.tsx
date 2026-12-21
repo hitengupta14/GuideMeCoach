@@ -29,7 +29,7 @@ const PRICING_PLANS = [
     priceInternational: '$0',
     period: '',
     description: 'The exercise library and your own training log.',
-    features: ['Browse 500+ exercises with instructions', 'Build and log your own workouts', 'Track your progress'],
+    features: ['Browse the exercise library, with instructions', 'Build and log your own workouts', 'Track your progress'],
     cta: 'Get started',
   },
   {

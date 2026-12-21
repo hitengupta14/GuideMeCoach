@@ -128,40 +128,37 @@ export default function LoginForm() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950 py-12 px-4">
+    <div className="min-h-screen flex items-center justify-center bg-raised py-12 px-4">
       <div className="w-full max-w-md">
         {banner && (
-          <div className="mb-4 rounded-xl border border-green-200 dark:border-green-900 bg-green-50 dark:bg-green-900/20 p-4">
-            <p className="text-green-800 dark:text-green-300 text-sm font-semibold mb-1">
+          <div className="mb-4 rounded-xl border border-success/50 bg-success/10 p-4">
+            <p className="text-success text-sm font-semibold mb-1">
               {banner.title}
             </p>
-            <p className="text-green-700 dark:text-green-200 text-xs">
+            <p className="text-success text-xs">
               {banner.body}
             </p>
           </div>
         )}
 
-        <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xl p-6 sm:p-8">
+        <div className="rounded-2xl border border-line bg-surface shadow-xl p-6 sm:p-8">
           <div className="flex justify-center mb-4">
-            <Image
-              src="/brand/guidemecoach-logo.svg"
-              alt="GuideMeCoach"
-              width={260}
-              height={72}
-              className="h-8 sm:h-9 w-auto"
-            />
+            <p className="flex items-center gap-2.5">
+              <Image src="/brand/guidemecoach-mark.svg" alt="" width={32} height={32} className="h-8 w-8" />
+              <span className="font-display text-xl font-bold text-fg">GuideMeCoach</span>
+            </p>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white mb-2">Log in</h1>
-          <p className="text-gray-600 dark:text-gray-400 mb-6">Welcome back to GuideMeCoach</p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-fg mb-2">Log in</h1>
+          <p className="text-muted mb-6">Welcome back to GuideMeCoach</p>
 
           {error && (
-            <div className="mb-4 rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-900/20 p-4">
-              <p className="text-red-800 dark:text-red-300 text-sm">{error}</p>
+            <div role="alert" className="mb-4 rounded-xl border border-danger/50 bg-danger/10 p-4">
+              <p className="text-danger text-sm">{error}</p>
               {unverifiedEmail ? (
                 <p className="mt-2 text-sm">
                   <Link
                     href={`/auth/resend-verification?email=${encodeURIComponent(unverifiedEmail)}`}
-                    className="text-indigo-700 dark:text-indigo-300 hover:underline font-semibold"
+                    className="text-action hover:underline font-semibold"
                   >
                     Resend verification email
                   </Link>
@@ -172,7 +169,7 @@ export default function LoginForm() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label htmlFor="email" className="block text-sm font-medium text-fg mb-1">
                 Email
               </label>
               <input
@@ -183,13 +180,13 @@ export default function LoginForm() {
                 onChange={handleChange}
                 required
                 autoComplete="email"
-                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-950 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-4 py-2 border border-line rounded-lg bg-surface text-fg"
                 placeholder="you@example.com"
               />
             </div>
 
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label htmlFor="password" className="block text-sm font-medium text-fg mb-1">
                 Password
               </label>
               <input
@@ -200,7 +197,7 @@ export default function LoginForm() {
                 onChange={handleChange}
                 required
                 autoComplete="current-password"
-                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-950 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-4 py-2 border border-line rounded-lg bg-surface text-fg"
                 placeholder="••••••••"
               />
             </div>
@@ -208,7 +205,7 @@ export default function LoginForm() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-indigo-600 text-white py-2.5 rounded-lg font-semibold hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full bg-action-fill text-on-action py-2.5 rounded-lg font-semibold hover:bg-action-fill/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading ? 'Logging in...' : 'Log in'}
             </button>
@@ -216,34 +213,34 @@ export default function LoginForm() {
 
           <div className="relative my-6">
             <div className="absolute inset-0 flex items-center" aria-hidden="true">
-              <div className="w-full border-t border-gray-200 dark:border-gray-800" />
+              <div className="w-full border-t border-line" />
             </div>
             <div className="relative flex justify-center">
-              <span className="bg-white dark:bg-gray-900 px-3 text-sm text-gray-500">or</span>
+              <span className="bg-surface px-3 text-sm text-muted">or</span>
             </div>
           </div>
 
           <a
             href="/api/auth/google/start"
-            className="w-full inline-flex items-center justify-center gap-2 bg-white dark:bg-gray-950 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white py-2.5 rounded-lg font-semibold hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+            className="w-full inline-flex items-center justify-center gap-2 bg-surface border border-line text-fg py-2.5 rounded-lg font-semibold hover:bg-line transition-colors"
           >
             <span>Continue with Google</span>
           </a>
 
-          <p className="mt-6 text-center text-gray-600 dark:text-gray-400">
+          <p className="mt-6 text-center text-muted">
             Don&apos;t have an account?{' '}
-            <Link href="/auth/signup" className="text-indigo-600 dark:text-indigo-400 hover:underline font-semibold">
+            <Link href="/auth/signup" className="text-action hover:underline font-semibold">
               Sign up now
             </Link>
           </p>
 
-          <p className="text-center text-sm text-gray-500 mt-4">
+          <p className="text-center text-sm text-muted mt-4">
             <Link href="/auth/reset-password" className="hover:underline">
               Forgot your password?
             </Link>
           </p>
 
-          <p className="text-center text-gray-500 text-xs mt-4">
+          <p className="text-center text-muted text-xs mt-4">
             <Link href="/" className="hover:underline">
               Back to Home
             </Link>

@@ -1,188 +1,123 @@
-import Link from 'next/link'
-import Image from 'next/image'
-import { BookOpen, ShieldCheck, MapPin, CalendarCheck } from 'lucide-react'
+import { sql } from 'drizzle-orm'
+import { BookOpen, CalendarCheck, Dumbbell, LineChart } from 'lucide-react'
+import { db } from '@/db'
+import { exercises, muscleGroups } from '@/db/schema'
+import { ButtonLink } from '@/components/ui'
 
-export default function Home() {
+// The counts change only when the library is edited, so an hourly refresh is plenty.
+export const revalidate = 3600
+
+/** Real library counts, or null when the database cannot be reached (the page then omits them). */
+async function libraryCounts() {
+  try {
+    const [[e], [m]] = await Promise.all([
+      db.select({ n: sql<number>`count(*)::int` }).from(exercises),
+      db.select({ n: sql<number>`count(*)::int` }).from(muscleGroups),
+    ])
+    return { exercises: Number(e?.n) || 0, muscles: Number(m?.n) || 0 }
+  } catch {
+    return null
+  }
+}
+
+const FEATURES = [
+  {
+    icon: BookOpen,
+    title: 'Learn each movement',
+    body: 'Step-by-step instructions, the muscles worked and the common mistakes, for every exercise in the library.',
+  },
+  {
+    icon: CalendarCheck,
+    title: 'Plan your week',
+    body: 'Build a weekly plan from the library for free, around your goals, equipment and the days you can train.',
+  },
+  {
+    icon: Dumbbell,
+    title: 'Log what you lift',
+    body: 'Record sets, reps and weight as you train, on your phone in the gym. Workouts count once you finish them.',
+  },
+  {
+    icon: LineChart,
+    title: 'See your progress',
+    body: 'Your volume, personal records and streak, worked out from the workouts you have logged.',
+  },
+]
+
+export default async function Home() {
+  const counts = await libraryCounts()
+  const hasCounts = counts && counts.exercises > 0
+
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
-      {/* Hero Section */}
-      <section className="bg-gradient-to-br from-indigo-600 via-purple-600 to-indigo-800 dark:from-indigo-900 dark:via-purple-900 dark:to-indigo-950 text-white py-20">
-        <div className="container mx-auto px-4">
-          <div className="max-w-4xl mx-auto text-center">
-            <div className="flex justify-center mb-6">
-              <Image
-                src="/brand/guidemecoach-logo.svg"
-                alt="GuideMeCoach"
-                width={420}
-                height={120}
-                className="h-12 sm:h-14 w-auto"
-                priority
-              />
-            </div>
-            <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold mb-6">
-              Master Every Exercise
-            </h1>
-            <p className="text-xl md:text-2xl text-indigo-100 dark:text-indigo-200 mb-8 leading-relaxed">
-              Your structured guide to 500+ exercises, with step-by-step instructions 
-              and common mistakes to avoid
-            </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Link 
-                href="/exercises" 
-                className="bg-white text-indigo-700 px-8 py-4 rounded-lg font-semibold hover:bg-indigo-50 transition-all transform hover:scale-105 shadow-lg"
-              >
-                Explore Exercise Library
-              </Link>
-              <Link 
-                href="/planner" 
-                className="bg-indigo-500 dark:bg-indigo-600 text-white px-8 py-4 rounded-lg font-semibold hover:bg-indigo-400 dark:hover:bg-indigo-500 transition-all border-2 border-white/20"
-              >
-                Create Your Plan
-              </Link>
-              <Link 
-                href="/body-map" 
-                className="bg-purple-500 dark:bg-purple-600 text-white px-8 py-4 rounded-lg font-semibold hover:bg-purple-400 dark:hover:bg-purple-500 transition-all"
-              >
-                Browse by Muscle
-              </Link>
-            </div>
-          </div>
+    <div className="bg-canvas">
+      <section className="mx-auto max-w-content px-4 pb-14 pt-12 sm:pt-20">
+        <h1 className="max-w-reading font-display text-display text-fg">Train with a plan you understand.</h1>
+        <p className="mt-5 max-w-reading text-lg text-muted">
+          An exercise library with clear instructions, a weekly planner, and a workout log that shows how you are
+          progressing.
+        </p>
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+          <ButtonLink href="/auth/signup" size="lg">
+            Create a free account
+          </ButtonLink>
+          <ButtonLink href="/exercises" size="lg" variant="secondary">
+            Browse exercises
+          </ButtonLink>
         </div>
+        <p className="mt-4 text-sm text-muted">Browsing the library needs no account.</p>
+
+        {hasCounts && (
+          <dl className="mt-12 grid max-w-reading grid-cols-2 gap-6 border-t border-line pt-8">
+            <div>
+              <dt className="text-sm text-muted">Exercises</dt>
+              <dd className="tabular font-display text-metric text-fg">{counts.exercises}</dd>
+            </div>
+            {counts.muscles > 0 && (
+              <div>
+                <dt className="text-sm text-muted">Muscle groups</dt>
+                <dd className="tabular font-display text-metric text-fg">{counts.muscles}</dd>
+              </div>
+            )}
+          </dl>
+        )}
       </section>
 
-      {/* Stats Section */}
-      <section className="py-12 bg-gray-100 dark:bg-gray-900">
-        <div className="container mx-auto px-4">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 max-w-4xl mx-auto">
-            <div className="text-center">
-              <div className="text-4xl font-bold text-indigo-600 dark:text-indigo-400 mb-2">500+</div>
-              <div className="text-gray-600 dark:text-gray-400">Exercises</div>
-            </div>
-            <div className="text-center">
-              <div className="text-4xl font-bold text-indigo-600 dark:text-indigo-400 mb-2">15+</div>
-              <div className="text-gray-600 dark:text-gray-400">Muscle Groups</div>
-            </div>
-            <div className="text-center">
-              <div className="text-4xl font-bold text-indigo-600 dark:text-indigo-400 mb-2">Free</div>
-              <div className="text-gray-600 dark:text-gray-400">To browse, no account needed</div>
-            </div>
-            <div className="text-center">
-              <div className="text-4xl font-bold text-indigo-600 dark:text-indigo-400 mb-2">0</div>
-              <div className="text-gray-600 dark:text-gray-400">Guesswork</div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Features Section */}
-      <section className="py-16 bg-white dark:bg-gray-800">
-        <div className="container mx-auto px-4">
-          <h2 className="text-3xl font-bold text-center mb-12 text-gray-900 dark:text-white">
-            Why GuideMeCoach?
+      <section aria-labelledby="what-you-can-do" className="border-t border-line bg-surface">
+        <div className="mx-auto max-w-content px-4 py-14">
+          <h2 id="what-you-can-do" className="font-display text-title text-fg">
+            What you can do here
           </h2>
-          <div className="grid md:grid-cols-4 gap-8 max-w-6xl mx-auto">
-            <div className="text-center">
-              <div className="w-16 h-16 bg-indigo-100 dark:bg-indigo-900/50 rounded-full flex items-center justify-center mx-auto mb-4">
-                <BookOpen className="w-7 h-7 text-indigo-600 dark:text-indigo-300" aria-hidden="true" />
-              </div>
-              <h3 className="text-xl font-semibold mb-3 text-gray-900 dark:text-white">Knowledge-First</h3>
-              <p className="text-gray-600 dark:text-gray-400">
-                See the muscles worked, movement pattern, and difficulty 
-                of each exercise
-              </p>
-            </div>
-            <div className="text-center">
-              <div className="w-16 h-16 bg-green-100 dark:bg-green-900/50 rounded-full flex items-center justify-center mx-auto mb-4">
-                <ShieldCheck className="w-7 h-7 text-green-600 dark:text-green-300" aria-hidden="true" />
-              </div>
-              <h3 className="text-xl font-semibold mb-3 text-gray-900 dark:text-white">Form Guidance</h3>
-              <p className="text-gray-600 dark:text-gray-400">
-                Step-by-step instructions and common mistakes to help you 
-                learn each movement
-              </p>
-            </div>
-            <div className="text-center">
-              <div className="w-16 h-16 bg-orange-100 dark:bg-orange-900/50 rounded-full flex items-center justify-center mx-auto mb-4">
-                <MapPin className="w-7 h-7 text-orange-600 dark:text-orange-300" aria-hidden="true" />
-              </div>
-              <h3 className="text-xl font-semibold mb-3 text-gray-900 dark:text-white">Indian Context</h3>
-              <p className="text-gray-600 dark:text-gray-400">
-                Home workout options and guidance 
-                for Indian fitness enthusiasts
-              </p>
-            </div>
-            <div className="text-center">
-              <div className="w-16 h-16 bg-blue-100 dark:bg-blue-900/50 rounded-full flex items-center justify-center mx-auto mb-4">
-                <CalendarCheck className="w-7 h-7 text-blue-600 dark:text-blue-300" aria-hidden="true" />
-              </div>
-              <h3 className="text-xl font-semibold mb-3 text-gray-900 dark:text-white">Smart Planner</h3>
-              <p className="text-gray-600 dark:text-gray-400">
-                Weekly plans based on your goals, experience, 
-                and equipment
-              </p>
-            </div>
-          </div>
+          <ul className="mt-8 grid gap-8 sm:grid-cols-2">
+            {FEATURES.map(({ icon: Icon, title, body }) => (
+              <li key={title} className="flex gap-4">
+                <Icon className="mt-1 h-6 w-6 shrink-0 text-action" aria-hidden="true" />
+                <div>
+                  <h3 className="font-display text-heading text-fg">{title}</h3>
+                  <p className="mt-1 text-muted">{body}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
-      {/* Planner CTA Section */}
-      <section className="py-16 bg-gradient-to-b from-blue-50 to-blue-100 dark:from-gray-900 dark:to-blue-950">
-        <div className="container mx-auto px-4">
-          <div className="max-w-4xl mx-auto">
-            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-8 border border-gray-200 dark:border-gray-700">
-              <div className="flex flex-col sm:flex-row gap-6 sm:gap-8 items-start sm:items-center">
-                <div className="flex-shrink-0">
-                  <div className="text-5xl"></div>
-                </div>
-                <div className="flex-1">
-                  <h3 className="text-3xl font-bold mb-2 text-gray-900 dark:text-white">Get Your Personalized Plan</h3>
-                  <p className="text-gray-600 dark:text-gray-400 mb-4">
-                    Build your own weekly plan for free, or let Premium create one for you, based on:
-                  </p>
-                  <ul className="grid grid-cols-2 gap-2 text-gray-700 dark:text-gray-300 mb-6">
-                    <li>Your fitness goals</li>
-                    <li>Experience level</li>
-                    <li>Available equipment</li>
-                    <li>Training days per week</li>
-                    <li>Time availability</li>
-                    <li>Location preference</li>
-                  </ul>
-                  <Link 
-                    href="/planner"
-                    className="inline-block bg-indigo-600 dark:bg-indigo-500 text-white px-6 py-3 rounded-lg font-semibold hover:bg-indigo-700 dark:hover:bg-indigo-600 transition shadow-lg"
-                  >
-                    Create Your Plan Now →
-                  </Link>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* CTA Section */}
-      <section className="py-16 bg-gradient-to-r from-indigo-600 to-purple-700 dark:from-indigo-900 dark:to-purple-900 text-white">
-        <div className="container mx-auto px-4 text-center">
-          <h2 className="text-3xl font-bold mb-4">
-            Ready to Transform Your Fitness?
+      <section aria-labelledby="premium" className="border-t border-line">
+        <div className="mx-auto max-w-content px-4 py-14">
+          <h2 id="premium" className="font-display text-title text-fg">
+            Premium, if you want more help
           </h2>
-          <p className="text-indigo-100 dark:text-indigo-200 mb-8 text-lg">
-            Start for free and unlock your full potential
+          <p className="mt-3 max-w-reading text-muted">
+            Premium adds AI-made workout plans, an AI coach you can message, and reviews of the workouts you have
+            logged. Everything above stays free.
           </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link 
-              href="/auth/signup" 
-              className="inline-block bg-white text-indigo-700 px-8 py-4 rounded-lg font-semibold hover:bg-indigo-50 transition-all transform hover:scale-105 shadow-lg"
-            >
-              Sign Up Free →
-            </Link>
-            <Link 
-              href="/exercises" 
-              className="inline-block bg-indigo-500 dark:bg-indigo-600 text-white px-8 py-4 rounded-lg font-semibold hover:bg-indigo-400 dark:hover:bg-indigo-500 transition-all border-2 border-white/20"
-            >
-              Explore First
-            </Link>
+          <div className="mt-6">
+            <ButtonLink href="/pricing" variant="secondary">
+              See Premium
+            </ButtonLink>
           </div>
+          <p className="mt-8 max-w-reading text-sm text-muted">
+            GuideMeCoach gives general fitness guidance, not medical advice. If you have an injury, pain or a
+            health condition, check with a doctor or physiotherapist before you start.
+          </p>
         </div>
       </section>
     </div>
