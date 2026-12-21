@@ -1,13 +1,25 @@
 'use client'
 
 import { useState, useEffect, Suspense } from 'react'
-import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { CheckIcon, XMarkIcon } from '@heroicons/react/24/solid'
+import { Check } from 'lucide-react'
 import { useSubscriptionStatus } from '@/hooks/useSubscriptionStatus'
 import { useSession } from '@/hooks/useSession'
 import { PricingRegionSelector } from '@/components/PricingRegionSelector'
 import { decidePricing, type PlanType } from '@/lib/pricing'
+import { AI_FEATURE_LIMITS } from '@/lib/ai-quota-limits'
+import { Button, ButtonLink, Notice, Skeleton, StatusPill } from '@/components/ui'
+import { cn } from '@/lib/cn'
+
+const paid = AI_FEATURE_LIMITS.paid
+// What Premium gives, taken from the limits the server enforces (lib/ai-quota-limits.ts).
+const PREMIUM_FEATURES = [
+  `${paid.planner} AI workout plans a month`,
+  `${paid.chat} messages a month with the AI coach`,
+  `${paid.insights} AI progress reviews a month`,
+  `${paid.edits} AI plan changes a month`,
+  'Everything in Free',
+]
 
 const PRICING_PLANS = [
   {
@@ -15,55 +27,53 @@ const PRICING_PLANS = [
     name: 'Free',
     priceIndia: '₹0',
     priceInternational: '$0',
-    period: '/month',
-    description: 'Perfect for getting started',
-    features: [
-      'Browse 500+ exercises',
-      'Log workouts',
-      'Track progress',
-      'View statistics',
-      'No AI features',
-    ],
-    cta: 'Get Started',
-    highlighted: false,
+    period: '',
+    description: 'The exercise library and your own training log.',
+    features: ['Browse 500+ exercises with instructions', 'Build and log your own workouts', 'Track your progress'],
+    cta: 'Get started',
   },
   {
     id: 'premium',
-    name: 'Premium Monthly',
+    name: 'Premium for a month',
     priceIndia: '₹299',
     priceInternational: '$5',
-    period: '/month',
-    description: 'AI-powered personalization',
-    features: [
-      'All Free features',
-      'AI Workout Planner (2/month)',
-      'AI Chat Support (25 messages/month)',
-      'AI Weekly Insights (1/week)',
-      'AI Plan Edits (3/month)',
-      'Priority support',
-      'Ad-free experience',
-    ],
-    cta: 'Get Premium',
-    highlighted: true,
+    period: 'one payment',
+    description: 'AI planning and coaching for 30 days.',
+    features: PREMIUM_FEATURES,
+    cta: 'Get Premium for a month',
   },
   {
     id: 'premium-yearly',
-    name: 'Premium Yearly',
+    name: 'Premium for a year',
     priceIndia: '₹2,499',
     priceInternational: '$49',
-    period: '/year',
-    description: 'Best value - save up to 30%',
-    features: [
-      'All Premium features',
-      'All AI features',
-      'Priority support',
-      'Early access to new features',
-      'Save up to 30% vs monthly',
-    ],
-    cta: 'Get Premium',
-    highlighted: false,
+    period: 'one payment',
+    description: 'The same as monthly, for 12 months.',
+    // 12 × ₹299 = ₹3,588; ₹2,499 is 30% less. 12 × $5 = $60; $49 is 18% less.
+    saving: { india: 'Save 30% compared with 12 months', international: 'Save 18% compared with 12 months' },
+    features: PREMIUM_FEATURES,
+    cta: 'Get Premium for a year',
+  },
+] as const
+
+const FAQ = [
+  {
+    q: 'Will I be charged again?',
+    a: 'No. You pay once for one month or one year, and Premium ends on that date. We never charge you again automatically.',
+  },
+  { q: 'Do you offer refunds?', a: 'Yes. Ask within 7 days of paying and we will refund you.' },
+  {
+    q: 'Can I change plans?',
+    a: 'Yes. If you buy another plan while Premium is active, it starts when the current one ends, so you never lose days.',
+  },
+  {
+    q: 'Is there a free trial?',
+    a: 'No. Premium starts as soon as the payment is confirmed. You can use the free plan for as long as you like.',
   },
 ]
+
+const formatInrFromPaise = (paise: number) =>
+  new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(paise / 100)
 
 function PricingContent() {
   const [selectedRegion, setSelectedRegion] = useState<'india' | 'international'>('india')
@@ -72,311 +82,204 @@ function PricingContent() {
   const { user, isLoading } = useSession({ required: false })
   const { subscriptionStatus, isPremium, refetch } = useSubscriptionStatus()
 
-  const formatInrFromPaise = (paise: number) =>
-    new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      maximumFractionDigits: 0,
-      minimumFractionDigits: 0,
-    }).format(paise / 100)
-
-  // Refetch subscription status when pricing page comes into focus
+  // Refetch subscription status when the page comes back into focus (for example after paying in another tab).
   useEffect(() => {
-    const handleFocus = () => {
-      refetch()
-    }
-
+    const handleFocus = () => refetch()
     window.addEventListener('focus', handleFocus)
     return () => window.removeEventListener('focus', handleFocus)
   }, [refetch])
 
-  // Check if coming from payment
   useEffect(() => {
-    const isFromPayment = searchParams?.get('from') === 'payment'
-    if (isFromPayment) {
-      refetch()
-    }
+    if (searchParams?.get('from') === 'payment') refetch()
   }, [searchParams, refetch])
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 flex items-center justify-center">
-        <div className="animate-pulse text-center">
-          <div className="w-20 h-20 bg-gray-300 dark:bg-gray-700 rounded-full mx-auto mb-4" />
-          <p className="text-gray-600 dark:text-gray-400">Loading...</p>
-        </div>
-      </div>
-    )
-  }
+  if (isLoading) return <PricingSkeleton />
+
+  const planLabel = subscriptionStatus?.planType === 'premium-yearly' ? 'Premium for a year' : 'Premium for a month'
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 py-12 px-4 sm:px-6 lg:px-8">
-      {/* Navigation */}
-      <nav className="max-w-7xl mx-auto mb-12">
-        <Link href="/" className="text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white">
-          ← Back to Home
-        </Link>
-      </nav>
+    <div className="mx-auto max-w-content space-y-10 px-4 py-10">
+      <header className="max-w-reading">
+        <h1 className="font-display text-display text-fg">{isPremium ? 'Your Premium' : 'Premium'}</h1>
+        <p className="mt-3 text-lg text-muted">
+          {isPremium
+            ? subscriptionStatus?.message
+            : 'AI workout plans and an AI coach on top of everything in Free. Pay once; nothing renews.'}
+        </p>
+      </header>
 
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="text-center mb-12">
-          <h1 className="text-4xl sm:text-5xl font-bold text-gray-900 dark:text-white mb-4">
-            {isPremium ? 'Manage Your Subscription' : 'Simple, Transparent Pricing'}
-          </h1>
-          <p className="text-xl text-gray-600 dark:text-gray-400 mb-8">
-            {isPremium
-              ? subscriptionStatus?.message
-              : 'Unlock AI-powered workout planning and personalized guidance'}
-          </p>
-
-          {/* Current Plan Status Badge */}
-          {isPremium && subscriptionStatus && (
-            <div className="inline-block mb-8 px-6 py-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg">
-              <p className="text-green-800 dark:text-green-200 font-semibold text-lg">
-                 {subscriptionStatus.planType === 'premium-yearly' ? 'Premium Yearly' : 'Premium Monthly'} Active
-              </p>
-              {subscriptionStatus.daysRemaining > 0 && (
-                <p className="text-green-700 dark:text-green-300 text-sm mt-2">
-                  Ends in {subscriptionStatus.daysRemaining} day{subscriptionStatus.daysRemaining !== 1 ? 's' : ''}
-                </p>
-              )}
-              {subscriptionStatus.pendingPlanType && (
-                <p className="text-amber-700 dark:text-amber-300 text-sm mt-2">
-                  ⏳ {subscriptionStatus.pendingPlanType === 'premium-yearly' ? 'Yearly' : 'Monthly'} plan scheduled after current expires
-                </p>
-              )}
-              <p className="text-green-800 dark:text-green-200 text-sm mt-3">
-                This was a one-time payment. You won’t be charged again, and Premium ends on its own.
-              </p>
-            </div>
-          )}
-        </div>
-
-        {!user && (
-          <div className="max-w-3xl mx-auto mb-12 rounded-xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-gray-900/50 backdrop-blur p-6 text-center">
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
-              Create a free account to upgrade anytime
-            </h2>
-            <p className="text-gray-600 dark:text-gray-400 mb-6">
-              You can browse pricing now. To upgrade or manage billing, you’ll need to sign in.
+      {isPremium && subscriptionStatus && (
+        <Notice tone="success" title={`${planLabel} is active`}>
+          {subscriptionStatus.daysRemaining > 0 && (
+            <p>
+              Ends in {subscriptionStatus.daysRemaining} day{subscriptionStatus.daysRemaining !== 1 ? 's' : ''}.
             </p>
-            <div className="flex flex-col sm:flex-row gap-3 justify-center">
-              <Link
-                href={`/auth/signup?redirect=/pricing`}
-                className="inline-block px-6 py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors"
-              >
-                Create account
-              </Link>
-              <Link
-                href={`/auth/login?redirect=/pricing`}
-                className="inline-block px-6 py-3 bg-white dark:bg-gray-800 text-gray-900 dark:text-white rounded-lg font-semibold border border-gray-300 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-              >
-                Log in
-              </Link>
-            </div>
-          </div>
-        )}
+          )}
+          {subscriptionStatus.pendingPlanType && (
+            <p className="mt-1">
+              {subscriptionStatus.pendingPlanType === 'premium-yearly' ? 'Your yearly plan' : 'Your monthly plan'} starts when this one ends.
+            </p>
+          )}
+          <p className="mt-1">This was a one-time payment. You won’t be charged again, and Premium ends on its own.</p>
+        </Notice>
+      )}
 
-        {/* Regional Pricing Selector - Only show if not premium */}
-        {!isPremium && (
-          <div className="max-w-2xl mx-auto mb-12">
-            <PricingRegionSelector
-              defaultRegion="india"
-              onRegionChange={setSelectedRegion}
-            />
-          </div>
-        )}
-
-        {/* Pricing Cards */}
-        <div className="grid md:grid-cols-3 gap-8 mb-12">
-          {PRICING_PLANS.map((plan) => {
-            const isCurrentPlan = isPremium && subscriptionStatus?.planType === plan.id;
-            const hasPendingPlan = subscriptionStatus?.pendingPlanType;
-            const isPendingPlan = hasPendingPlan && subscriptionStatus?.pendingPlanType === plan.id;
-            const isLoggedIn = Boolean(user);
-            
-            // User can only change plan if:
-            // 1. They're not on this plan already
-            // 2. They don't already have a pending plan scheduled
-            const canChangeToPlan = isPremium && !isCurrentPlan && !hasPendingPlan && plan.id !== 'free';
-
-            return (
-              <div
-                key={plan.id}
-                className={`rounded-xl transition-all duration-300 ${
-                  isCurrentPlan
-                    ? 'ring-2 ring-green-600 transform scale-100 shadow-2xl bg-white dark:bg-gray-900'
-                    : isPendingPlan
-                    ? 'ring-2 ring-amber-500 transform scale-100 shadow-2xl bg-white dark:bg-gray-900'
-                    : plan.highlighted
-                    ? 'ring-2 ring-blue-600 transform scale-105 shadow-2xl bg-white dark:bg-gray-900'
-                    : 'bg-white dark:bg-gray-900 shadow-lg hover:shadow-xl'
-                }`}
-              >
-                {/* Badge */}
-                {isCurrentPlan && (
-                  <div className="bg-green-600 text-white text-center py-2 rounded-t-xl font-semibold">
-                     Current Plan
-                  </div>
-                )}
-                {isPendingPlan && (
-                  <div className="bg-amber-500 text-white text-center py-2 rounded-t-xl font-semibold">
-                    ⏳ Scheduled to Activate
-                  </div>
-                )}
-                {!isCurrentPlan && !isPendingPlan && plan.highlighted && (
-                  <div className="bg-blue-600 text-white text-center py-2 rounded-t-xl font-semibold">
-                    Most Popular
-                  </div>
-                )}
-
-                <div className="p-8">
-                  {/* Plan Name */}
-                  <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-                    {plan.name}
-                  </h3>
-                  <p className="text-gray-600 dark:text-gray-400 mb-6 h-12">{plan.description}</p>
-
-	                  {/* Price */}
-	                  <div className="mb-6">
-	                    <span className="text-4xl font-bold text-gray-900 dark:text-white">
-	                      {selectedRegion === 'india' ? plan.priceIndia : plan.priceInternational}
-	                    </span>
-	                    <span className="text-gray-600 dark:text-gray-400 ml-2">{plan.period}</span>
-	                    {selectedRegion === 'international' && plan.id !== 'free' && (
-	                      <p className="mt-2 text-xs text-gray-600 dark:text-gray-400">
-	                        Billed in INR via Razorpay:{' '}
-	                        {formatInrFromPaise(
-	                          decidePricing({
-	                            planType: plan.id as PlanType,
-	                            lockedTier: 'international',
-	                          }).amountPaise
-	                        )}{' '}
-	                        (your bank converts)
-	                      </p>
-	                    )}
-	                  </div>
-
-                  {/* CTA Button */}
-                  {isCurrentPlan ? (
-                    <button
-                      disabled
-                      className="block w-full text-center py-3 rounded-lg font-semibold mb-8 bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 cursor-not-allowed"
-                    >
-                      Current Plan
-                    </button>
-                  ) : isPendingPlan ? (
-                    <div className="mb-8">
-                      <button
-                        disabled
-                        className="block w-full text-center py-3 rounded-lg font-semibold mb-2 bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-200 cursor-not-allowed"
-                      >
-                        ⏳ Activates When Current Plan Ends
-                      </button>
-                      <p className="text-xs text-amber-600 dark:text-amber-400 text-center">
-                        Scheduled for {subscriptionStatus?.pendingPlanStartsAt ? new Date(subscriptionStatus.pendingPlanStartsAt).toLocaleDateString() : 'plan expiry'}
-                      </p>
-                    </div>
-                  ) : hasPendingPlan ? (
-                    <button
-                      disabled
-                      className="block w-full text-center py-3 rounded-lg font-semibold mb-8 bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-500 cursor-not-allowed"
-                    >
-                      Plan Change Pending
-                    </button>
-                  ) : canChangeToPlan ? (
-                    <div>
-                      <button
-                        onClick={() => router.push(`/subscribe/${plan.id}`)}
-                        className="block w-full text-center py-3 rounded-lg font-semibold mb-4 bg-amber-600 text-white hover:bg-amber-700 transition-colors"
-                      >
-                        Change Plan
-                      </button>
-                      <p className="text-xs text-amber-700 dark:text-amber-400 text-center font-medium">
-                        ⏳ Activates after current plan ends
-                      </p>
-                    </div>
-                  ) : plan.id === 'free' ? (
-                    <button
-                      onClick={() => router.push(isLoggedIn ? '/dashboard' : '/auth/signup?redirect=/dashboard')}
-                      className="block w-full text-center py-3 rounded-lg font-semibold mb-8 bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white hover:bg-gray-200 dark:hover:bg-gray-700"
-                    >
-                      {isPremium ? 'Current Features' : "You're on Free"}
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => router.push(
-                        isLoggedIn
-                          ? `/subscribe/${plan.id}`
-                          : `/auth/signup?redirect=${encodeURIComponent(`/subscribe/${plan.id}`)}`
-                      )}
-                      className="block w-full text-center py-3 rounded-lg font-semibold mb-8 bg-blue-600 text-white hover:bg-blue-700 transition-colors"
-                    >
-                      {plan.cta}
-                    </button>
-                  )}
-
-                  {/* Features List */}
-                  <div className="space-y-4">
-                    {plan.features.map((feature, featureIndex) => (
-                      <div key={featureIndex} className="flex items-start gap-3">
-                        <CheckIcon className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
-                        <span className="text-gray-700 dark:text-gray-300">{feature}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* FAQ Section */}
-        <div className="bg-white dark:bg-gray-900 rounded-xl shadow-lg p-8 mb-12">
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-8">
-            Frequently Asked Questions
-          </h2>
-
-          <div className="grid md:grid-cols-2 gap-8">
-            {[
-              {
-                q: 'Will I be charged again?',
-                a: 'No. You pay once for one month or one year, and Premium ends on that date. We never charge you again automatically.',
-              },
-              {
-                q: 'Do you offer refunds?',
-                a: 'We offer a 7-day money-back guarantee if you\'re not satisfied.',
-              },
-              {
-                q: 'Can I upgrade/downgrade?',
-                a: 'Yes, change your plan anytime. When upgrading, new plan activates after current plan ends.',
-              },
-              {
-                q: 'Is there a free trial?',
-                a: 'No. You pay the full price when you upgrade, and Premium starts as soon as the payment is confirmed. You can use the free plan for as long as you like.',
-              },
-            ].map((faq, index) => (
-              <div key={index}>
-                <h3 className="font-semibold text-gray-900 dark:text-white mb-2">{faq.q}</h3>
-                <p className="text-gray-600 dark:text-gray-400">{faq.a}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Bottom CTA */}
-        <div className="text-center py-8">
-          <p className="text-gray-600 dark:text-gray-400 mb-4">
-            Questions? We're here to help.
+      {!user && (
+        <div className="flex flex-col gap-4 rounded-panel bg-surface p-5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-fg">
+            <span className="font-semibold">You need a free account to upgrade.</span>{' '}
+            <span className="text-muted">You can compare plans without one.</span>
           </p>
-          <Link
-            href="mailto:support@guidemecoach.com"
-            className="text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 font-semibold"
-          >
-            Contact our support team →
-          </Link>
+          <div className="flex shrink-0 gap-3">
+            <ButtonLink href="/auth/signup?redirect=/pricing">Create account</ButtonLink>
+            <ButtonLink href="/auth/login?redirect=/pricing" variant="secondary">
+              Log in
+            </ButtonLink>
+          </div>
         </div>
+      )}
+
+      {!isPremium && <PricingRegionSelector defaultRegion="india" onRegionChange={setSelectedRegion} className="max-w-reading" />}
+
+      <ul className="grid gap-4 md:grid-cols-3" aria-label="Plans">
+        {PRICING_PLANS.map((plan) => {
+          const isCurrentPlan = isPremium && subscriptionStatus?.planType === plan.id
+          const hasPendingPlan = Boolean(subscriptionStatus?.pendingPlanType)
+          const isPendingPlan = hasPendingPlan && subscriptionStatus?.pendingPlanType === plan.id
+          const isLoggedIn = Boolean(user)
+          // A plan can be bought while Premium is active only if it is not the current one and nothing is queued.
+          const canChangeToPlan = isPremium && !isCurrentPlan && !hasPendingPlan && plan.id !== 'free'
+          const isYearly = plan.id === 'premium-yearly'
+
+          return (
+            <li
+              key={plan.id}
+              className={cn(
+                'flex flex-col rounded-panel bg-surface p-6',
+                isCurrentPlan ? 'border-2 border-success' : isPendingPlan ? 'border-2 border-caution' : 'border border-line'
+              )}
+            >
+              <div className="flex min-h-7 flex-wrap items-center gap-2">
+                <h2 className="font-display text-heading text-fg">{plan.name}</h2>
+                {isCurrentPlan && <StatusPill tone="success">Current plan</StatusPill>}
+                {isPendingPlan && <StatusPill tone="caution">Starts later</StatusPill>}
+              </div>
+              <p className="mt-1 text-muted">{plan.description}</p>
+
+              <p className="mt-6 flex items-baseline gap-2">
+                <span className="font-display text-metric tabular text-fg">
+                  {selectedRegion === 'india' ? plan.priceIndia : plan.priceInternational}
+                </span>
+                {plan.period && <span className="text-muted">{plan.period}</span>}
+              </p>
+              {'saving' in plan && <p className="mt-1 text-sm font-semibold text-action">{plan.saving[selectedRegion]}</p>}
+              {selectedRegion === 'international' && plan.id !== 'free' && (
+                <p className="mt-1 text-sm text-muted">
+                  Charged as {formatInrFromPaise(decidePricing({ planType: plan.id as PlanType, lockedTier: 'international' }).amountPaise)}
+                </p>
+              )}
+
+              <div className="mt-6">
+                {isCurrentPlan ? (
+                  <Button variant="secondary" fullWidth disabled>
+                    Your current plan
+                  </Button>
+                ) : isPendingPlan ? (
+                  <>
+                    <Button variant="secondary" fullWidth disabled>
+                      Starts when your current plan ends
+                    </Button>
+                    <p className="mt-2 text-sm text-muted">
+                      On{' '}
+                      {subscriptionStatus?.pendingPlanStartsAt
+                        ? new Date(subscriptionStatus.pendingPlanStartsAt).toLocaleDateString()
+                        : 'the day your current plan ends'}
+                    </p>
+                  </>
+                ) : hasPendingPlan ? (
+                  <>
+                    <Button variant="secondary" fullWidth disabled>
+                      Not available now
+                    </Button>
+                    <p className="mt-2 text-sm text-muted">You already have a plan waiting to start.</p>
+                  </>
+                ) : canChangeToPlan ? (
+                  <>
+                    <Button fullWidth onClick={() => router.push(`/subscribe/${plan.id}`)}>
+                      Buy {isYearly ? 'a year' : 'a month'} to follow
+                    </Button>
+                    <p className="mt-2 text-sm text-muted">Starts when your current plan ends.</p>
+                  </>
+                ) : plan.id === 'free' ? (
+                  <Button
+                    variant="secondary"
+                    fullWidth
+                    onClick={() => router.push(isLoggedIn ? '/today' : '/auth/signup?redirect=/today')}
+                  >
+                    {isLoggedIn ? (isPremium ? 'Included in Premium' : 'Your current plan') : plan.cta}
+                  </Button>
+                ) : (
+                  <Button
+                    fullWidth
+                    variant={isYearly ? 'primary' : 'secondary'}
+                    onClick={() =>
+                      router.push(
+                        isLoggedIn ? `/subscribe/${plan.id}` : `/auth/signup?redirect=${encodeURIComponent(`/subscribe/${plan.id}`)}`
+                      )
+                    }
+                  >
+                    {plan.cta}
+                  </Button>
+                )}
+              </div>
+
+              <ul className="mt-6 space-y-3 border-t border-line pt-6">
+                {plan.features.map((feature) => (
+                  <li key={feature} className="flex items-start gap-3 text-fg">
+                    <Check className="mt-0.5 h-5 w-5 shrink-0 text-success" aria-hidden="true" />
+                    {feature}
+                  </li>
+                ))}
+              </ul>
+            </li>
+          )
+        })}
+      </ul>
+
+      <section aria-labelledby="faq-title" className="max-w-reading">
+        <h2 id="faq-title" className="font-display text-title text-fg">
+          Questions
+        </h2>
+        <dl className="mt-6 space-y-6">
+          {FAQ.map((item) => (
+            <div key={item.q}>
+              <dt className="font-semibold text-fg">{item.q}</dt>
+              <dd className="mt-1 text-muted">{item.a}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-8 text-muted">
+          Anything else? Email{' '}
+          <a href="mailto:support@guidemecoach.com" className="font-semibold text-action underline underline-offset-4">
+            support@guidemecoach.com
+          </a>
+          .
+        </p>
+      </section>
+    </div>
+  )
+}
+
+function PricingSkeleton() {
+  return (
+    <div className="mx-auto max-w-content space-y-8 px-4 py-10" aria-busy="true">
+      <span className="sr-only">Loading prices</span>
+      <Skeleton className="h-11 w-56" />
+      <Skeleton className="h-6 w-full max-w-reading" />
+      <div className="grid gap-4 md:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} className="h-96" />
+        ))}
       </div>
     </div>
   )
@@ -384,14 +287,7 @@ function PricingContent() {
 
 export default function PricingPage() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 flex items-center justify-center">
-        <div className="animate-pulse text-center">
-          <div className="w-20 h-20 bg-gray-300 dark:bg-gray-700 rounded-full mx-auto mb-4" />
-          <p className="text-gray-600 dark:text-gray-400">Loading pricing...</p>
-        </div>
-      </div>
-    }>
+    <Suspense fallback={<PricingSkeleton />}>
       <PricingContent />
     </Suspense>
   )

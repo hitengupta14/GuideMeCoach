@@ -26,9 +26,9 @@ export default async function AdminLayout({
       <AdminHeader user={user} />
       <div className="flex">
         <AdminSidebar role={user.adminRole as any} />
-        <main className="flex-1 p-8 ml-64">
+        <div className="flex-1 p-8 ml-64">
           {children}
-        </main>
+        </div>
       </div>
     </div>
   )

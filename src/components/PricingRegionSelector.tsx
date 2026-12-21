@@ -1,62 +1,61 @@
 'use client'
 
 import { useState } from 'react'
+import { cn } from '@/lib/cn'
+
+type Region = 'india' | 'international'
 
 interface PricingRegionSelectorProps {
-  defaultRegion?: 'india' | 'international'
-  onRegionChange?: (region: 'india' | 'international') => void
+  defaultRegion?: Region
+  onRegionChange?: (region: Region) => void
   className?: string
 }
 
-export function PricingRegionSelector({
-  defaultRegion = 'india',
-  onRegionChange,
-  className = '',
-}: PricingRegionSelectorProps) {
-  const [selectedRegion, setSelectedRegion] = useState<'india' | 'international'>(defaultRegion)
+const OPTIONS: Array<{ value: Region; label: string; prices: string }> = [
+  { value: 'india', label: 'India', prices: '₹299 a month or ₹2,499 a year' },
+  { value: 'international', label: 'Outside India', prices: '$5 a month or $49 a year' },
+]
 
-  const handleChange = (region: 'india' | 'international') => {
+/** Preview prices for a region. The price charged is still decided on the server at checkout. */
+export function PricingRegionSelector({ defaultRegion = 'india', onRegionChange, className }: PricingRegionSelectorProps) {
+  const [selectedRegion, setSelectedRegion] = useState<Region>(defaultRegion)
+
+  const handleChange = (region: Region) => {
     setSelectedRegion(region)
     onRegionChange?.(region)
   }
 
   return (
-    <div className={`space-y-3 ${className}`}>
-      <div className="flex items-center gap-4">
-        <label className="flex items-center gap-2 cursor-pointer">
-          <input
-            type="radio"
-            name="pricing-region"
-            checked={selectedRegion === 'india'}
-            onChange={() => handleChange('india')}
-            className="w-4 h-4 text-purple-600 focus:ring-purple-500"
-          />
-          <span className="font-medium">India (₹299/mo • ₹2,499/yr)</span>
-        </label>
-        <label className="flex items-center gap-2 cursor-pointer">
-          <input
-            type="radio"
-            name="pricing-region"
-            checked={selectedRegion === 'international'}
-            onChange={() => handleChange('international')}
-            className="w-4 h-4 text-purple-600 focus:ring-purple-500"
-          />
-          <span className="font-medium">International ($5/mo • $49/yr)</span>
-        </label>
-      </div>
-
-      <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-lg px-4 py-3 text-sm">
-        <p className="font-semibold mb-1">ℹ Important</p>
-        <p>
-          This selection is for <strong>display preview only</strong>. The final price is decided server-side based on your detected country at checkout.
-          Razorpay charges in <strong>INR</strong>; international prices are displayed in <strong>USD</strong>for convenience and are billed as INR equivalents.
-          {selectedRegion === 'international' && (
-            <span className="block mt-1">
-              If you're in India at checkout, Indian pricing (₹299/mo) will be applied automatically.
+    <fieldset className={cn('space-y-3', className)}>
+      <legend className="mb-2 font-semibold text-fg">Show prices for</legend>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {OPTIONS.map((option) => (
+          <label
+            key={option.value}
+            className={cn(
+              'flex cursor-pointer items-start gap-3 rounded-panel border p-4 transition-colors duration-feedback',
+              selectedRegion === option.value ? 'border-action bg-raised' : 'border-line bg-surface hover:bg-raised'
+            )}
+          >
+            <input
+              type="radio"
+              name="pricing-region"
+              value={option.value}
+              checked={selectedRegion === option.value}
+              onChange={() => handleChange(option.value)}
+              className="mt-1 h-5 w-5 accent-[rgb(var(--c-action-fill))]"
+            />
+            <span>
+              <span className="block font-semibold text-fg">{option.label}</span>
+              <span className="block text-sm text-muted">{option.prices}</span>
             </span>
-          )}
-        </p>
+          </label>
+        ))}
       </div>
-    </div>
+      <p className="text-sm text-muted">
+        This only changes the prices shown here. At checkout the price follows the country of your internet connection, and Razorpay
+        charges in rupees. Outside India, your bank converts the rupee amount.
+      </p>
+    </fieldset>
   )
 }

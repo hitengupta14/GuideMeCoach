@@ -38,8 +38,9 @@ export const lightColors = {
   
   // Text colors
   text: '#1F2937',
-  textSecondary: '#6B7280',
-  textTertiary: '#9CA3AF',
+  textSecondary: '#4B5563',
+  // At least 4.5:1 on white and on the page background (UX-10); was #9CA3AF at 2.54:1.
+  textTertiary: '#6B7280',
   textInverse: '#FFFFFF',
   
   // Borders and dividers

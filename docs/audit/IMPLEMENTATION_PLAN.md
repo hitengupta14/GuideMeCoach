@@ -173,6 +173,40 @@ Build tokens, buttons, fields, dialogs, toasts, panels and states. Prove them on
 
 **Exit:** both themes and all states reviewed on real pages; no critical accessibility findings there.
 
+### Stage 3 status (21 December 2026)
+
+On the branch `stage-3-design-system`, built on `stage-2-next-upgrade`. Not deployed.
+
+| Status | Issues |
+|---|---|
+| Fixed on Settings and Pricing | UX-04, UX-09, UX-10 |
+| Started for the whole app | UX-03: the theme is set before the first paint; pages move to the semantic colours in Stage 4 |
+
+What exists now:
+
+- **Tokens.** [src/design/tokens.ts](../../src/design/tokens.ts) is the one source for colour. Tailwind turns it into CSS variables for both themes (`bg-surface`, `text-muted`, `bg-action-fill` and so on). A test checks every text and control pair in both themes, and the mobile text colours.
+- **Fonts.** Archivo for headings and numbers, Hind for body text, both served from our own domain by `next/font`.
+- **Components** in `src/components/ui`:
+  - `Button` and `ButtonLink`
+  - `Field` with `TextInput`, `Select`, `Textarea` and `Switch`
+  - `Dialog` and `useConfirm`
+  - `PageHeader` and `Panel`
+  - `Notice`, `StatusPill`, `Skeleton`, `EmptyState`, `ErrorState` and `LockedState`
+  - one themed toast region
+- **App-wide.** A "Skip to content" link, one `main` landmark per page (inner ones removed), reduced-motion support, and a lint rule against browser `alert`/`confirm`. It is an error on migrated pages and a warning elsewhere, where 45 remain.
+- **Settings.**
+  - The theme choice now applies straight away. "Match my device" was added.
+  - Profile visibility, Email updates and Clear cache were removed, because nothing read them or did anything.
+  - Password changes check the server's rule first, and focus moves to the first error.
+  - Account deletion asks once, in a dialog.
+- **Pricing.** Features are taken from the limits the server enforces. "Ad-free", "Priority support", "Early access" and "Most popular" were removed, because nothing in the product backs them. The yearly saving is calculated per region.
+
+Checked: axe found no critical or serious issues on either page, in both themes, at 390 and 1366 pixels. A browser run confirmed the theme change, error focus, linked error text, Escape closing the dialog, and focus returning. The run also covered 48 of 48 tests, the type-check and the build.
+
+Not checked: VoiceOver or TalkBack by a person.
+
+For Stage 7 (PAY-08): the 7-day refund promise is policy text, and refunds are not yet recorded (PAY-06).
+
 ## Stage 4: Core redesign
 
 **Goal:** Today, Plan, Train, Progress and Coach.

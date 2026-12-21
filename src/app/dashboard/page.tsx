@@ -28,7 +28,7 @@ export default function DashboardPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-950 dark:to-indigo-950">
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 py-12">
+      <div className="max-w-7xl mx-auto px-4 py-12">
         {/* Welcome Section */}
         <div className="bg-white dark:bg-gray-900 rounded-lg shadow-lg dark:shadow-gray-800/50 p-8 mb-8 border border-gray-200 dark:border-gray-800">
           <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">Welcome back, {user.name}!</h1>
@@ -134,7 +134,7 @@ export default function DashboardPage() {
             </button>
           </Link>
         </div>
-      </main>
+      </div>
     </div>
   )
 }

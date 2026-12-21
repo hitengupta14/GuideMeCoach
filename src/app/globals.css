@@ -2,6 +2,8 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Colours come from src/design/tokens.ts (CSS variables written by tailwind.config.ts). */
+
 @layer base {
   html,
   body {
@@ -9,51 +11,60 @@
   }
 
   body {
-    @apply min-h-screen bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
+    @apply min-h-screen bg-canvas font-sans text-fg antialiased;
   }
 
   html.dark {
     color-scheme: dark;
   }
 
-  ::selection {
-    @apply bg-primary-200 text-slate-900 dark:bg-primary-700/40 dark:text-slate-100;
+  h1,
+  h2,
+  h3 {
+    @apply font-display;
   }
 
+  ::selection {
+    @apply bg-action-fill/40 text-fg;
+  }
+
+  /* Visible 2 px focus ring in the text colour, on every surface and in both themes. */
   :focus-visible {
-    @apply outline-none ring-2 ring-primary-500 ring-offset-2 ring-offset-slate-50 dark:ring-offset-slate-950;
+    @apply outline outline-2 outline-offset-2 outline-fg;
+  }
+
+  /* Numbers in tables and the logger line up. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
   }
 }
 
-/* Keep theme transitions explicit via Tailwind utility classes (avoid global "*" transitions). */
+/* Movement becomes an instant change when the person has asked for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 
-/* Custom scrollbar for better UX */
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #f1f5f9;
-}
-
-html.dark ::-webkit-scrollbar-track {
-  background: #1e293b;
+  background: rgb(var(--c-canvas));
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: rgb(var(--c-line));
   border-radius: 5px;
 }
 
-html.dark ::-webkit-scrollbar-thumb {
-  background: #475569;
-}
-
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
-}
-
-html.dark ::-webkit-scrollbar-thumb:hover {
-  background: #64748b;
+  background: rgb(var(--c-border-strong));
 }

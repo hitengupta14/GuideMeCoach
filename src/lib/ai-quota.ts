@@ -1,6 +1,7 @@
 import { db } from '@/db'
 import { aiUsageQuotas, aiUsageLogs } from '@/db/schema'
 import { eq, and } from 'drizzle-orm'
+import { AI_FEATURE_LIMITS } from './ai-quota-limits'
 
 let aiQuotaTablesAvailable: boolean | null = null
 
@@ -30,24 +31,7 @@ function fallbackQuota(feature: AIFeature, isPremium: boolean) {
   }
 }
 
-/**
- * AI Feature types with their default limits
- * Phase 1: Lock these quotas strictly
- */
-export const AI_FEATURE_LIMITS = {
-  free: {
-    planner: 0, // Free users get NO AI planner
-    chat: 0, // Free users get NO AI chat
-    insights: 0, // Free users get NO AI insights
-    edits: 0, // Free users get NO AI edits
-  },
-  paid: {
-    planner: 2, // 2 AI plans per month
-    chat: 25, // 25 chat messages per month
-    insights: 4, // 4 AI insights per month (weekly)
-    edits: 3, // 3 AI plan edits per month
-  },
-} as const
+export { AI_FEATURE_LIMITS }
 
 export type AIFeature = 'planner' | 'chat' | 'insights' | 'edits'
 

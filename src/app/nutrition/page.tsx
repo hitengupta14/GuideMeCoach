@@ -28,11 +28,11 @@ export default function NutritionPage() {
         </div>
       </header>
 
-      <main className="container py-12">
+      <div className="container py-12">
         <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm p-6 sm:p-8">
           <NutritionGuidanceComponent userId={user!.id} />
         </div>
-      </main>
+      </div>
     </div>
   )
 }

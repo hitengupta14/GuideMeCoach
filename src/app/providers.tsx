@@ -6,6 +6,7 @@ import { Toaster } from 'react-hot-toast'
 import { ThemeProvider } from '@/components/ThemeProvider'
 import { ErrorReporting } from '@/components/ErrorReporting'
 import { PlanProvider } from '@/context/PlanContext'
+import { ConfirmProvider } from '@/components/ui/Dialog'
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(() => new QueryClient({
@@ -25,12 +26,19 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
         <PlanProvider>
-          {children}
-          <ErrorReporting />
-          <Toaster
-            position="top-center"
-            toastOptions={{ className: '!bg-white !text-gray-900 dark:!bg-gray-800 dark:!text-white' }}
-          />
+          <ConfirmProvider>
+            {children}
+            <ErrorReporting />
+            {/* The one toast region. Toasts confirm small actions; payment and safety messages stay on the page. */}
+            <Toaster
+              position="top-center"
+              toastOptions={{
+                className: '!rounded-panel !border !border-line !bg-raised !text-fg !shadow-xl',
+                success: { iconTheme: { primary: 'rgb(var(--c-success))', secondary: 'rgb(var(--c-raised))' } },
+                error: { iconTheme: { primary: 'rgb(var(--c-danger))', secondary: 'rgb(var(--c-raised))' } },
+              }}
+            />
+          </ConfirmProvider>
         </PlanProvider>
       </QueryClientProvider>
     </ThemeProvider>

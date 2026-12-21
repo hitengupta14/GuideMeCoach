@@ -26,11 +26,11 @@ export default function FormFeedbackPage() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 py-12">
+      <div className="max-w-7xl mx-auto px-4 py-12">
         <div className="bg-white rounded-lg shadow-lg p-8">
           <FormFeedbackComponent defaultExerciseName="" />
         </div>
-      </main>
+      </div>
     </div>
   )
 }

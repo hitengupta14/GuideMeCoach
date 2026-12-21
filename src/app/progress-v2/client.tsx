@@ -26,9 +26,9 @@ export default function UserEngagementPage() {
         </div>
       </header>
 
-      <main className="container py-12">
+      <div className="container py-12">
         <UserEngagementComponent />
-      </main>
+      </div>
     </div>
   )
 }

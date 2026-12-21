@@ -41,9 +41,9 @@ export default function ProgressPage() {
       </header>
 
       {/* Main Content */}
-      <main className="container py-12">
+      <div className="container py-12">
         <AnalyticsDashboard />
-      </main>
+      </div>
     </div>
   )
 }

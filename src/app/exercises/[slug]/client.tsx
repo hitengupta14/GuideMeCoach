@@ -93,18 +93,18 @@ export default function ExerciseDetailClientPage({
 
   if (showLoading) {
     return (
-      <main className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center">
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center">
         <div className="text-center">
           <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 dark:border-primary-400"></div>
           <p className="mt-4 text-gray-600 dark:text-gray-400">Loading exercise...</p>
         </div>
-      </main>
+      </div>
     )
   }
 
   if (error || !exercise) {
     return (
-      <main className="min-h-screen bg-gray-50 dark:bg-gray-950">
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
         <div className="container py-12">
           <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-900 rounded-2xl p-6 text-center max-w-md mx-auto">
             <p className="text-red-800 dark:text-red-200 font-semibold">Exercise not found</p>
@@ -114,7 +114,7 @@ export default function ExerciseDetailClientPage({
             </Link>
           </div>
         </div>
-      </main>
+      </div>
     )
   }
 
@@ -152,7 +152,7 @@ export default function ExerciseDetailClientPage({
   }).replace(/</g, '\\u003c')
 
   return (
-    <main className="min-h-screen bg-gray-50 dark:bg-gray-950">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
       {/* SEO: Structured Data */}
       <script
         type="application/ld+json"
@@ -367,6 +367,6 @@ export default function ExerciseDetailClientPage({
           </div>
         </div>
       </div>
-    </main>
+    </div>
   )
 }

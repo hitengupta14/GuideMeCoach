@@ -89,7 +89,7 @@ export default async function MusclePage(
   }
 
   return (
-    <main className="min-h-screen bg-gray-50 dark:bg-gray-950">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
       {/* Header */}
       <div className="bg-gradient-to-r from-primary-600 to-primary-700 text-white py-8">
         <div className="container">
@@ -178,6 +178,6 @@ export default async function MusclePage(
           })}
         </div>
       </div>
-    </main>
+    </div>
   );
 }

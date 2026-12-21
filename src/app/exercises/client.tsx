@@ -94,7 +94,7 @@ export default function ExercisesClientPage(props: { initialData?: ExercisesResp
   const hasActiveFilters = Object.values(filters).some((v) => v)
 
   return (
-    <main className="min-h-screen bg-gray-50 dark:bg-gray-950">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
       {/* Header */}
       <div className="bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 text-white py-10 sm:py-14">
         <div className="container">
@@ -293,6 +293,6 @@ export default function ExercisesClientPage(props: { initialData?: ExercisesResp
           </div>
         </Dialog>
       </Transition>
-    </main>
+    </div>
   )
 }

@@ -59,7 +59,7 @@ function FitbitWearablesCallbackInner() {
   }, [code, deepLink, oauthError, state])
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 flex items-center justify-center p-6">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 flex items-center justify-center p-6">
       <div className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/60 backdrop-blur p-6 shadow-lg">
         <h1 className="text-xl font-bold text-slate-900 dark:text-white">Fitbit Connection</h1>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
@@ -81,7 +81,7 @@ function FitbitWearablesCallbackInner() {
           </p>
         </div>
       </div>
-    </main>
+    </div>
   )
 }
 
@@ -89,12 +89,12 @@ export default function FitbitWearablesCallbackPage() {
   return (
     <Suspense
       fallback={
-        <main className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 flex items-center justify-center p-6">
+        <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 flex items-center justify-center p-6">
           <div className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/60 backdrop-blur p-6 shadow-lg">
             <h1 className="text-xl font-bold text-slate-900 dark:text-white">Fitbit Connection</h1>
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Loading…</p>
           </div>
-        </main>
+        </div>
       }
     >
       <FitbitWearablesCallbackInner />

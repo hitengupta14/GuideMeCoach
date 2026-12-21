@@ -1,10 +1,22 @@
 import type { Metadata } from 'next'
+import { Archivo, Hind } from 'next/font/google'
 import '@/lib/env.server'
 import './globals.css'
 import { Providers } from './providers'
 import { HeaderWrapper } from '@/components/HeaderWrapper'
 import { FooterWrapper } from '@/components/FooterWrapper'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { THEME_BOOT_SCRIPT } from '@/components/ThemeProvider'
+
+// Headings and numbers. Served from our own domain by next/font, so no third-party request.
+const display = Archivo({ subsets: ['latin'], variable: '--font-display', display: 'swap' })
+// Body and controls; Devanagari is included for a future Hindi version.
+const body = Hind({
+  subsets: ['latin', 'devanagari'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-body',
+  display: 'swap',
+})
 
 export const metadata: Metadata = {
   title: {
@@ -57,13 +69,23 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className="font-sans min-h-screen antialiased bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <html lang="en" suppressHydrationWarning className={`${display.variable} ${body.variable}`}>
+      <head>
+        {/* Sets light or dark before the first paint. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+      </head>
+      <body className="min-h-screen bg-canvas font-sans text-fg antialiased">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-control focus:bg-action-fill focus:px-4 focus:py-3 focus:font-semibold focus:text-on-action"
+        >
+          Skip to content
+        </a>
         <ErrorBoundary>
           <Providers>
             <div className="min-h-screen flex flex-col">
               <HeaderWrapper />
-              <main className="flex-1">
+              <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
                 {children}
               </main>
               <FooterWrapper />
