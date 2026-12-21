@@ -63,12 +63,10 @@ async function main() {
     assert(decryptSecret(token) === token, 'decryptSecret should passthrough plaintext')
   }
 
-  // eslint-disable-next-line no-console
   console.log('✅ Smoke checks passed')
 }
 
 main().catch((err) => {
-  // eslint-disable-next-line no-console
   console.error(err)
   process.exit(1)
 })

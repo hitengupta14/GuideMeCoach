@@ -44,7 +44,13 @@ export default function WorkoutLogger({ planExercises, dayName, planId }: Workou
   const [sessionId, setSessionId] = useState<string | null>(null)
   const [sessionError, setSessionError] = useState<string | null>(null)
   const [currentExerciseIndex, setCurrentExerciseIndex] = useState(0)
-  const [sessionStartTime] = useState(new Date())
+  const [sessionStartTime] = useState(() => new Date())
+  // Elapsed time on screen; ticks so it stays current while the user is between sets.
+  const [now, setNow] = useState(() => sessionStartTime.getTime())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000)
+    return () => clearInterval(timer)
+  }, [])
 
   type QueuedRequest = {
     id: string
@@ -858,7 +864,7 @@ export default function WorkoutLogger({ planExercises, dayName, planId }: Workou
             Exercise {currentExerciseIndex + 1} of {workoutExercises.length}
           </h2>
           <span className="text-gray-500">
-            {Math.round((Date.now() - sessionStartTime.getTime()) / 60000)} min
+            {Math.round((now - sessionStartTime.getTime()) / 60000)} min
           </span>
         </div>
         <div className="w-full bg-gray-200 rounded-full h-2">

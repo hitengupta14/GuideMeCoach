@@ -5,11 +5,12 @@ import DashboardStats from '@/components/admin/DashboardStats'
 import UserGrowthChart from '@/components/admin/UserGrowthChart'
 import ActivityFeed from '@/components/admin/ActivityFeed'
 import SystemHealth from '@/components/admin/SystemHealth'
+import { daysAgo } from '@/lib/dates'
 
 export default async function AdminDashboard() {
   // Get key metrics
-  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
-  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+  const thirtyDaysAgo = daysAgo(30)
+  const sevenDaysAgo = daysAgo(7)
 
   const [
     totalUsers,

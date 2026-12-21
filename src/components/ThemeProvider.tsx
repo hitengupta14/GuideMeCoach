@@ -15,6 +15,15 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>('light')
   const [mounted, setMounted] = useState(false)
 
+  const applyTheme = (newTheme: Theme) => {
+    const html = document.documentElement
+    if (newTheme === 'dark') {
+      html.classList.add('dark')
+    } else {
+      html.classList.remove('dark')
+    }
+  }
+
   // Initialize theme from localStorage or system preference
   useEffect(() => {
     const stored = localStorage.getItem('theme') as Theme | null
@@ -31,15 +40,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
     setMounted(true)
   }, [])
-
-  const applyTheme = (newTheme: Theme) => {
-    const html = document.documentElement
-    if (newTheme === 'dark') {
-      html.classList.add('dark')
-    } else {
-      html.classList.remove('dark')
-    }
-  }
 
   const toggleTheme = () => {
     const newTheme = theme === 'light' ? 'dark' : 'light'

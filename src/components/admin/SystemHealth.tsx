@@ -14,12 +14,6 @@ export default function SystemHealth() {
   const [status, setStatus] = useState<SystemStatus | null>(null)
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    fetchSystemHealth()
-    const interval = setInterval(fetchSystemHealth, 30000) // Refresh every 30s
-    return () => clearInterval(interval)
-  }, [])
-
   const fetchSystemHealth = async () => {
     try {
       const response = await fetch('/api/admin/system/health')
@@ -31,6 +25,12 @@ export default function SystemHealth() {
       setLoading(false)
     }
   }
+
+  useEffect(() => {
+    fetchSystemHealth()
+    const interval = setInterval(fetchSystemHealth, 30000) // Refresh every 30s
+    return () => clearInterval(interval)
+  }, [])
 
   const getStatusIcon = (status: 'healthy' | 'warning' | 'error') => {
     switch (status) {

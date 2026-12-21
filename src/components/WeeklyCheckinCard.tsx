@@ -65,7 +65,6 @@ export default function WeeklyCheckinCard() {
 
   useEffect(() => {
     loadHistory()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const submit = async () => {

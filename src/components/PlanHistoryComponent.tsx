@@ -40,7 +40,6 @@ export default function PlanHistoryComponent() {
 
   useEffect(() => {
     fetchPlans()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const activePlan = useMemo(() => plans.find((p) => p.isActive), [plans])

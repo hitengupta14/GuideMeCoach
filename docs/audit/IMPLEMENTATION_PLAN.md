@@ -122,10 +122,42 @@ On the branch `stage-2-security`. Not deployed; see [DEPLOYMENT.md](../DEPLOYMEN
 |---|---|
 | Fixed in code, with tests | SEC-01, SEC-02, SEC-03, SEC-04, SEC-05, SEC-06, SEC-07, SEC-10, SEC-11, SEC-12, SEC-14, SEC-15, DB-02, DB-03, DB-05, PAY-09 (Stage 1) |
 | Partly fixed | SEC-13: services are listed, video embeds work, and the payment permission allows Razorpay. Inline scripts are still allowed, because a per-request nonce would stop every page from being cached. QA-04: eight unused modules removed. The parallel `user/` and `v1/` APIs remain until a v1 contract is published. |
-| Separate branch | SEC-09: framework upgrade. |
+| Fixed on its own branch | SEC-09: Next.js 14 → 15.5 → 16.5 and React 19, on `stage-2-next-upgrade` (two commits, one per major version). See below. |
 | Not started | DB-04 (one source of truth for health and billing facts). It needs the Stage 4 screens to move first. |
 
 Known gap: uploaded video files are not removed from S3 when an account is deleted (the database rows are). Video upload is switched off.
+
+#### Framework upgrade (SEC-09)
+
+Next.js 14 stopped receiving security fixes in October 2025, and 15 is supported only until about 31 January 2027, so the branch moves to 16, the current supported line. It follows the official guides and codemods, one major version per commit:
+
+- **Next 15 and React 19:** `params` and `searchParams` are awaited everywhere. `request.ip` is gone, so one `clientIpAddress` helper reads the proxy header. Server render errors now reach Sentry (`onRequestError`), and a plain root `global-error` page reports a crash of the root layout.
+- **Next 16:**
+  - `middleware.ts` is now `proxy.ts`. It is the same code and runs on Node.
+  - Builds use Turbopack. The custom webpack hook only hid a warning, so it is gone.
+  - `next lint` is replaced by the ESLint 9 CLI with a flat config.
+  - Node 20.9 or newer is required; CI uses Node 22.
+  - Sentry is updated within version 10.
+- **New lint rules (React hooks v7):** these found real defects, now fixed:
+  - The workout timer only updated when something else re-rendered.
+  - Alternative-exercise sections were remounted on every render.
+  - Six effects called functions declared after them.
+  - The admin metrics page built its JSX inside a try/catch.
+  
+  One rule, `set-state-in-effect`, is a warning for now: about 37 places load data with `setState` inside a mount effect. Stages 3 and 4 move those pages to React Query, and then it goes back to an error.
+
+Checked on the branch: type-check (web and mobile), lint with no errors, 45 of 45 tests, a production build, and a live browser run. The live run covered:
+- the checkout failure message
+- the AI safety pause for knee pain
+- the video embed
+- browser and webhook error reports, with personal data hidden
+- the cron secret
+- sign-in redirect, security headers and the CSRF check in the proxy
+- no content-policy violations
+
+Not checked: a deployment on Vercel, and real devices.
+
+Watch in later stages: the shared JavaScript for every page grew from 87.6 kB to 103 kB with React 19 (measured on Next 15). Stage 8 should measure it again under Turbopack.
 
 ## Stage 3: Design system
 

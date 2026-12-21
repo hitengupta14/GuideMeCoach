@@ -16,10 +16,6 @@ export default function ActivityFeed() {
   const [activities, setActivities] = useState<Activity[]>([])
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    fetchActivities()
-  }, [])
-
   const fetchActivities = async () => {
     try {
       const response = await fetch('/api/admin/activity-logs?limit=10')
@@ -31,6 +27,10 @@ export default function ActivityFeed() {
       setLoading(false)
     }
   }
+
+  useEffect(() => {
+    fetchActivities()
+  }, [])
 
   if (loading) {
     return (

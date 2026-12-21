@@ -12,7 +12,7 @@ Last updated: February 3, 2026
 
 ## Next high priority
 ### Security / auth
-- Audit CSRF approach in `src/middleware.ts` (token issuance + verification for state-changing requests).
+- Audit CSRF approach in `src/proxy.ts` (was middleware.ts) (token issuance + verification for state-changing requests).
 - Ensure rate limiting is applied to auth endpoints (login/signup/OTP) and AI-heavy endpoints.
 - Add strict server-side file upload validation (type/size) anywhere uploads exist.
 

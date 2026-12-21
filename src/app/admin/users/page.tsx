@@ -2,6 +2,7 @@ import { db } from '@/db'
 import { users, workoutSessions } from '@/db/schema'
 import { sql, eq, gte, desc, or, like, and } from 'drizzle-orm'
 import UserManagementTable from '@/components/admin/UserManagementTable'
+import { daysAgo } from '@/lib/dates'
 
 interface SearchParams {
   search?: string
@@ -75,7 +76,7 @@ export default async function UsersPage(
   const paginatedUsers = allUsers.slice(startIndex, startIndex + pageSize)
 
   // Get activity stats for each user
-  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+  const thirtyDaysAgo = daysAgo(30)
   const usersWithStats = await Promise.all(
     paginatedUsers.map(async (user) => {
       const workoutCount = await db

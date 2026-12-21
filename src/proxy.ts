@@ -55,7 +55,7 @@ async function hasValidSession(request: NextRequest): Promise<boolean> {
   return Boolean(verified)
 }
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
   const isProd = process.env.NODE_ENV === 'production'
   

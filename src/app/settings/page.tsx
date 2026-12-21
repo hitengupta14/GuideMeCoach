@@ -149,6 +149,8 @@ export default function SettingsPage() {
       }
 
       localStorage.removeItem('appSettings')
+      // A full page load on purpose: it drops every piece of the deleted account's state in memory.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.href = '/'
     } catch (error) {
       console.error('Error deleting account:', error)

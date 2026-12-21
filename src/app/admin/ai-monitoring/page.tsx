@@ -5,11 +5,12 @@ import AIUsageStats from '@/components/admin/AIUsageStats'
 import AIRequestsChart from '@/components/admin/AIRequestsChart'
 import AIFeatureBreakdown from '@/components/admin/AIFeatureBreakdown'
 import RecentAIRequests from '@/components/admin/RecentAIRequests'
+import { daysAgo } from '@/lib/dates'
 
 export default async function AIMonitoringPage() {
   const today = new Date(new Date().setHours(0, 0, 0, 0))
-  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
-  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+  const thirtyDaysAgo = daysAgo(30)
+  const sevenDaysAgo = daysAgo(7)
 
   const [
     // Total requests

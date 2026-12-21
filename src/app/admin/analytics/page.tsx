@@ -4,11 +4,12 @@ import { sql, gte, eq } from 'drizzle-orm'
 import AnalyticsOverview from '@/components/admin/AnalyticsOverview'
 import WorkoutAnalytics from '@/components/admin/WorkoutAnalytics'
 import UserEngagementMetrics from '@/components/admin/UserEngagementMetrics'
+import { daysAgo } from '@/lib/dates'
 
 export default async function AnalyticsPage() {
-  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
-  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
-  const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000)
+  const thirtyDaysAgo = daysAgo(30)
+  const sevenDaysAgo = daysAgo(7)
+  const yesterday = daysAgo(1)
 
   const [
     // User metrics

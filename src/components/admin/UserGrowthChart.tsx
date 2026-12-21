@@ -29,10 +29,6 @@ export default function UserGrowthChart() {
   const [data, setData] = useState<any>(null)
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    fetchGrowthData()
-  }, [])
-
   const fetchGrowthData = async () => {
     try {
       const response = await fetch('/api/admin/analytics/user-growth')
@@ -65,6 +61,10 @@ export default function UserGrowthChart() {
       setLoading(false)
     }
   }
+
+  useEffect(() => {
+    fetchGrowthData()
+  }, [])
 
   if (loading) {
     return (

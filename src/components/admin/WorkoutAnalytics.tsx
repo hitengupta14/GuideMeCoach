@@ -18,10 +18,6 @@ export default function WorkoutAnalytics() {
   const [data, setData] = useState<any>(null)
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    fetchWorkoutData()
-  }, [])
-
   const fetchWorkoutData = async () => {
     try {
       const response = await fetch('/api/admin/analytics/workouts')
@@ -45,6 +41,10 @@ export default function WorkoutAnalytics() {
       setLoading(false)
     }
   }
+
+  useEffect(() => {
+    fetchWorkoutData()
+  }, [])
 
   if (loading) {
     return (

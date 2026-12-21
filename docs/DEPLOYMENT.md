@@ -50,6 +50,16 @@ Uploaded video **files** stay in S3. The deletion is logged with a count (`store
 
 CI runs `npm run check:secrets` on every tracked file. An earlier version of `drizzle.config.ts` contained a database password; it is gone from the code but remains in git history. If that password is used anywhere, change it.
 
+## Framework upgrade (branch `stage-2-next-upgrade`)
+
+This branch moves the app from Next.js 14 to 16 and React 19. Before deploying it:
+
+1. Set the Vercel project's Node.js version to 22 (Project Settings → General). Next 16 needs Node 20.9 or newer; CI uses 22.
+2. Deploy it to a preview first and sign in, open a plan, start a checkout and log a set there.
+3. Keep the current production deployment ready to promote again. No database migration belongs to this upgrade, so rolling back is only a redeploy.
+
+The request filter is now `src/proxy.ts` (it was `src/middleware.ts`). It runs on Node rather than the edge runtime.
+
 ## Later deployments
 
 ```bash

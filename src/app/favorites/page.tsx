@@ -20,12 +20,6 @@ export default function FavoritesPage() {
   const [favorites, setFavorites] = useState<Favorite[]>([])
   const [filter, setFilter] = useState('all')
 
-  useEffect(() => {
-    if (user) {
-      fetchFavorites(user.id)
-    }
-  }, [user])
-
   const fetchFavorites = async (userId: string) => {
     try {
       const response = await fetch(`/api/users/${userId}/favorites`)
@@ -35,6 +29,12 @@ export default function FavoritesPage() {
       console.error('Error fetching favorites:', error)
     }
   }
+
+  useEffect(() => {
+    if (user) {
+      fetchFavorites(user.id)
+    }
+  }, [user])
 
   const removeFavorite = async (favoriteId: string, exerciseId: string) => {
     if (!user?.id) return

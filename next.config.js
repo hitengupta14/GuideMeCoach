@@ -1,4 +1,4 @@
-const { withSentryConfig } = require('@sentry/nextjs');
+const { withSentryConfig } = require('@sentry/nextjs/config');
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -13,16 +13,6 @@ const nextConfig = {
         hostname: "i.ytimg.com",
       },
     ],
-  },
-  webpack: (config, { isServer }) => {
-    config.ignoreWarnings = [
-      ...(config.ignoreWarnings || []),
-      {
-        module: /@prisma[\\/]instrumentation/,
-        message: /Critical dependency/,
-      },
-    ];
-    return config;
   },
 };
 
