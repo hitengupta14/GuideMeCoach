@@ -18,7 +18,7 @@ import { apiClient } from '../../services/api';
 import { useAuthStore } from '../../store/auth';
 import NetInfo from '@react-native-community/netinfo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { enqueueWorkout, getQueue, onReconnectFlush } from '../../lib/workoutQueue';
+import { newSessionId, enqueueWorkout, getQueue, onReconnectFlush } from '../../lib/workoutQueue';
 import { WorkoutTimer } from '../../components/WorkoutTimer';
 import { SyncIndicator } from '../../components/SyncIndicator';
 import { useThemeStore } from '../../store/theme';
@@ -370,7 +370,7 @@ export default function WorkoutLoggerScreen() {
           : new Date().toLocaleDateString('en-US', { weekday: 'long' });
 
       const payload = {
-        id: Date.now().toString(),
+        id: newSessionId(),
         userId: user.id,
         planId: planId || undefined,
         dayName,

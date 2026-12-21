@@ -3,6 +3,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { apiClient } from '../services/api';
 
 export type QueuedWorkout = {
+  /** Becomes the server session id, so a retried upload reuses the same session. */
   id: string;
   userId: string;
   planId?: string;
@@ -17,6 +18,23 @@ export type QueuedWorkout = {
 };
 
 const STORAGE_KEY = 'gm-offline-workouts-v1';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/**
+ * A random (version 4) UUID for a new workout session. It only has to be unique:
+ * the server still checks that the session belongs to the signed-in user.
+ */
+export function newSessionId(): string {
+  const bytes = new Uint8Array(16);
+  const c = (globalThis as { crypto?: { getRandomValues?: (a: Uint8Array) => Uint8Array } }).crypto;
+  if (c?.getRandomValues) c.getRandomValues(bytes);
+  else for (let i = 0; i < 16; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
 
 async function readQueue(): Promise<QueuedWorkout[]> {
   const raw = await AsyncStorage.getItem(STORAGE_KEY);
@@ -57,18 +75,37 @@ export async function clearQueue() {
   await writeQueue([]);
 }
 
-export async function flushQueuedWorkouts(): Promise<{ synced: number; remaining: number }> {
+let flushing: Promise<{ synced: number; remaining: number }> | null = null;
+
+/**
+ * Uploads queued workouts. Only one upload runs at a time; a second call waits for it.
+ * Every step is safe to repeat: the session is created once for its id, and the server
+ * updates (rather than adds) an exercise log or a set it already has. So a workout that
+ * failed half way is simply sent again whole, without creating duplicates.
+ */
+export function flushQueuedWorkouts(): Promise<{ synced: number; remaining: number }> {
+  if (!flushing) flushing = flushOnce().finally(() => { flushing = null; });
+  return flushing;
+}
+
+async function flushOnce(): Promise<{ synced: number; remaining: number }> {
   const state = await NetInfo.fetch();
   const online = Boolean(state.isConnected && state.isInternetReachable !== false);
   if (!online) return { synced: 0, remaining: (await readQueue()).length };
 
-  const queue = await readQueue();
+  let queue = await readQueue();
+  // Workouts queued by older versions have a timestamp id; give each a UUID and save it
+  // before uploading, so a retry after a failure keeps using the same session.
+  if (queue.some((item) => !UUID.test(item.id))) {
+    queue = queue.map((item) => (UUID.test(item.id) ? item : { ...item, id: newSessionId() }));
+    await writeQueue(queue);
+  }
   let synced = 0;
   const remaining: QueuedWorkout[] = [];
 
   for (const item of queue) {
     try {
-      const session: any = await apiClient.startWorkoutSession(item.userId, item.dayName, item.planId);
+      const session: any = await apiClient.startWorkoutSession(item.userId, item.dayName, item.planId, item.id);
       const sessionId = session?.id || session?.data?.id;
       if (!sessionId) throw new Error('No session id');
 
@@ -123,8 +160,11 @@ export async function flushQueuedWorkouts(): Promise<{ synced: number; remaining
     }
   }
 
-  await writeQueue(remaining);
-  return { synced, remaining: remaining.length };
+  // Keep anything queued while this upload was running.
+  const seen = new Set(queue.map((item) => item.id));
+  const added = (await readQueue()).filter((item) => !seen.has(item.id));
+  await writeQueue([...remaining, ...added]);
+  return { synced, remaining: remaining.length + added.length };
 }
 
 export async function onReconnectFlush(callback?: (synced: number, remaining: number) => void) {

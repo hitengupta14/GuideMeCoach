@@ -4,10 +4,11 @@ import { after, test } from 'node:test'
 import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { client, db } from '@/db'
-import { exercises, workoutPlans, workoutSessions } from '@/db/schema'
+import { exercises, workoutLogs, workoutPlans, workoutSessions, workoutSets } from '@/db/schema'
 import { POST as startSession } from '@/app/api/workouts/sessions/route'
 import { PUT as finishSession } from '@/app/api/workouts/sessions/[id]/route'
 import { POST as saveSet } from '@/app/api/workouts/sets/route'
+import { POST as saveLog } from '@/app/api/workouts/logs/route'
 import { GET as streak } from '@/app/api/analytics/streak/route'
 import { GET as today } from '@/app/api/today/route'
 
@@ -142,4 +143,32 @@ test('Today shows a workout left open, until it is finished', async () => {
   await finishSession(await request(`/api/workouts/sessions/${session.id}`, { userId, method: 'PUT', body: { duration: 20, completedAt: shown.lastSetAt } }), ctx(session.id))
   assert.equal(await open(), null)
   assert.equal(await streakOf(userId), 1)
+})
+
+test('a phone upload sent twice makes one workout, not two (WRK-03)', async () => {
+  const { id: userId } = await createUser()
+  const id = randomUUID()
+  const [exercise] = await db
+    .insert(exercises)
+    .values({ name: `Queue ${randomUUID()}`, slug: randomUUID(), category: 'strength', difficulty: 'beginner', equipment: ['none'], location: 'both', description: 'Test', stepByStep: [] })
+    .returning()
+
+  // The offline queue retries the whole upload after a failure, with the same session id.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const session = await start(userId, { id, dayName: 'Pull' })
+    assert.equal(session.id, id)
+    await saveLog(await request('/api/workouts/logs', { userId, body: { userId, sessionId: id, exerciseId: exercise.id, plannedSets: 1, completedSets: 1, completedReps: 6, weight: 40 } }))
+    await saveSet(await request('/api/workouts/sets', { userId, body: { sessionId: id, exerciseId: exercise.id, setNumber: 1, completedReps: 6, weight: 40 } }))
+    await finishSession(await request(`/api/workouts/sessions/${id}`, { userId, method: 'PUT', body: { duration: 30 } }), ctx(id))
+  }
+
+  assert.equal((await db.select().from(workoutSessions).where(eq(workoutSessions.userId, userId))).length, 1)
+  assert.equal((await db.select().from(workoutLogs).where(eq(workoutLogs.sessionId, id))).length, 1)
+  assert.equal((await db.select().from(workoutSets).where(eq(workoutSets.sessionId, id))).length, 1)
+  assert.equal(await streakOf(userId), 1)
+
+  // Someone else cannot attach to that session by sending its id.
+  const { id: otherId } = await createUser()
+  const res = await startSession(await request('/api/workouts/sessions', { userId: otherId, body: { id, dayName: 'Pull' } }))
+  assert.notEqual(res.status, 201)
 })

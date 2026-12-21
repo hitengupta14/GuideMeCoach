@@ -342,10 +342,11 @@ export const apiClient = {
   },
 
   // ===== Workouts =====
-  async startWorkoutSession(_userId: string, dayName: string, planId?: string) {
+  // Pass id (a UUID) to make the call safe to repeat: the server creates the session once.
+  async startWorkoutSession(_userId: string, dayName: string, planId?: string, id?: string) {
     return this.request('/workouts/sessions', {
       method: 'POST',
-      body: JSON.stringify({ dayName, planId }),
+      body: JSON.stringify({ id, dayName, planId }),
     });
   },
 
