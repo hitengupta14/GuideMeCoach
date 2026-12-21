@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { csrfFetch } from '@/lib/csrf-client'
 
 export interface WorkoutSession {
@@ -62,103 +62,73 @@ export interface MeasurementsData {
   smoothed?: Array<{ date: string; weight: number }>
 }
 
-export function useAnalytics() {
-  const [workoutHistory, setWorkoutHistory] = useState<WorkoutSession[]>([])
-  const [streak, setStreak] = useState<StreakData | null>(null)
-  const [measurements, setMeasurements] = useState<MeasurementsData | null>(null)
-  const [prs, setPrs] = useState<any>(null)
-  const [volume, setVolume] = useState<any>(null)
-  const [monthlySummary, setMonthlySummary] = useState<any>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+export type PersonalRecord = {
+  exerciseId: string
+  exerciseName: string
+  e1rm: number
+  weight: number
+  reps: number
+  achievedAt: string
+}
 
-  useEffect(() => {
-    const fetchAnalytics = async () => {
-      try {
-        setLoading(true)
-        const [historyRes, streakRes, measurementsRes] = await Promise.all([
-          fetch('/api/analytics/workout-history?limit=30'),
-          fetch('/api/analytics/streak'),
-          fetch('/api/analytics/measurements'),
-        ])
+async function getJson<T>(url: string): Promise<T> {
+  const res = await fetch(url, { credentials: 'include' })
+  if (!res.ok) throw new Error('Request failed')
+  return res.json()
+}
 
-        if (!historyRes.ok || !streakRes.ok || !measurementsRes.ok) {
-          throw new Error('Failed to fetch analytics data')
-        }
+/*
+ * One query per panel (UX-07): a failing endpoint shows an error in its own panel and the
+ * rest of the Progress page still loads.
+ */
+export const useWorkoutHistory = () =>
+  useQuery({
+    queryKey: ['analytics', 'history'],
+    queryFn: async () => (await getJson<{ sessions: WorkoutSession[] }>('/api/analytics/workout-history?limit=30')).sessions ?? [],
+  })
 
-        const [historyData, streakData, measurementsData] = await Promise.all([
-          historyRes.json(),
-          streakRes.json(),
-          measurementsRes.json(),
-        ])
+export const useStreak = () =>
+  useQuery({ queryKey: ['analytics', 'streak'], queryFn: () => getJson<StreakData>('/api/analytics/streak') })
 
-        setWorkoutHistory(historyData.sessions)
-        setStreak(streakData)
-        setMeasurements(measurementsData)
+export const useMeasurements = () =>
+  useQuery({ queryKey: ['analytics', 'measurements'], queryFn: () => getJson<MeasurementsData>('/api/analytics/measurements') })
 
-        // Optional analytics (don’t fail the whole page if these endpoints error)
-        try {
-          const prsRes = await fetch('/api/analytics/prs')
-          setPrs(prsRes.ok ? await prsRes.json() : null)
-        } catch {
-          setPrs(null)
-        }
+export const usePersonalRecords = () =>
+  useQuery({
+    queryKey: ['analytics', 'prs'],
+    queryFn: async () => (await getJson<{ prs?: PersonalRecord[] }>('/api/analytics/prs')).prs ?? [],
+  })
 
-        try {
-          const volumeRes = await fetch('/api/analytics/volume')
-          setVolume(volumeRes.ok ? await volumeRes.json() : null)
-        } catch {
-          setVolume(null)
-        }
+export const useVolume = () =>
+  useQuery({
+    queryKey: ['analytics', 'volume'],
+    queryFn: () => getJson<{ weeks?: string[]; data?: Array<{ muscle: string; weeklyVolume: number[] }> }>('/api/analytics/volume'),
+  })
 
-        try {
-          const summaryRes = await fetch('/api/analytics/monthly-summary')
-          setMonthlySummary(summaryRes.ok ? await summaryRes.json() : null)
-        } catch {
-          setMonthlySummary(null)
-        }
-        setError(null)
-      } catch (err) {
-        console.error('Analytics fetch error:', err)
-        setError(err instanceof Error ? err.message : 'Failed to load analytics')
-      } finally {
-        setLoading(false)
-      }
-    }
+export const useMonthlySummary = () =>
+  useQuery({ queryKey: ['analytics', 'monthly'], queryFn: () => getJson<Record<string, any>>('/api/analytics/monthly-summary') })
 
-    fetchAnalytics()
-  }, [])
+export const useStrengthTrend = (exerciseId: string | undefined) =>
+  useQuery({
+    queryKey: ['analytics', 'e1rm', exerciseId],
+    enabled: Boolean(exerciseId),
+    queryFn: async () =>
+      (await getJson<{ series?: Array<{ date: string; e1rm: number }> }>(
+        `/api/analytics/e1rm?exerciseId=${encodeURIComponent(exerciseId!)}&days=180`
+      )).series ?? [],
+  })
 
-  const updateMeasurements = async (data: Partial<MeasurementsData['current']>) => {
-    try {
+export function useUpdateMeasurements() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (data: Partial<MeasurementsData['current']>) => {
       const res = await csrfFetch('/api/analytics/measurements', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       })
-
-      if (!res.ok) throw new Error('Failed to update measurements')
-
-      // Refetch measurements
-      const measurementsRes = await fetch('/api/analytics/measurements')
-      const measurementsData = await measurementsRes.json()
-      setMeasurements(measurementsData)
-      return true
-    } catch (err) {
-      console.error('Update measurements error:', err)
-      return false
-    }
-  }
-
-  return {
-    workoutHistory,
-    streak,
-    measurements,
-    prs,
-    volume,
-    monthlySummary,
-    loading,
-    error,
-    updateMeasurements,
-  }
+      if (!res.ok) throw new Error('Request failed')
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['analytics', 'measurements'] }),
+  })
 }
