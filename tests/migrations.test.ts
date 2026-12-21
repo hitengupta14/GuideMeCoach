@@ -47,7 +47,10 @@ test('an existing database is adopted without losing data, and only on request',
     // What production looks like today: tables from `push`, no history, whole-number weights.
     const baseline = readFileSync(path.join(root, 'migrations/0000_baseline.sql'), 'utf8')
     for (const part of baseline.split('--> statement-breakpoint')) await sql.unsafe(part)
-    const [user] = await sql`insert into users (email, name) values ('old@example.test', 'Old') returning id`
+    // A real database built by `push` never got weekly_checkins: adoption creates a table that
+    // is entirely absent, but still refuses a table that exists with missing columns (below).
+    await sql`drop table weekly_checkins`
+    const [user] = await sql`insert into users (email, name, current_weight) values ('old@example.test', 'Old', 72) returning id`
     const [exercise] = await sql`insert into exercises (name, slug, category, difficulty, location, equipment, description, step_by_step) values ('Squat', 'squat', 'strength', 'beginner', 'both', '{none}', 'Test', '[]') returning id`
     // The app wrote times as UTC wall-clock values into columns without a timezone.
     const [session] = await sql`insert into workout_sessions (user_id, day_name, duration, completed_at) values (${user.id}, 'Day 1', 30, '2026-03-01 23:30:00') returning id`
@@ -73,6 +76,11 @@ test('an existing database is adopted without losing data, and only on request',
     const [time] = await sql`select completed_at = '2026-03-01T23:30:00Z'::timestamptz as same from workout_sessions where id = ${session.id}`
     assert.equal(time.same, true)
     assert.equal((await sql`select is_active from wearable_connections`)[0].is_active, false)
+    assert.match(adopted.stdout, /Created missing baseline tables: weekly_checkins/)
+    const [checkinIndex] = await sql`select count(*)::int as n from pg_indexes where indexname = 'weekly_checkins_user_week_unique'`
+    assert.equal(checkinIndex.n, 1)
+    // 0008: a weight saved only as current_weight reaches the column the app reads.
+    assert.equal((await sql`select weight from users where id = ${user.id}`)[0].weight, 72)
     assert.equal(run().status, 0)
   } finally {
     await sql.end()

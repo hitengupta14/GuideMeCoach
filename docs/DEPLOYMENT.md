@@ -37,6 +37,23 @@ What changes for people:
 - Passwords are re-hashed with a stronger setting the next time each person logs in.
 - The mobile app now sends `X-Client: mobile`. Versions without it still get tokens because they send no `Origin` header. Once most people have updated, that fallback can be removed in `src/lib/refresh-token.ts`.
 
+## Bringing an existing database up to date
+
+The code needs every migration in `migrations/`. When the server starts it checks this and prints `DATABASE IS BEHIND THE CODE` with the pending list. Until they are applied, Today, workout logging, checkout and the weekly check-in fail with server errors.
+
+A database built with `drizzle-kit push` has tables but no migration history. For one of those:
+
+1. Back it up.
+2. Run `npm run db:migrate -- --adopt` with `DATABASE_URL` pointing at it.
+   - It first checks every existing table against the baseline, and changes nothing if one has missing columns.
+   - It creates any baseline table that is entirely absent. Databases built by `push` never got `weekly_checkins`.
+   - It then applies 0001 to 0008 in order.
+3. Run it again: it should print only "Migrations are up to date."
+
+For a database that already has history, step 2 is plain `npm run db:migrate`.
+
+`0008_weight_from_current` copies `current_weight` into `weight` where `weight` is empty. The profile form saved only `current_weight`, so the planner, Progress, BMI and nutrition could not see a person's weight.
+
 ## Stage 4 (migration 0007)
 
 `0007_session_status` adds `status` and `started_at` to `workout_sessions`. **The Stage 4 code reads `status` everywhere it counts workouts, so apply 0007 before deploying it.** Without it, Today, streaks, achievements, insights and the admin counts return errors.

@@ -55,11 +55,21 @@ async function adoptBaseline(sql: postgres.Sql) {
   const rows = await sql<{ t: string; c: string }[]>`
     select table_name as t, column_name as c from information_schema.columns where table_schema = 'public'`
   const live = new Set(rows.map((r) => `${r.t}.${r.c}`))
-  const missing = Object.values(snapshot.tables).flatMap((t) =>
-    Object.values(t.columns)
-      .map((c) => `${t.name}.${c.name}`)
-      .filter((k) => !live.has(k))
-  )
+  const liveTables = new Set(rows.map((r) => r.t))
+
+  // A baseline table that is entirely absent was never created by `drizzle-kit push`
+  // (for example weekly_checkins). It is created below from the baseline's own statements.
+  // A table that exists but lacks columns is a real mismatch, and nothing is changed.
+  const absentTables = Object.values(snapshot.tables)
+    .map((t) => t.name)
+    .filter((name) => !liveTables.has(name))
+  const missing = Object.values(snapshot.tables)
+    .filter((t) => liveTables.has(t.name))
+    .flatMap((t) =>
+      Object.values(t.columns)
+        .map((c) => `${t.name}.${c.name}`)
+        .filter((k) => !live.has(k))
+    )
   if (missing.length > 0) {
     throw new Error(
       `This database does not match the baseline, so nothing was changed. Missing: ${missing.join(', ')}`
@@ -68,16 +78,33 @@ async function adoptBaseline(sql: postgres.Sql) {
 
   const journal = JSON.parse(fs.readFileSync(path.join(folder, 'meta/_journal.json'), 'utf8'))
   const [baseline] = journal.entries
-  const hash = crypto
-    .createHash('sha256')
-    .update(fs.readFileSync(path.join(folder, `${baseline.tag}.sql`), 'utf8'))
-    .digest('hex')
+  const baselineSql = fs.readFileSync(path.join(folder, `${baseline.tag}.sql`), 'utf8')
+  const hash = crypto.createHash('sha256').update(baselineSql).digest('hex')
+
+  // The baseline statements that create an absent table, its indexes and its constraints.
+  const statements = baselineSql.split('--> statement-breakpoint').map((s) => s.trim())
+  const forTable = (name: string) =>
+    statements.filter(
+      (s) =>
+        s.startsWith(`CREATE TABLE IF NOT EXISTS "${name}"`) ||
+        new RegExp(`^CREATE (UNIQUE )?INDEX IF NOT EXISTS "[^"]+" ON "${name}"`).test(s) ||
+        (s.startsWith('DO $$ BEGIN') && s.includes(`ALTER TABLE "${name}" ADD CONSTRAINT`))
+    )
+  const creates = absentTables.flatMap((name) => {
+    const found = forTable(name)
+    if (!found.some((s) => s.startsWith('CREATE TABLE'))) {
+      throw new Error(`The baseline has no CREATE TABLE for ${name}, so nothing was changed.`)
+    }
+    return found
+  })
 
   await sql.begin(async (tx) => {
+    for (const statement of creates) await tx.unsafe(statement)
     await tx`create schema if not exists drizzle`
     await tx`create table if not exists drizzle.__drizzle_migrations (id serial primary key, hash text not null, created_at bigint)`
     await tx`insert into drizzle.__drizzle_migrations (hash, created_at) values (${hash}, ${baseline.when})`
   })
+  if (absentTables.length > 0) console.log(`Created missing baseline tables: ${absentTables.join(', ')}.`)
   console.log('Existing database matches the baseline; recorded it as applied.')
 }
 
