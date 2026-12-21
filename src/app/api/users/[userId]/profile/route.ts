@@ -125,8 +125,9 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ userI
       updatedAt: new Date(),
     }
 
-    // Sync currentWeight to weight when only currentWeight is provided.
-    if (validated.currentWeight !== undefined && validated.weight === undefined) {
+    // The profile form edits currentWeight only, but sends the whole record, including a stale
+    // (often null) weight. Planner, Progress and nutrition read weight, so it follows currentWeight.
+    if (typeof validated.currentWeight === 'number') {
       updates.weight = validated.currentWeight
     }
 

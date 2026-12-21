@@ -10,6 +10,8 @@ export type ProfileCompletionStep = {
   completed: boolean
   fields: string[]
   icon: string
+  /** Required steps unlock the app; the others are suggestions on the checklist. */
+  required: boolean
 }
 
 type UserProfile = Partial<typeof users.$inferSelect>
@@ -23,6 +25,7 @@ export function computeProfileCompletion(user: UserProfile) {
       completed: Boolean(user.name),
       fields: ['name'],
       icon: '',
+      required: true,
     },
     {
       id: 'physical_stats',
@@ -31,6 +34,7 @@ export function computeProfileCompletion(user: UserProfile) {
       completed: Boolean(user.height && (user.weight || user.currentWeight) && user.age && user.gender),
       fields: ['height', 'weight', 'currentWeight', 'age', 'gender'],
       icon: '',
+      required: true,
     },
     {
       id: 'experience',
@@ -39,6 +43,7 @@ export function computeProfileCompletion(user: UserProfile) {
       completed: Boolean(user.experienceLevel),
       fields: ['experienceLevel'],
       icon: '',
+      required: true,
     },
     {
       id: 'goals',
@@ -47,6 +52,7 @@ export function computeProfileCompletion(user: UserProfile) {
       completed: Boolean(user.goals && user.goals.length > 0),
       fields: ['goals'],
       icon: '',
+      required: true,
     },
     {
       id: 'targets',
@@ -55,6 +61,7 @@ export function computeProfileCompletion(user: UserProfile) {
       completed: Boolean(user.targetWeight),
       fields: ['targetWeight'],
       icon: '',
+      required: false,
     },
   ]
 
@@ -74,7 +81,9 @@ export function computeProfileCompletion(user: UserProfile) {
     completed: completedSteps,
     total: totalSteps,
     percentage,
-    isComplete: completedSteps === totalSteps,
+    // The gate: only the required basics (the ones the profile page lists) unlock the app.
+    // Target weight stays on the checklist as a suggestion and never locks anyone out.
+    isComplete: steps.every((step) => step.completed || !step.required),
     missingFields,
   }
 }

@@ -268,7 +268,11 @@ function ProfileGate() {
   }
 
   const completion = data?.completion;
-  const isComplete = completion ? completion.completed === completion.total : false;
+  // The server decides which steps are required (target weight is optional); older servers
+  // do not send isComplete, so fall back to every step being done.
+  const isComplete = completion
+    ? completion.isComplete ?? completion.completed === completion.total
+    : false;
 
   return isComplete ? <AppStack /> : <OnboardingStack />;
 }

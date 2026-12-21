@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { MedicalConditionsSection } from '@/components/MedicalConditionsSection'
 import { csrfFetch } from '@/lib/csrf-client'
 import { AlertCircle } from 'lucide-react'
+import toast from 'react-hot-toast'
 
 interface User {
   id: string
@@ -34,30 +35,35 @@ interface CompletionData {
   completed: number
   total: number
   percentage: number
+  /** True once the required basics are done (target weight is optional). */
+  isComplete?: boolean
 }
 
 function ProfilePageContent() {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
-  const [isEditing, setIsEditing] = useState(false)
-  const [formData, setFormData] = useState<Partial<User>>({})
-  const [message, setMessage] = useState('')
-  const [completion, setCompletion] = useState<CompletionData | null>(null)
   const router = useRouter()
   const searchParams = useSearchParams()
   const isOnboarding = searchParams?.get('onboarding') === '1'
+  // During sign-up the form opens ready to fill in, instead of read-only behind "Edit Profile".
+  const [isEditing, setIsEditing] = useState(isOnboarding)
+  const [formData, setFormData] = useState<Partial<User>>({})
+  const [message, setMessage] = useState('')
+  const [completion, setCompletion] = useState<CompletionData | null>(null)
 
-  const loadCompletion = async () => {
+  const loadCompletion = async (): Promise<CompletionData | null> => {
     try {
       const res = await fetch('/api/engagement/profile-completion', { credentials: 'include' })
-      if (!res.ok) return
+      if (!res.ok) return null
       const data = await res.json()
       if (data?.completion) {
         setCompletion(data.completion)
+        return data.completion as CompletionData
       }
     } catch (err) {
       console.error('Failed to load profile completion:', err)
     }
+    return null
   }
 
   useEffect(() => {
@@ -135,9 +141,14 @@ function ProfilePageContent() {
       const updated = await response.json()
       setUser(updated)
       setFormData(updated)
-      await loadCompletion()
-      // No need to update localStorage - session cookie handles authentication
+      const latest = await loadCompletion()
       setIsEditing(false)
+      // During sign-up, the basics unlock the app: move on to Today instead of staying here.
+      if (isOnboarding && latest?.isComplete) {
+        toast.success('Profile saved. Welcome!')
+        router.replace('/today')
+        return
+      }
       setMessage('Profile updated successfully!')
       setTimeout(() => setMessage(''), 3000)
     } catch (error) {

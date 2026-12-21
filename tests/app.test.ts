@@ -123,3 +123,21 @@ test('video analysis says it is unavailable instead of inventing a score', async
   assert.equal(res.status, 503)
   assert.equal(body.data, undefined)
 })
+
+test('the profile form unlocks the app without a target weight, and its weight reaches the rest of the app', async () => {
+  const { id: userId } = await createUser({ name: 'New person', age: null, height: null, weight: null, gender: null, experienceLevel: null, goals: [] })
+  const { PUT: updateById } = await import('@/app/api/users/[userId]/profile/route')
+
+  // What the profile form sends: the whole record, with the stale weight still null.
+  const form = { name: 'New person', age: 29, height: 172, gender: 'male', experienceLevel: 'beginner', goals: ['strength'], weight: null, currentWeight: 74, targetWeight: null }
+  const res = await updateById(await request(`/api/users/${userId}/profile`, { userId, method: 'PUT', body: form }), { params: Promise.resolve({ userId }) })
+  assert.equal(res.status, 200)
+  assert.match(res.headers.get('set-cookie') ?? '', /profile_complete=1/)
+
+  const [saved] = await db.select({ weight: users.weight, currentWeight: users.currentWeight }).from(users).where(eq(users.id, userId))
+  assert.deepEqual(saved, { weight: 74, currentWeight: 74 })
+
+  const completion = await (await profileCompletion(await request('/api/engagement/profile-completion', { userId }))).json()
+  assert.equal(completion.completion.isComplete, true)
+  assert.equal(completion.completion.completed, 4) // target weight stays on the checklist as a suggestion
+})

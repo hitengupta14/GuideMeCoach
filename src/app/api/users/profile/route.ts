@@ -95,8 +95,8 @@ export async function PUT(request: NextRequest) {
       }
     }
 
-    // Sync currentWeight to weight when only currentWeight is provided.
-    if ('currentWeight' in updates && !('weight' in updates)) {
+    // weight is the copy the rest of the app reads, so it follows a given currentWeight.
+    if (typeof updates.currentWeight === 'number') {
       updates.weight = updates.currentWeight
     }
 

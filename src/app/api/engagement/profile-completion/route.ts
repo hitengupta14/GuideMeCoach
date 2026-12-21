@@ -47,6 +47,7 @@ export async function GET(req: NextRequest) {
         completed: completion.completed,
         total: completion.total,
         percentage: completion.percentage,
+        isComplete: completion.isComplete,
       },
     })
     setProfileCompleteCookie(response, completion.isComplete)
@@ -124,6 +125,7 @@ export async function POST(req: NextRequest) {
         completed: completion.completed,
         total: completion.total,
         percentage: completion.percentage,
+        isComplete: completion.isComplete,
       },
     })
     setProfileCompleteCookie(response, completion.isComplete)
