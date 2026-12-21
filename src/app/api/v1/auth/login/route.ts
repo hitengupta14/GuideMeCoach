@@ -7,7 +7,7 @@ import { getJwtSecretKey } from '@/lib/jwt';
 import { getPremiumStatus } from '@/lib/entitlements';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 import { loginSchema } from '@/lib/validations';
-import { loginIpRateLimiter } from '@/lib/rate-limit';
+import { loginIpRateLimiter, clientIpAddress } from '@/lib/rate-limit';
 import { checkPasswordLogin } from '@/lib/password-login';
 import { logger } from '@/lib/logger';
 import { createRefreshToken, tokenFieldsForClient } from '@/lib/refresh-token';
@@ -72,7 +72,7 @@ async function login(req: NextRequest) {
     const platform = req.headers.get('x-platform') || undefined;
     const deviceName = req.headers.get('x-device-name') || undefined;
     const appVersion = req.headers.get('x-app-version') || undefined;
-    const ipAddress = req.ip || req.headers.get('x-forwarded-for') || undefined;
+    const ipAddress = clientIpAddress(req);
 
     const refreshToken = await createRefreshToken(
       user.id,
@@ -140,5 +140,5 @@ async function login(req: NextRequest) {
 const handler = withApiTelemetry(login, { name: 'v1.auth.login', includeUserId: false });
 
 export async function POST(request: NextRequest) {
-  return handler(request, undefined);
+  return handler(request, { params: Promise.resolve({}) });
 }

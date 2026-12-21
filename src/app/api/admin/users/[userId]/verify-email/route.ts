@@ -7,8 +7,9 @@ import { withApiTelemetry } from '@/lib/api-telemetry'
 
 async function verifyEmail(
   request: NextRequest,
-  { params }: { params: { userId: string } }
+  props: { params: Promise<{ userId: string }> }
 ) {
+  const params = await props.params
   try {
     const admin = await requireAdmin(request, { permission: 'canManageUsers' })
     if (admin instanceof NextResponse) return admin

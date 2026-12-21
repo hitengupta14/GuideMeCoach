@@ -43,9 +43,12 @@ async function tryGetUserId(request: NextRequest) {
   return null
 }
 
-export function withApiTelemetry<
-  TContext extends { params?: Record<string, string> } | undefined = undefined,
->(
+/** What Next.js passes a route handler as its second argument (params is a Promise from Next 15). */
+export type RouteContext<P extends Record<string, string> = Record<string, string>> = {
+  params: Promise<P>
+}
+
+export function withApiTelemetry<TContext extends RouteContext<any> = RouteContext>(
   handler: (request: NextRequest, context: TContext) => Promise<Response>,
   opts?: {
     name?: string

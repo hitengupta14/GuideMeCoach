@@ -4,10 +4,8 @@ import { videos } from '@/db/schema-mobile'
 import { verifySession } from '@/lib/auth-helpers'
 import { and, eq } from 'drizzle-orm'
 
-export async function GET(
-  req: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const userId = await verifySession(req)
     if (!userId) {
@@ -87,5 +85,5 @@ function buildObjectPath(endpointUrl: URL, key: string, bucketName?: string): st
     }
   }
 
-  return `${basePath}${bucketSegment}/${key}`.replace(/\/{2,}/g, '/')
+  return `${basePath}${bucketSegment}/${key}`.replace(/\/{2,}/g, '/');
 }

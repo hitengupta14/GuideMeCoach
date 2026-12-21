@@ -9,11 +9,12 @@ interface SearchParams {
   page?: string
 }
 
-export default async function UsersPage({
-  searchParams,
-}: {
-  searchParams: SearchParams
-}) {
+export default async function UsersPage(
+  props: {
+    searchParams: Promise<SearchParams>
+  }
+) {
+  const searchParams = await props.searchParams;
   const search = searchParams.search || ''
   const filter = searchParams.filter || 'all'
   const page = parseInt(searchParams.page || '1')

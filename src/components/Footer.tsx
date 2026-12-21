@@ -1,4 +1,5 @@
 import Image from 'next/image'
+import Link from 'next/link'
 
 export function Footer() {
   return (
@@ -25,11 +26,11 @@ export function Footer() {
           <div>
             <h4 className="text-white dark:text-gray-200 font-semibold mb-4">Quick Links</h4>
             <ul className="space-y-2 text-sm">
-              <li><a href="/exercises" className="hover:text-white dark:hover:text-gray-200 transition">Exercise Library</a></li>
-              <li><a href="/body-map" className="hover:text-white dark:hover:text-gray-200 transition">Body Map</a></li>
-              <li><a href="/terms" className="hover:text-white dark:hover:text-gray-200 transition">Terms</a></li>
-              <li><a href="/privacy" className="hover:text-white dark:hover:text-gray-200 transition">Privacy</a></li>
-              <li><a href="/medical-disclaimer" className="hover:text-white dark:hover:text-gray-200 transition">Medical Disclaimer</a></li>
+              <li><Link href="/exercises" className="hover:text-white dark:hover:text-gray-200 transition">Exercise Library</Link></li>
+              <li><Link href="/body-map" className="hover:text-white dark:hover:text-gray-200 transition">Body Map</Link></li>
+              <li><Link href="/terms" className="hover:text-white dark:hover:text-gray-200 transition">Terms</Link></li>
+              <li><Link href="/privacy" className="hover:text-white dark:hover:text-gray-200 transition">Privacy</Link></li>
+              <li><Link href="/medical-disclaimer" className="hover:text-white dark:hover:text-gray-200 transition">Medical Disclaimer</Link></li>
             </ul>
           </div>
           

@@ -9,11 +9,12 @@ import AdminUserActions from '@/components/admin/AdminUserActions'
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
-export default async function AdminUserDetailPage({
-  params,
-}: {
-  params: { userId: string }
-}) {
+export default async function AdminUserDetailPage(
+  props: {
+    params: Promise<{ userId: string }>
+  }
+) {
+  const params = await props.params;
   const userId = params.userId
 
   const [user] = await db

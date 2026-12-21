@@ -5,10 +5,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin } from '@/lib/admin-auth'
 import { toSafeUser } from '@/lib/safe-user'
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: { userId: string } }
-) {
+export async function GET(request: NextRequest, props: { params: Promise<{ userId: string }> }) {
+  const params = await props.params;
   try {
     const admin = await requireAdmin(request, { permission: 'canManageUsers' })
     if (admin instanceof NextResponse) return admin

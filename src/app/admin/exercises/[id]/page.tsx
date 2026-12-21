@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, use } from 'react';
 import { csrfFetch } from '@/lib/csrf-client'
 
 const CATEGORY_OPTIONS = ['strength', 'mobility', 'rehab', 'cardio'] as const
@@ -51,7 +51,8 @@ function coerceEquipment(values: unknown): Equipment[] {
   return set.size > 0 ? Array.from(set) : ['none']
 }
 
-export default function EditExercisePage({ params }: { params: { id: string } }) {
+export default function EditExercisePage(props: { params: Promise<{ id: string }> }) {
+  const params = use(props.params);
   const router = useRouter()
   const id = params.id
 

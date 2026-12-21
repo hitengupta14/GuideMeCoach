@@ -2,9 +2,6 @@ const { withSentryConfig } = require('@sentry/nextjs');
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  experimental: {
-    instrumentationHook: true, // runs src/instrumentation.ts; not needed from Next 15
-  },
   images: {
     remotePatterns: [
       {

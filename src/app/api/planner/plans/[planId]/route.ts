@@ -8,7 +8,8 @@ import { verifySession } from '@/lib/auth-helpers'
  * GET /api/planner/plans/:planId
  * Fetch a workout plan for the authenticated user
  */
-export async function GET(request: NextRequest, { params }: { params: { planId: string } }) {
+export async function GET(request: NextRequest, props: { params: Promise<{ planId: string }> }) {
+  const params = await props.params;
   try {
     const userId = await verifySession(request)
     if (!userId) {
@@ -43,7 +44,8 @@ export async function GET(request: NextRequest, { params }: { params: { planId: 
  * PATCH /api/planner/plans/:planId
  * Update a workout plan for the authenticated user (supports activation).
  */
-export async function PATCH(request: NextRequest, { params }: { params: { planId: string } }) {
+export async function PATCH(request: NextRequest, props: { params: Promise<{ planId: string }> }) {
+  const params = await props.params;
   try {
     const userId = await verifySession(request)
     if (!userId) {
@@ -115,7 +117,8 @@ export async function PATCH(request: NextRequest, { params }: { params: { planId
  * DELETE /api/planner/plans/:planId
  * Delete a workout plan
  */
-export async function DELETE(_request: NextRequest, { params }: { params: { planId: string } }) {
+export async function DELETE(_request: NextRequest, props: { params: Promise<{ planId: string }> }) {
+  const params = await props.params;
   try {
     const userId = await verifySession(_request)
     if (!userId) {

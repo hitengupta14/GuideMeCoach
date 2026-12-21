@@ -11,11 +11,12 @@ interface SearchParams {
   page?: string
 }
 
-export default async function ExercisesPage({
-  searchParams,
-}: {
-  searchParams: SearchParams
-}) {
+export default async function ExercisesPage(
+  props: {
+    searchParams: Promise<SearchParams>
+  }
+) {
+  const searchParams = await props.searchParams;
   const search = searchParams.search || ''
   const category = searchParams.category || 'all'
   const difficulty = searchParams.difficulty || 'all'

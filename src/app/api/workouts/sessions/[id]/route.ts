@@ -5,10 +5,8 @@ import { and, eq } from 'drizzle-orm'
 import { verifySession } from '@/lib/auth-helpers'
 
 // Get a workout session by id (must belong to the authenticated user)
-export async function GET(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export async function GET(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const userId = await verifySession(request)
     if (!userId) {
@@ -39,10 +37,8 @@ export async function GET(
 }
 
 // Update a workout session (duration, completion time)
-export async function PUT(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export async function PUT(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const userId = await verifySession(request)
     if (!userId) {

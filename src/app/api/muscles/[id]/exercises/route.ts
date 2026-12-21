@@ -3,10 +3,8 @@ import { db } from '@/db'
 import { muscleGroups, exerciseMuscles, exercises } from '@/db/schema'
 import { and, eq } from 'drizzle-orm'
 
-export async function GET(
-  request: Request,
-  { params }: { params: { id: string } }
-) {
+export async function GET(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const muscleId = params.id
     

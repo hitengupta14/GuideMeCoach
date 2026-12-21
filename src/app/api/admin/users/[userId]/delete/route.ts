@@ -4,10 +4,8 @@ import { eraseAccount, eraseAccountPermanently } from '@/lib/account-deletion'
 import { NextRequest, NextResponse } from 'next/server'
 import { assertCanActOn, requireAdmin } from '@/lib/admin-auth'
 
-export async function POST(
-  request: NextRequest,
-  { params }: { params: { userId: string } }
-) {
+export async function POST(request: NextRequest, props: { params: Promise<{ userId: string }> }) {
+  const params = await props.params;
   try {
     const admin = await requireAdmin(request, { permission: 'canManageUsers' })
     if (admin instanceof NextResponse) return admin

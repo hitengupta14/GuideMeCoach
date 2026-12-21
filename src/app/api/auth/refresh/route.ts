@@ -6,6 +6,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
+import { clientIpAddress } from '@/lib/rate-limit'
 import { clientReceivesTokensInBody, rotateRefreshToken } from '@/lib/refresh-token'
 import { logger } from '@/lib/logger'
 import { z } from 'zod'
@@ -38,7 +39,7 @@ export async function POST(request: NextRequest) {
     const platform = request.headers.get('x-platform') || undefined
     const deviceName = request.headers.get('x-device-name') || undefined
     const appVersion = request.headers.get('x-app-version') || undefined
-    const ipAddress = request.ip || request.headers.get('x-forwarded-for') || undefined
+    const ipAddress = clientIpAddress(request)
 
     const deviceInfo = {
       userAgent,

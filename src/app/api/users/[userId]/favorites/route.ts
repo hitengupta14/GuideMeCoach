@@ -5,7 +5,8 @@ import { eq, and } from 'drizzle-orm'
 import { verifySession } from '@/lib/auth-helpers'
 
 // Get user's favorite exercises
-export async function GET(request: NextRequest, { params }: { params: { userId: string } }) {
+export async function GET(request: NextRequest, props: { params: Promise<{ userId: string }> }) {
+  const params = await props.params;
   try {
     const { userId } = params
     const authUserId = await verifySession(request)
@@ -37,7 +38,8 @@ export async function GET(request: NextRequest, { params }: { params: { userId: 
 }
 
 // Add to favorites
-export async function POST(request: NextRequest, { params }: { params: { userId: string } }) {
+export async function POST(request: NextRequest, props: { params: Promise<{ userId: string }> }) {
+  const params = await props.params;
   try {
     const { userId } = params
     const authUserId = await verifySession(request)
@@ -92,7 +94,8 @@ export async function POST(request: NextRequest, { params }: { params: { userId:
 }
 
 // Remove from favorites
-export async function DELETE(request: NextRequest, { params }: { params: { userId: string } }) {
+export async function DELETE(request: NextRequest, props: { params: Promise<{ userId: string }> }) {
+  const params = await props.params;
   try {
     const { userId } = params
     const authUserId = await verifySession(request)

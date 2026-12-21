@@ -23,11 +23,12 @@ function isMissingTableError(error: any, table: string) {
   return error?.code === '42P01' && message.toLowerCase().includes(table.toLowerCase())
 }
 
-export default async function MetricsPage({
-  searchParams,
-}: {
-  searchParams: SearchParams
-}) {
+export default async function MetricsPage(
+  props: {
+    searchParams: Promise<SearchParams>
+  }
+) {
+  const searchParams = await props.searchParams;
   const day = typeof searchParams.day === 'string' && searchParams.day.length > 0
     ? searchParams.day
     : getUtcDayString(new Date())

@@ -4,7 +4,8 @@ import { exercises, jointInvolvement, userMedicalHistory } from '@/db/schema'
 import { eq, inArray } from 'drizzle-orm'
 import { verifySession } from '@/lib/auth-helpers'
 
-export async function GET(req: NextRequest, { params }: { params: { userId: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ userId: string }> }) {
+  const params = await props.params;
   try {
     const { userId } = params
 

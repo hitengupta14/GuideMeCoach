@@ -49,7 +49,7 @@ test('no response gives out password hashes or tokens', async () => {
   const admin = await createUser({ isAdmin: true, adminRole: 'support_admin' })
   const person = await createUser({ passwordHash: 'x', passwordResetToken: 'y', emailVerificationToken: 'z' })
 
-  const detail = await (await adminUser(await request(`/api/admin/users/${person.id}`, { userId: admin.id }), { params: { userId: person.id } })).json()
+  const detail = await (await adminUser(await request(`/api/admin/users/${person.id}`, { userId: admin.id }), { params: Promise.resolve({ userId: person.id }) })).json()
   assert.ok(detail.user.email)
   assert.deepEqual(Object.keys(detail.user).filter((k) => SECRET_KEY.test(k)), [])
 
@@ -58,7 +58,7 @@ test('no response gives out password hashes or tokens', async () => {
   assert.ok(keys.has('email'))
   assert.deepEqual([...keys].filter((k) => SECRET_KEY.test(k)), [])
 
-  const own = await updateOwnProfile(await request(`/api/users/${person.id}/profile`, { userId: person.id, method: 'PUT', body: { name: 'New Name' } }), { params: { userId: person.id } })
+  const own = await updateOwnProfile(await request(`/api/users/${person.id}/profile`, { userId: person.id, method: 'PUT', body: { name: 'New Name' } }), { params: Promise.resolve({ userId: person.id }) })
   assert.equal(own.status, 200)
   assert.deepEqual(Object.keys(await own.json()).filter((k) => SECRET_KEY.test(k)), [])
 })
@@ -68,7 +68,7 @@ test('admins can only act on accounts their role allows', async () => {
   const superAdmin = await createUser({ isAdmin: true, adminRole: 'super_admin' })
   const member = await createUser()
   const block = async (actor: string, target: string) =>
-    (await blockUser(await request(`/api/admin/users/${target}/block`, { userId: actor, body: { reason: 'test' } }), { params: { userId: target } })).status
+    (await blockUser(await request(`/api/admin/users/${target}/block`, { userId: actor, body: { reason: 'test' } }), { params: Promise.resolve({ userId: target }) })).status
 
   assert.equal(await block(support.id, superAdmin.id), 403)
   assert.equal(await block(support.id, support.id), 403)
@@ -80,7 +80,7 @@ test('admins can only act on accounts their role allows', async () => {
   assert.equal(after.status, 'active')
 
   const otherSupport = await createUser({ isAdmin: true, adminRole: 'support_admin' })
-  const del = await adminDelete(await request(`/api/admin/users/${superAdmin.id}/delete`, { userId: otherSupport.id, body: { type: 'soft' } }), { params: { userId: superAdmin.id } })
+  const del = await adminDelete(await request(`/api/admin/users/${superAdmin.id}/delete`, { userId: otherSupport.id, body: { type: 'soft' } }), { params: Promise.resolve({ userId: superAdmin.id }) })
   assert.equal(del.status, 403)
 })
 
@@ -247,7 +247,7 @@ test('an admin can permanently delete someone who has paid', async () => {
   const superAdmin = await createUser({ isAdmin: true, adminRole: 'super_admin' })
   const person = await personWithEverything()
   const [payment] = await db.select().from(payments).where(eq(payments.userId, person.id))
-  const res = await adminDelete(await request(`/api/admin/users/${person.id}/delete`, { userId: superAdmin.id, body: { type: 'hard' } }), { params: { userId: person.id } })
+  const res = await adminDelete(await request(`/api/admin/users/${person.id}/delete`, { userId: superAdmin.id, body: { type: 'hard' } }), { params: Promise.resolve({ userId: person.id }) })
   assert.equal(res.status, 200)
   assert.equal((await db.select().from(users).where(eq(users.id, person.id))).length, 0)
   const [kept] = await db.select().from(payments).where(eq(payments.id, payment.id))

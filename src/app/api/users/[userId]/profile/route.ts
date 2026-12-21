@@ -11,7 +11,8 @@ import { verifySession } from '@/lib/auth-helpers'
 import { computeProfileCompletion, setProfileCompleteCookie } from '@/lib/profile-completion'
 
 // Get user profile
-export async function GET(request: NextRequest, { params }: { params: { userId: string } }) {
+export async function GET(request: NextRequest, props: { params: Promise<{ userId: string }> }) {
+  const params = await props.params;
   try {
     const rateLimitResult = await apiRateLimiter(request)
     if (!rateLimitResult.allowed) {
@@ -74,7 +75,8 @@ export async function GET(request: NextRequest, { params }: { params: { userId: 
 }
 
 // Update user profile
-export async function PUT(request: NextRequest, { params }: { params: { userId: string } }) {
+export async function PUT(request: NextRequest, props: { params: Promise<{ userId: string }> }) {
+  const params = await props.params;
   try {
     const rateLimitResult = await apiRateLimiter(request)
     if (!rateLimitResult.allowed) {

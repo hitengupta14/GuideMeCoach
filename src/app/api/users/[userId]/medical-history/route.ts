@@ -5,7 +5,8 @@ import { eq } from 'drizzle-orm'
 import { verifySession } from '@/lib/auth-helpers'
 import { medicalHistorySchema } from '@/lib/validations'
 
-export async function GET(req: NextRequest, { params }: { params: { userId: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ userId: string }> }) {
+  const params = await props.params;
   try {
     const { userId } = params
 
@@ -43,7 +44,8 @@ export async function GET(req: NextRequest, { params }: { params: { userId: stri
   }
 }
 
-export async function POST(req: NextRequest, { params }: { params: { userId: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ userId: string }> }) {
+  const params = await props.params;
   try {
     const { userId } = params
 

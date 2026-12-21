@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { clientIpAddress } from '@/lib/rate-limit'
 import type { NextRequest } from 'next/server'
 import { db } from '@/db'
 import { users } from '@/db/schema'
@@ -41,7 +42,7 @@ async function getSession(request: NextRequest) {
       const platform = request.headers.get('x-platform') || undefined
       const deviceName = request.headers.get('x-device-name') || undefined
       const appVersion = request.headers.get('x-app-version') || undefined
-      const ipAddress = request.ip || request.headers.get('x-forwarded-for') || undefined
+      const ipAddress = clientIpAddress(request)
 
       const rotated = await rotateRefreshToken(
         refreshToken,

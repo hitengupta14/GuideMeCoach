@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { clientIpAddress } from '@/lib/rate-limit'
 import { jwtVerify, createRemoteJWKSet } from 'jose'
 import { db } from '@/db'
 import { users } from '@/db/schema'
@@ -151,7 +152,7 @@ async function googleSignIn(request: NextRequest) {
     const platform = request.headers.get('x-platform') || undefined
     const deviceName = request.headers.get('x-device-name') || undefined
     const appVersion = request.headers.get('x-app-version') || undefined
-    const ipAddress = request.ip || request.headers.get('x-forwarded-for') || undefined
+    const ipAddress = clientIpAddress(request)
 
     const refreshToken = await createRefreshToken(
       user.id,

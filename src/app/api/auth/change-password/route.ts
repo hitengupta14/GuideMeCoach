@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { verifyPassword, hashPassword } from '@/lib/auth'
 import { logger } from '@/lib/logger'
 import { verifySession } from '@/lib/auth-helpers'
-import { authRateLimiter } from '@/lib/rate-limit'
+import { authRateLimiter, clientIpAddress } from '@/lib/rate-limit'
 import { changePasswordSchema } from '@/lib/validations'
 import {
   clientReceivesTokensInBody,
@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
         deviceName: request.headers.get('x-device-name') || undefined,
         appVersion: request.headers.get('x-app-version') || undefined,
       },
-      request.ip || request.headers.get('x-forwarded-for') || undefined
+      clientIpAddress(request)
     )
 
     logger.info('Password changed; other sessions ended', { userId })

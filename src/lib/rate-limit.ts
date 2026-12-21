@@ -165,10 +165,18 @@ export const chatRateLimiter = createRateLimiter(
  * Get client IP address from request
  */
 function getClientIp(request: Request): string {
+  return clientIpAddress(request) || 'unknown'
+}
+
+/**
+ * The caller's IP as the hosting proxy reports it, or undefined when unknown.
+ * Next 15 removed request.ip; Vercel and most proxies set x-forwarded-for.
+ */
+export function clientIpAddress(request: Request): string | undefined {
   return (
     request.headers.get('x-forwarded-for')?.split(',')[0].trim() ||
     request.headers.get('x-real-ip') ||
-    'unknown'
+    undefined
   )
 }
 

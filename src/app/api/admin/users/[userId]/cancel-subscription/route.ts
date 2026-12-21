@@ -8,8 +8,9 @@ import { withApiTelemetry } from '@/lib/api-telemetry'
 
 async function cancelSubscription(
   request: NextRequest,
-  { params }: { params: { userId: string } }
+  props: { params: Promise<{ userId: string }> }
 ) {
+  const params = await props.params
   try {
     const admin = await requireAdmin(request, { permission: 'canManageSubscriptions' })
     if (admin instanceof NextResponse) return admin

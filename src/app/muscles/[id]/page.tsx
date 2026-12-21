@@ -6,9 +6,8 @@ import { db } from '@/db'
 import { muscleGroups, exerciseMuscles, exercises } from '@/db/schema'
 import { and, eq } from 'drizzle-orm'
 
-export async function generateMetadata(
-  { params }: { params: { id: string } }
-): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const params = await props.params;
   try {
     const muscle = await db.query.muscleGroups.findFirst({
       where: eq(muscleGroups.id, params.id),
@@ -35,11 +34,12 @@ export async function generateMetadata(
   }
 }
 
-export default async function MusclePage({
-  params,
-}: {
-  params: { id: string }
-}) {
+export default async function MusclePage(
+  props: {
+    params: Promise<{ id: string }>
+  }
+) {
+  const params = await props.params;
   const muscleId = params.id
 
   const muscle = await db.query.muscleGroups.findFirst({
@@ -174,10 +174,10 @@ export default async function MusclePage({
                   ))}
                 </div>
               </section>
-            )
+            );
           })}
         </div>
       </div>
     </main>
-  )
+  );
 }

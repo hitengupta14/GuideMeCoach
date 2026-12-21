@@ -5,11 +5,12 @@ export const metadata = {
   description: 'Email verification status',
 }
 
-export default function VerifiedPage({
-  searchParams,
-}: {
-  searchParams: { success?: string; reason?: string }
-}) {
+export default async function VerifiedPage(
+  props: {
+    searchParams: Promise<{ success?: string; reason?: string }>
+  }
+) {
+  const searchParams = await props.searchParams;
   const success = searchParams.success === 'true'
   const reason = searchParams.reason
 

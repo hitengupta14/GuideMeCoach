@@ -4,7 +4,7 @@ import { users } from '@/db/schema'
 import { eq } from 'drizzle-orm'
 import { loginSchema } from '@/lib/validations'
 import { logger } from '@/lib/logger'
-import { loginIpRateLimiter } from '@/lib/rate-limit'
+import { loginIpRateLimiter, clientIpAddress } from '@/lib/rate-limit'
 import { checkPasswordLogin } from '@/lib/password-login'
 import { z } from 'zod'
 import { SignJWT } from 'jose'
@@ -21,7 +21,7 @@ async function login(request: NextRequest) {
     // Rate limiting
     const rateLimitResult = await loginIpRateLimiter(request)
     if (!rateLimitResult.allowed) {
-      logger.warn('Login rate limit exceeded', { ip: request.ip })
+      logger.warn('Login rate limit exceeded', { ip: clientIpAddress(request) })
       return NextResponse.json(
         { error: 'Too many login attempts. Please try again later.' },
         {
@@ -90,7 +90,7 @@ async function login(request: NextRequest) {
     const platform = request.headers.get('x-platform') || undefined
     const deviceName = request.headers.get('x-device-name') || undefined
     const appVersion = request.headers.get('x-app-version') || undefined
-    const ipAddress = request.ip || request.headers.get('x-forwarded-for') || undefined
+    const ipAddress = clientIpAddress(request)
 
     const refreshToken = await createRefreshToken(
       foundUser.id,
@@ -173,5 +173,5 @@ async function login(request: NextRequest) {
 const handler = withApiTelemetry(login, { name: 'auth.login', includeUserId: false })
 
 export async function POST(request: NextRequest) {
-  return handler(request, undefined)
+  return handler(request, { params: Promise.resolve({}) })
 }

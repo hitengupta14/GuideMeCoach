@@ -5,9 +5,8 @@ import { and, eq, inArray } from 'drizzle-orm'
 import { exerciseAlternatives } from '@/db/add-videos-alternatives'
 import ExerciseDetailClientPage from './client'
 
-export async function generateMetadata(
-  { params }: { params: { slug: string } }
-): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const params = await props.params;
   try {
     const exercise = await db.query.exercises.findFirst({
       where: and(
@@ -60,7 +59,8 @@ async function availableAlternatives(slug: string): Promise<Alternatives | undef
   }
 }
 
-export default async function ExerciseDetailPage({ params }: { params: { slug: string } }) {
+export default async function ExerciseDetailPage(props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   return <ExerciseDetailClientPage alternatives={await availableAlternatives(params.slug)} />
 }
 

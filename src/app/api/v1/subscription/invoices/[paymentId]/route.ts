@@ -116,7 +116,8 @@ function formatMoney(amount: unknown, currency: unknown) {
 }
 
 export const GET = withApiTelemetry(
-  async (req: NextRequest, { params }: { params: { paymentId: string } }) => {
+  async (req: NextRequest, props: { params: Promise<{ paymentId: string }> }) => {
+    const params = await props.params
     const userId = await verifySession(req)
     if (!userId) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
