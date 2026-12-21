@@ -1,5 +1,6 @@
 'use client'
 
+import toast from 'react-hot-toast'
 import { useState } from 'react'
 import Link from 'next/link'
 import ReactMarkdown from 'react-markdown'
@@ -152,22 +153,22 @@ export default function AIPlannerForm() {
 
   return (
     <div className="max-w-6xl mx-auto p-6">
-      <div className="bg-white rounded-lg shadow-lg p-8">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">AI Workout Planner</h1>
-        <p className="text-gray-600 mb-8">
+      <div className="bg-surface rounded-lg shadow-lg p-8">
+        <h2 className="text-3xl font-bold text-fg mb-2">AI Workout Planner</h2>
+        <p className="text-muted mb-8">
           Generate a personalized workout plan using AI based on your goals and preferences
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Goal Selection */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label className="block text-sm font-medium text-fg mb-2">
               Primary Goal
             </label>
             <select
               value={formData.goal}
               onChange={(e) => setFormData({ ...formData, goal: e.target.value })}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white text-gray-900 placeholder:text-gray-500 focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+              className="w-full px-4 py-2 border border-line rounded-lg bg-surface text-fg placeholder:text-muted"
             >
               {goals.map(goal => (
                 <option key={goal.value} value={goal.value}>{goal.label}</option>
@@ -177,7 +178,7 @@ export default function AIPlannerForm() {
 
           {/* Experience Level */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label className="block text-sm font-medium text-fg mb-2">
               Experience Level
             </label>
             <div className="grid grid-cols-3 gap-3">
@@ -188,8 +189,8 @@ export default function AIPlannerForm() {
                   onClick={() => setFormData({ ...formData, experienceLevel: level })}
                   className={`px-4 py-2 rounded-lg border-2 transition-colors ${
                     formData.experienceLevel === level
-                      ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
-                      : 'border-gray-300 bg-white text-gray-800 hover:border-gray-400'
+                      ? 'border-action-fill bg-action-fill/10 text-action'
+                      : 'border-line bg-surface text-fg hover:border-border-strong'
                   }`}
                 >
                   {level.charAt(0).toUpperCase() + level.slice(1)}
@@ -200,7 +201,7 @@ export default function AIPlannerForm() {
 
           {/* Days Per Week */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label className="block text-sm font-medium text-fg mb-2">
               Days Per Week: {formData.daysPerWeek}
             </label>
             <input
@@ -211,7 +212,7 @@ export default function AIPlannerForm() {
               onChange={(e) => setFormData({ ...formData, daysPerWeek: parseInt(e.target.value) })}
               className="w-full"
             />
-            <div className="flex justify-between text-xs text-gray-500 mt-1">
+            <div className="flex justify-between text-xs text-muted mt-1">
               <span>1 day</span>
               <span>7 days</span>
             </div>
@@ -219,7 +220,7 @@ export default function AIPlannerForm() {
 
           {/* Session Duration */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label className="block text-sm font-medium text-fg mb-2">
               Session Duration: {formData.duration} minutes
             </label>
             <input
@@ -231,7 +232,7 @@ export default function AIPlannerForm() {
               onChange={(e) => setFormData({ ...formData, duration: parseInt(e.target.value) })}
               className="w-full"
             />
-            <div className="flex justify-between text-xs text-gray-500 mt-1">
+            <div className="flex justify-between text-xs text-muted mt-1">
               <span>20 min</span>
               <span>120 min</span>
             </div>
@@ -239,7 +240,7 @@ export default function AIPlannerForm() {
 
           {/* Workout Location */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label className="block text-sm font-medium text-fg mb-2">
               Workout Location
             </label>
             <div className="grid grid-cols-3 gap-3">
@@ -250,23 +251,23 @@ export default function AIPlannerForm() {
                   onClick={() => setFormData({ ...formData, preferredLocation: loc })}
                   className={`px-4 py-2 rounded-lg border-2 transition-colors ${
                     formData.preferredLocation === loc
-                      ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
-                      : 'border-gray-300 bg-white text-gray-800 hover:border-gray-400'
+                      ? 'border-action-fill bg-action-fill/10 text-action'
+                      : 'border-line bg-surface text-fg hover:border-border-strong'
                   }`}
                 >
                   {loc === 'home' ? 'Home' : loc === 'gym' ? 'Gym' : 'Both'}
                 </button>
               ))}
             </div>
-            <p className="text-xs text-gray-500 mt-2">
+            <p className="text-xs text-muted mt-2">
               Used to filter exercises (home vs gym) so the plan matches your setup.
             </p>
           </div>
 
           {/* Weight (Optional) */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Weight (kg) <span className="text-gray-400 font-normal">(optional)</span>
+            <label className="block text-sm font-medium text-fg mb-2">
+              Weight (kg) <span className="text-muted font-normal">(optional)</span>
             </label>
             <input
               type="number"
@@ -277,13 +278,13 @@ export default function AIPlannerForm() {
               value={formData.weightKg}
               onChange={(e) => setFormData({ ...formData, weightKg: e.target.value })}
               placeholder="e.g., 72"
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white text-gray-900 placeholder:text-gray-500 focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+              className="w-full px-4 py-2 border border-line rounded-lg bg-surface text-fg placeholder:text-muted"
             />
           </div>
 
           {/* Equipment */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label className="block text-sm font-medium text-fg mb-2">
               Available Equipment
             </label>
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
@@ -294,8 +295,8 @@ export default function AIPlannerForm() {
                   onClick={() => toggleEquipment(equipment)}
                   className={`px-3 py-2 rounded-lg border text-sm transition-colors ${
                     formData.equipment.includes(equipment)
-                      ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
-                      : 'border-gray-300 bg-white text-gray-800 hover:border-gray-400'
+                      ? 'border-action-fill bg-action-fill/10 text-action'
+                      : 'border-line bg-surface text-fg hover:border-border-strong'
                   }`}
                 >
                   {equipment.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
@@ -308,11 +309,11 @@ export default function AIPlannerForm() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full px-6 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-lg"
+            className="w-full px-6 py-3 bg-action-fill text-on-action rounded-lg hover:bg-action-fill/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-lg"
           >
             {loading ? (
               <span className="flex items-center justify-center gap-2">
-                <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                <div className="w-5 h-5 border-2 border-line border-t-transparent rounded-full animate-spin"></div>
                 Generating Your Plan...
               </span>
             ) : (
@@ -323,10 +324,10 @@ export default function AIPlannerForm() {
 
         {/* Error Message */}
         {error && (
-          <div className="mt-6 p-4 bg-red-50 border border-red-200 rounded-lg">
-            <p className="text-red-700">{error}</p>
+          <div className="mt-6 p-4 bg-danger/10 border border-danger/50 rounded-lg">
+            <p className="text-danger">{error}</p>
             <div className="mt-3">
-              <Link href="/planner/unified?mode=custom" className="text-sm font-semibold text-indigo-700 hover:underline">
+              <Link href="/planner/unified?mode=custom" className="text-sm font-semibold text-action hover:underline">
                 Switch to Custom Planner →
               </Link>
             </div>
@@ -336,46 +337,46 @@ export default function AIPlannerForm() {
         {/* Generated Plan */}
         {generatedPlan && (
           <div className="mt-8 border-t pt-8">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">{generatedPlan.name}</h2>
+            <h2 className="text-2xl font-bold text-fg mb-4">{generatedPlan.name}</h2>
             {generatedPlan.description ? (
-              <p className="text-gray-600 mb-6">{generatedPlan.description}</p>
+              <p className="text-muted mb-6">{generatedPlan.description}</p>
             ) : null}
 
             {/* Weekly Structure */}
             <div className="space-y-6">
               {generatedPlan.planData?.weeks?.[0]?.days?.map((day, idx) => (
-                <div key={idx} className="bg-gray-50 rounded-lg p-6">
+                <div key={idx} className="bg-raised rounded-lg p-6">
                   <div className="flex justify-between items-start mb-4">
                     <div>
-                      <h3 className="text-lg font-bold text-gray-900">{day.dayName}</h3>
+                      <h3 className="text-lg font-bold text-fg">{day.dayName}</h3>
                       {day.focusMuscles && day.focusMuscles.length > 0 ? (
-                        <p className="text-sm text-gray-600">{day.focusMuscles.join(', ')}</p>
+                        <p className="text-sm text-muted">{day.focusMuscles.join(', ')}</p>
                       ) : null}
                     </div>
-                    <span className="text-sm text-gray-500">{day.exercises.length} exercises</span>
+                    <span className="text-sm text-muted">{day.exercises.length} exercises</span>
                   </div>
 
                   <div className="space-y-3">
                     {day.exercises.map((exercise, exIdx) => (
-                      <div key={exIdx} className="bg-white rounded p-4 border border-gray-200 hover:border-indigo-400 transition-colors group">
+                      <div key={exIdx} className="bg-surface rounded p-4 border border-line hover:border-action-fill transition-colors group">
                         <div className="flex justify-between items-start mb-2">
                           {exercise.exerciseSlug ? (
                             <Link
                               href={`/exercises/${exercise.exerciseSlug}`}
-                              className="font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer group-hover:underline"
+                              className="font-semibold text-action hover:text-action cursor-pointer group-hover:underline"
                             >
                               {exercise.exerciseName || 'Exercise'} →
                             </Link>
                           ) : (
-                            <span className="font-semibold text-gray-900">{exercise.exerciseName || 'Exercise'}</span>
+                            <span className="font-semibold text-fg">{exercise.exerciseName || 'Exercise'}</span>
                           )}
-                          <span className="text-sm text-gray-500">{exercise.restSeconds}s</span>
+                          <span className="text-sm text-muted">{exercise.restSeconds}s</span>
                         </div>
-                        <p className="text-sm text-gray-700 mb-1">
+                        <p className="text-sm text-fg mb-1">
                           {exercise.sets} sets × {exercise.reps} reps
                         </p>
                         {exercise.notes && (
-                          <p className="text-xs text-gray-600 italic">{exercise.notes}</p>
+                          <p className="text-xs text-muted italic">{exercise.notes}</p>
                         )}
                       </div>
                     ))}
@@ -386,9 +387,9 @@ export default function AIPlannerForm() {
 
             {/* Progression Strategy */}
             {planMeta?.progressionStrategy && (
-              <div className="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-                <h3 className="font-semibold text-blue-900 mb-2">Progression Strategy</h3>
-                <div className="prose prose-sm max-w-none text-blue-800">
+              <div className="mt-6 p-4 bg-info/10 border border-info/40 rounded-lg">
+                <h3 className="font-semibold text-info mb-2">Progression Strategy</h3>
+                <div className="prose prose-sm max-w-none text-info">
                   <ReactMarkdown>{planMeta.progressionStrategy}</ReactMarkdown>
                 </div>
               </div>
@@ -396,17 +397,17 @@ export default function AIPlannerForm() {
 
             {/* Deload Week */}
             {planMeta?.deloadWeek && (
-              <div className="mt-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
-                <h3 className="font-semibold text-yellow-900 mb-2">Deload Week</h3>
-                <p className="text-sm text-yellow-800">{planMeta.deloadWeek}</p>
+              <div className="mt-4 p-4 bg-caution/10 border border-caution/50 rounded-lg">
+                <h3 className="font-semibold text-caution mb-2">Deload Week</h3>
+                <p className="text-sm text-caution">{planMeta.deloadWeek}</p>
               </div>
             )}
 
             {/* Tips */}
             {planMeta?.tips && planMeta.tips.length > 0 && (
-              <div className="mt-4 p-4 bg-green-50 border border-green-200 rounded-lg">
-                <h3 className="font-semibold text-green-900 mb-2">Pro Tips</h3>
-                <ul className="list-disc list-inside text-sm text-green-800 space-y-1">
+              <div className="mt-4 p-4 bg-success/10 border border-success/50 rounded-lg">
+                <h3 className="font-semibold text-success mb-2">Pro Tips</h3>
+                <ul className="list-disc list-inside text-sm text-success space-y-1">
                   {planMeta.tips.map((tip, idx) => (
                     <li key={idx}>{tip}</li>
                   ))}
@@ -432,13 +433,13 @@ export default function AIPlannerForm() {
                     }
                     router.push('/today')
                   } catch (e) {
-                    alert(e instanceof Error ? e.message : 'Failed to activate plan')
+                    toast.error(e instanceof Error ? e.message : 'Failed to activate plan')
                   } finally {
                     setActivating(false)
                   }
                 }}
                 disabled={!savedPlanId || activating}
-                className="flex-1 px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex-1 px-6 py-3 bg-action-fill text-on-action rounded-lg hover:bg-action-fill/90 transition-colors font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {activating ? 'Activating…' : 'Activate & Start Today'}
               </button>
@@ -448,7 +449,7 @@ export default function AIPlannerForm() {
                   setPlanMeta(null)
                   setSavedPlanId(null)
                 }}
-                className="px-6 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors font-semibold"
+                className="px-6 py-3 bg-raised text-fg rounded-lg hover:bg-line transition-colors font-semibold"
               >
                 Generate New Plan
               </button>

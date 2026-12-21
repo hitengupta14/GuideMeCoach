@@ -11,10 +11,10 @@ export default function SubscribeIndexPage() {
   }, [router])
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900">
+    <div className="min-h-screen flex items-center justify-center">
       <div className="text-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-        <p className="text-gray-600 dark:text-gray-400">Redirecting...</p>
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-info/40 mx-auto mb-4"></div>
+        <p className="text-muted">Redirecting...</p>
       </div>
     </div>
   )

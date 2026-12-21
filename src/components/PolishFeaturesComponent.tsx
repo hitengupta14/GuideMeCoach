@@ -1,5 +1,6 @@
 'use client'
 
+import toast from 'react-hot-toast'
 import React, { useState } from 'react'
 import { useTheme } from './ThemeProvider'
 import { csrfFetch } from '@/lib/csrf-client'
@@ -41,7 +42,7 @@ export default function PolishFeaturesComponent() {
         document.body.appendChild(element)
         element.click()
         document.body.removeChild(element)
-        alert(' JSON export downloaded successfully!')
+        toast.success('JSON export downloaded.')
       } else if (exportFormat === 'csv') {
         const blob = await res.blob()
         const url = window.URL.createObjectURL(blob)
@@ -52,11 +53,11 @@ export default function PolishFeaturesComponent() {
         link.click()
         document.body.removeChild(link)
         window.URL.revokeObjectURL(url)
-        alert(' CSV export downloaded successfully!')
+        toast.success('CSV export downloaded.')
       }
     } catch (error) {
       console.error('Export failed:', error)
-      alert(' Export failed. Please try again.')
+      toast.error('Export failed. Please try again.')
     }
   }
 
@@ -72,7 +73,7 @@ export default function PolishFeaturesComponent() {
       setSearchResults(data)
     } catch (error) {
       console.error('Filter failed:', error)
-      alert('Filter failed. Please try again.')
+      toast.error('Filter failed. Please try again.')
     }
   }
 
@@ -89,13 +90,13 @@ export default function PolishFeaturesComponent() {
     <div className="space-y-6 py-8">
       {/* Header */}
       <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900">Polish & Advanced Features</h1>
-        <p className="text-gray-600 mt-2">Export data, filter exercises, and customize your experience</p>
+        <h1 className="text-3xl font-bold text-fg">Polish & Advanced Features</h1>
+        <p className="text-muted mt-2">Export data, filter exercises, and customize your experience</p>
       </div>
 
       {/* Tab Navigation */}
-      <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
-        <div className="grid grid-cols-2 md:grid-cols-4 border-b border-gray-200">
+      <div className="bg-surface rounded-lg border border-line overflow-hidden">
+        <div className="grid grid-cols-2 md:grid-cols-4 border-b border-line">
           {[
             { id: 'export', label: ' Export' },
             { id: 'filter', label: ' Filter' },
@@ -107,8 +108,8 @@ export default function PolishFeaturesComponent() {
               onClick={() => setActiveTab(tab.id as any)}
               className={`px-4 py-4 text-center font-medium border-b-2 transition ${
                 activeTab === tab.id
-                  ? 'border-indigo-600 text-indigo-600'
-                  : 'border-transparent text-gray-600 hover:text-gray-900'
+                  ? 'border-action-fill text-action'
+                  : 'border-transparent text-muted hover:text-fg'
               }`}
             >
               {tab.label}
@@ -120,15 +121,15 @@ export default function PolishFeaturesComponent() {
           {/* Export Tab */}
           {activeTab === 'export' && (
             <div className="space-y-6">
-              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                <p className="text-sm text-blue-900">
+              <div className="bg-info/10 border border-info/40 rounded-lg p-4">
+                <p className="text-sm text-info">
                   <strong>Export your data:</strong>Download your complete workout history, performance metrics, and personal data.
                 </p>
               </div>
 
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-fg mb-2">
                     Export Format
                   </label>
                   <div className="grid grid-cols-3 gap-3">
@@ -142,19 +143,19 @@ export default function PolishFeaturesComponent() {
                         onClick={() => setExportFormat(fmt.id as any)}
                         className={`p-3 rounded-lg border-2 text-center transition ${
                           exportFormat === fmt.id
-                            ? 'border-indigo-600 bg-indigo-50'
-                            : 'border-gray-200 hover:border-gray-300'
+                            ? 'border-action-fill bg-action-fill/10'
+                            : 'border-line hover:border-line'
                         }`}
                       >
-                        <p className="font-bold text-gray-900">{fmt.label}</p>
-                        <p className="text-xs text-gray-600">{fmt.desc}</p>
+                        <p className="font-bold text-fg">{fmt.label}</p>
+                        <p className="text-xs text-muted">{fmt.desc}</p>
                       </button>
                     ))}
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-fg mb-2">
                     What to Export
                   </label>
                   <div className="space-y-2">
@@ -173,8 +174,8 @@ export default function PolishFeaturesComponent() {
                           className="w-4 h-4"
                         />
                         <div>
-                          <p className="font-medium text-gray-900">{opt.label}</p>
-                          <p className="text-sm text-gray-600">{opt.desc}</p>
+                          <p className="font-medium text-fg">{opt.label}</p>
+                          <p className="text-sm text-muted">{opt.desc}</p>
                         </div>
                       </label>
                     ))}
@@ -183,7 +184,7 @@ export default function PolishFeaturesComponent() {
 
                 <button
                   onClick={handleExport}
-                  className="w-full px-4 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition font-medium"
+                  className="w-full px-4 py-3 bg-action-fill text-on-action rounded-lg hover:bg-action-fill/90 transition font-medium"
                 >
                   Download {exportFormat.toUpperCase()}
                 </button>
@@ -194,21 +195,21 @@ export default function PolishFeaturesComponent() {
           {/* Filter Tab */}
           {activeTab === 'filter' && (
             <div className="space-y-6">
-              <div className="bg-green-50 border border-green-200 rounded-lg p-4">
-                <p className="text-sm text-green-900">
+              <div className="bg-success/10 border border-success/50 rounded-lg p-4">
+                <p className="text-sm text-success">
                   <strong>Advanced filters:</strong>Find the perfect exercises based on your criteria.
                 </p>
               </div>
 
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-fg mb-2">
                     Difficulty
                   </label>
                   <select
                     value={filterCriteria.difficulty}
                     onChange={e => setFilterCriteria({ ...filterCriteria, difficulty: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    className="w-full px-3 py-2 border border-line rounded-lg"
                   >
                     <option value="">All Levels</option>
                     <option value="beginner">Beginner</option>
@@ -218,13 +219,13 @@ export default function PolishFeaturesComponent() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-fg mb-2">
                     Location
                   </label>
                   <select
                     value={filterCriteria.location}
                     onChange={e => setFilterCriteria({ ...filterCriteria, location: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    className="w-full px-3 py-2 border border-line rounded-lg"
                   >
                     <option value="">Any Location</option>
                     <option value="home">Home</option>
@@ -234,13 +235,13 @@ export default function PolishFeaturesComponent() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-fg mb-2">
                     Category
                   </label>
                   <select
                     value={filterCriteria.category}
                     onChange={e => setFilterCriteria({ ...filterCriteria, category: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    className="w-full px-3 py-2 border border-line rounded-lg"
                   >
                     <option value="">Any Category</option>
                     <option value="strength">Strength</option>
@@ -252,28 +253,28 @@ export default function PolishFeaturesComponent() {
 
                 <button
                   onClick={handleFilterExercises}
-                  className="w-full px-4 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition font-medium"
+                  className="w-full px-4 py-3 bg-action-fill text-on-action rounded-lg hover:bg-action-fill/90 transition font-medium"
                 >
                   Search Exercises
                 </button>
 
                 {searchResults && (
-                  <div className="mt-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
-                    <p className="font-bold text-gray-900 mb-3">
+                  <div className="mt-6 p-4 bg-raised rounded-lg border border-line">
+                    <p className="font-bold text-fg mb-3">
                       Found {searchResults.total} exercises
                     </p>
                     <div className="space-y-2 max-h-48 overflow-y-auto">
                       {searchResults.exercises && searchResults.exercises.length > 0 ? (
                         searchResults.exercises.map((ex: any, idx: number) => (
-                          <div key={idx} className="p-2 bg-white rounded border border-gray-200">
-                            <p className="font-medium text-gray-900">{ex.name}</p>
-                            <p className="text-xs text-gray-600">
+                          <div key={idx} className="p-2 bg-surface rounded border border-line">
+                            <p className="font-medium text-fg">{ex.name}</p>
+                            <p className="text-xs text-muted">
                               {ex.difficulty} • {ex.location}
                             </p>
                           </div>
                         ))
                       ) : (
-                        <p className="text-sm text-gray-600">No exercises found matching your filters.</p>
+                        <p className="text-sm text-muted">No exercises found matching your filters.</p>
                       )}
                     </div>
                   </div>
@@ -285,14 +286,14 @@ export default function PolishFeaturesComponent() {
           {/* Joints Tab */}
           {activeTab === 'joints' && (
             <div className="space-y-6">
-              <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
-                <p className="text-sm text-purple-900">
+              <div className="bg-action-fill/10 border border-action-fill/40 rounded-lg p-4">
+                <p className="text-sm text-action">
                   <strong>Joint involvement:</strong>Exclude exercises based on joint involvement for injury prevention.
                 </p>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-3">
+                <label className="block text-sm font-medium text-fg mb-3">
                   Which joints should we avoid?
                 </label>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
@@ -303,24 +304,24 @@ export default function PolishFeaturesComponent() {
                           type="checkbox"
                           checked={filterCriteria.excludeJoints.includes(joint)}
                           onChange={() => toggleJointExclusion(joint)}
-                          className="w-4 h-4 text-indigo-600 rounded"
+                          className="w-4 h-4 text-action rounded"
                         />
-                        <span className="text-sm text-gray-700">{joint}</span>
+                        <span className="text-sm text-fg">{joint}</span>
                       </label>
                     )
                   )}
                 </div>
               </div>
 
-              <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                <p className="text-sm text-yellow-900">
+              <div className="bg-caution/10 border border-caution/50 rounded-lg p-4">
+                <p className="text-sm text-caution">
                   <strong>Pro tip:</strong>Understanding which joints are involved in exercises helps you train safely around injuries.
                 </p>
               </div>
 
-              <div className="p-4 bg-indigo-50 rounded-lg border border-indigo-200">
-                <h4 className="font-bold text-indigo-900 mb-2">Common Joint Involvements:</h4>
-                <ul className="text-sm text-indigo-900 space-y-1">
+              <div className="p-4 bg-action-fill/10 rounded-lg border border-action-fill/40">
+                <h4 className="font-bold text-action mb-2">Common Joint Involvements:</h4>
+                <ul className="text-sm text-action space-y-1">
                   <li>• <strong>Compound Exercises:</strong>Involve 4+ joints (squats, deadlifts, presses)</li>
                   <li>• <strong>Isolation Exercises:</strong>Target 1-2 joints (leg curls, bicep curls)</li>
                   <li>• <strong>Mobility Work:</strong>2-3 joints, lower intensity</li>
@@ -332,8 +333,8 @@ export default function PolishFeaturesComponent() {
           {/* Theme Tab */}
           {activeTab === 'theme' && (
             <div className="space-y-6">
-              <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
-                <p className="text-sm text-amber-900">
+              <div className="bg-caution/10 border border-caution/50 rounded-lg p-4">
+                <p className="text-sm text-caution">
                   <strong>Choose your theme:</strong>Select between Light and Dark mode for comfortable viewing.
                 </p>
               </div>
@@ -345,13 +346,12 @@ export default function PolishFeaturesComponent() {
                     onClick={() => theme === 'dark' && toggleTheme()}
                     className={`p-6 rounded-lg border-2 transition ${
                       theme === 'light'
-                        ? 'border-indigo-600 bg-indigo-50'
-                        : 'border-gray-300 hover:border-gray-400 bg-white'
+                        ? 'border-action-fill bg-action-fill/10'
+                        : 'border-line hover:border-border-strong bg-surface'
                     }`}
                   >
-                    <div className="text-4xl mb-3"></div>
-                    <p className="font-bold text-gray-900 mb-1">Light Mode</p>
-                    <p className="text-xs text-gray-600">Bright and clear for daytime</p>
+                    <p className="font-bold text-fg mb-1">Light Mode</p>
+                    <p className="text-xs text-muted">Bright and clear for daytime</p>
                   </button>
 
                   {/* Dark Mode */}
@@ -359,19 +359,18 @@ export default function PolishFeaturesComponent() {
                     onClick={() => theme === 'light' && toggleTheme()}
                     className={`p-6 rounded-lg border-2 transition ${
                       theme === 'dark'
-                        ? 'border-indigo-600 bg-indigo-50'
-                        : 'border-gray-300 hover:border-gray-400 bg-white'
+                        ? 'border-action-fill bg-action-fill/10'
+                        : 'border-line hover:border-border-strong bg-surface'
                     }`}
                   >
-                    <div className="text-4xl mb-3"></div>
-                    <p className="font-bold text-gray-900 mb-1">Dark Mode</p>
-                    <p className="text-xs text-gray-600">Easy on eyes at night</p>
+                    <p className="font-bold text-fg mb-1">Dark Mode</p>
+                    <p className="text-xs text-muted">Easy on eyes at night</p>
                   </button>
                 </div>
 
-                <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
-                  <p className="text-sm font-medium text-green-900 mb-2">Theme Selected</p>
-                  <p className="text-sm text-green-700">
+                <div className="p-4 bg-success/10 border border-success/50 rounded-lg">
+                  <p className="text-sm font-medium text-success mb-2">Theme Selected</p>
+                  <p className="text-sm text-success">
                     {theme === 'light' ? ' Light Mode' : ' Dark Mode'} is now active
                   </p>
                 </div>
@@ -383,16 +382,16 @@ export default function PolishFeaturesComponent() {
 
       {/* Info Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4 border border-blue-200 dark:border-blue-800">
-          <p className="text-sm font-medium text-blue-900 dark:text-blue-300">Tip: Export Your Data</p>
-          <p className="text-xs text-blue-800 dark:text-blue-400 mt-1">
+        <div className="bg-info/10 rounded-lg p-4 border border-info/40">
+          <p className="text-sm font-medium text-info">Tip: Export Your Data</p>
+          <p className="text-xs text-info mt-1">
             Regularly export your workout data to keep backups and analyze trends in spreadsheets.
           </p>
         </div>
 
-        <div className="bg-green-50 dark:bg-green-900/20 rounded-lg p-4 border border-green-200 dark:border-green-800">
-          <p className="text-sm font-medium text-green-900 dark:text-green-300">Tip: Joint Safety</p>
-          <p className="text-xs text-green-800 dark:text-green-400 mt-1">
+        <div className="bg-success/10 rounded-lg p-4 border border-success/50">
+          <p className="text-sm font-medium text-success">Tip: Joint Safety</p>
+          <p className="text-xs text-success mt-1">
             Understanding joint involvement helps you train safely and avoid re-injury.
           </p>
         </div>

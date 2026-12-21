@@ -54,7 +54,7 @@ export function FilterSidebar({
   }
 
   const containerClassName = [
-    'bg-white dark:bg-gray-900 rounded-xl shadow-sm p-6 border border-gray-200/80 dark:border-gray-800',
+    'bg-surface rounded-xl shadow-sm p-6 border border-line',
     'h-fit',
     sticky ? 'lg:sticky lg:top-4' : '',
     className,
@@ -64,11 +64,11 @@ export function FilterSidebar({
 
   return (
     <div className={containerClassName}>
-      <h2 className="text-lg font-bold mb-6 text-gray-900 dark:text-white">Filters</h2>
+      <h2 className="text-lg font-bold mb-6 text-fg">Filters</h2>
 
       {/* Category */}
       <div className="mb-6">
-        <h3 className="font-semibold text-gray-700 dark:text-gray-300 mb-3">Category</h3>
+        <h3 className="font-semibold text-fg mb-3">Category</h3>
         <div className="space-y-2">
           {CATEGORIES.map((cat) => (
             <label key={cat.value} className="flex items-center cursor-pointer">
@@ -76,9 +76,9 @@ export function FilterSidebar({
                 type="checkbox"
                 checked={filters.category === cat.value}
                 onChange={() => handleToggle('category', cat.value)}
-                className="w-4 h-4 rounded text-primary-600"
+                className="w-4 h-4 rounded text-action"
               />
-              <span className="ml-2 text-sm text-gray-700 dark:text-gray-300">{cat.label}</span>
+              <span className="ml-2 text-sm text-fg">{cat.label}</span>
             </label>
           ))}
         </div>
@@ -86,7 +86,7 @@ export function FilterSidebar({
 
       {/* Difficulty */}
       <div className="mb-6">
-        <h3 className="font-semibold text-gray-700 dark:text-gray-300 mb-3">Difficulty</h3>
+        <h3 className="font-semibold text-fg mb-3">Difficulty</h3>
         <div className="space-y-2">
           {DIFFICULTIES.map((diff) => (
             <label key={diff.value} className="flex items-center cursor-pointer">
@@ -94,9 +94,9 @@ export function FilterSidebar({
                 type="checkbox"
                 checked={filters.difficulty === diff.value}
                 onChange={() => handleToggle('difficulty', diff.value)}
-                className="w-4 h-4 rounded text-primary-600"
+                className="w-4 h-4 rounded text-action"
               />
-              <span className="ml-2 text-sm text-gray-700 dark:text-gray-300">{diff.label}</span>
+              <span className="ml-2 text-sm text-fg">{diff.label}</span>
             </label>
           ))}
         </div>
@@ -104,7 +104,7 @@ export function FilterSidebar({
 
       {/* Equipment */}
       <div className="mb-6">
-        <h3 className="font-semibold text-gray-700 dark:text-gray-300 mb-3">Equipment</h3>
+        <h3 className="font-semibold text-fg mb-3">Equipment</h3>
         <div className="space-y-2 max-h-48 overflow-y-auto">
           {EQUIPMENT.map((eq) => (
             <label key={eq.value} className="flex items-center cursor-pointer">
@@ -112,9 +112,9 @@ export function FilterSidebar({
                 type="checkbox"
                 checked={filters.equipment === eq.value}
                 onChange={() => handleToggle('equipment', eq.value)}
-                className="w-4 h-4 rounded text-primary-600"
+                className="w-4 h-4 rounded text-action"
               />
-              <span className="ml-2 text-sm text-gray-700 dark:text-gray-300">{eq.label}</span>
+              <span className="ml-2 text-sm text-fg">{eq.label}</span>
             </label>
           ))}
         </div>
@@ -122,7 +122,7 @@ export function FilterSidebar({
 
       {/* Location */}
       <div className="mb-6">
-        <h3 className="font-semibold text-gray-700 dark:text-gray-300 mb-3">Location</h3>
+        <h3 className="font-semibold text-fg mb-3">Location</h3>
         <div className="space-y-2">
           {LOCATIONS.map((loc) => (
             <label key={loc.value} className="flex items-center cursor-pointer">
@@ -130,9 +130,9 @@ export function FilterSidebar({
                 type="checkbox"
                 checked={filters.location === loc.value}
                 onChange={() => handleToggle('location', loc.value)}
-                className="w-4 h-4 rounded text-primary-600"
+                className="w-4 h-4 rounded text-action"
               />
-              <span className="ml-2 text-sm text-gray-700 dark:text-gray-300">{loc.label}</span>
+              <span className="ml-2 text-sm text-fg">{loc.label}</span>
             </label>
           ))}
         </div>
@@ -147,7 +147,7 @@ export function FilterSidebar({
             onFilterChange('equipment', null)
             onFilterChange('location', null)
           }}
-          className="w-full px-4 py-2 text-sm text-primary-700 dark:text-primary-200 border border-primary-200 dark:border-primary-800 rounded-lg hover:bg-primary-50 dark:hover:bg-primary-900/20 transition"
+          className="w-full px-4 py-2 text-sm text-action border border-line rounded-lg hover:bg-action-fill/10 transition"
         >
           Clear All Filters
         </button>

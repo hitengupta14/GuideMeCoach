@@ -20,10 +20,10 @@ export function PremiumPageGuard({
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 flex items-center justify-center p-4">
+      <div className="min-h-screen flex items-center justify-center p-4">
         <div className="animate-pulse text-center">
-          <div className="w-20 h-20 bg-gray-300 dark:bg-gray-700 rounded-full mx-auto mb-4" />
-          <p className="text-gray-600 dark:text-gray-400">Loading...</p>
+          <div className="w-20 h-20 bg-line rounded-full mx-auto mb-4" />
+          <p className="text-muted">Loading...</p>
         </div>
       </div>
     )
@@ -32,27 +32,24 @@ export function PremiumPageGuard({
   if (!isPremium) {
     return (
       fallback || (
-        <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 flex items-center justify-center p-4">
-          <div className="max-w-md rounded-xl bg-white dark:bg-gray-900 shadow-lg p-8 text-center">
-            <div className="text-5xl mb-4"></div>
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
-              Premium Feature
-            </h2>
-            <p className="text-gray-600 dark:text-gray-400 mb-8">
-              {featureName} is only available for Premium members. Upgrade now to unlock AI-powered features and take your training to the next level.
+        <div className="min-h-screen flex items-center justify-center p-4">
+          <div className="max-w-md rounded-xl bg-surface shadow-lg p-8 text-center">
+            <h1 className="text-2xl font-bold text-fg mb-4">{featureName}</h1>
+            <p className="text-muted mb-8">
+              {featureName} is part of Premium. The pricing page lists what Premium includes and what it costs.
             </p>
             <div className="space-y-3">
               <button
                 onClick={() => router.push('/pricing')}
-                className="block w-full px-6 py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors"
+                className="block w-full px-6 py-3 bg-action-fill text-on-action rounded-lg font-semibold hover:bg-action-fill/90 transition-colors"
               >
-                Upgrade to Premium
+                See Premium
               </button>
               <button
                 onClick={() => router.back()}
-                className="block w-full px-6 py-3 bg-gray-200 dark:bg-gray-800 text-gray-900 dark:text-white rounded-lg font-semibold hover:bg-gray-300 dark:hover:bg-gray-700 transition-colors"
+                className="block w-full px-6 py-3 bg-raised text-fg rounded-lg font-semibold hover:bg-line transition-colors"
               >
-                Go Back
+                Go back
               </button>
             </div>
           </div>

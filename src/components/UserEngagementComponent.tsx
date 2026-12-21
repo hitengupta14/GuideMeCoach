@@ -120,8 +120,8 @@ export default function UserEngagementComponent() {
     return (
       <div className="flex items-center justify-center py-12">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto mb-4" />
-          <p className="text-gray-600">Loading engagement data...</p>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-action-fill mx-auto mb-4" />
+          <p className="text-muted">Loading engagement data...</p>
         </div>
       </div>
     )
@@ -131,13 +131,13 @@ export default function UserEngagementComponent() {
     <div className="space-y-6 py-8">
       {/* Header */}
       <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900">Your Progress & Engagement</h1>
-        <p className="text-gray-600 mt-2">Track achievements, complete your profile, and stay motivated</p>
+        <h1 className="text-3xl font-bold text-fg">Your Progress & Engagement</h1>
+        <p className="text-muted mt-2">Track achievements, complete your profile, and stay motivated</p>
       </div>
 
       {/* Tab Navigation */}
-      <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
-        <div className="grid grid-cols-2 md:grid-cols-4 border-b border-gray-200">
+      <div className="bg-surface rounded-lg border border-line overflow-hidden">
+        <div className="grid grid-cols-2 md:grid-cols-4 border-b border-line">
           {[
             { id: 'achievements', label: ' Achievements' },
             { id: 'profile', label: ' Profile' },
@@ -149,8 +149,8 @@ export default function UserEngagementComponent() {
               onClick={() => setActiveTab(tab.id as any)}
               className={`px-4 py-4 text-center font-medium border-b-2 transition ${
                 activeTab === tab.id
-                  ? 'border-indigo-600 text-indigo-600'
-                  : 'border-transparent text-gray-600 hover:text-gray-900'
+                  ? 'border-action-fill text-action'
+                  : 'border-transparent text-muted hover:text-fg'
               }`}
             >
               {tab.label}
@@ -163,26 +163,26 @@ export default function UserEngagementComponent() {
           {activeTab === 'achievements' && (
             <div className="space-y-6">
               {achievements && (
-                <div className="bg-gradient-to-r from-purple-50 to-blue-50 rounded-lg p-4 border border-purple-200">
+                <div className="rounded-lg p-4 border border-action-fill/40">
                   <div className="grid grid-cols-3 text-center">
                     <div>
-                      <p className="text-2xl font-bold text-purple-600">
+                      <p className="text-2xl font-bold text-action">
                         {achievements.filter(a => a.isEarned).length}
                       </p>
-                      <p className="text-sm text-gray-600">Earned</p>
+                      <p className="text-sm text-muted">Earned</p>
                     </div>
                     <div>
-                      <p className="text-2xl font-bold text-blue-600">{achievements.length}</p>
-                      <p className="text-sm text-gray-600">Total</p>
+                      <p className="text-2xl font-bold text-info">{achievements.length}</p>
+                      <p className="text-sm text-muted">Total</p>
                     </div>
                     <div>
-                      <p className="text-2xl font-bold text-indigo-600">
+                      <p className="text-2xl font-bold text-action">
                         {Math.round(
                           (achievements.filter(a => a.isEarned).length / achievements.length) * 100
                         )}
                         %
                       </p>
-                      <p className="text-sm text-gray-600">Progress</p>
+                      <p className="text-sm text-muted">Progress</p>
                     </div>
                   </div>
                 </div>
@@ -194,37 +194,37 @@ export default function UserEngagementComponent() {
                     key={achievement.id}
                     className={`p-4 rounded-lg border-2 transition ${
                       achievement.isEarned
-                        ? 'border-yellow-300 bg-yellow-50'
-                        : 'border-gray-200 bg-gray-50'
+                        ? 'border-caution/50 bg-caution/10'
+                        : 'border-line bg-raised'
                     }`}
                   >
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
                         <div className="flex items-center space-x-2 mb-1">
-                          <div className="h-9 w-9 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                          <div className="h-9 w-9 rounded-full bg-action-fill/10 text-action flex items-center justify-center">
                             {(() => {
                               const Icon = getAchievementIcon(achievement)
                               return <Icon className="w-5 h-5" aria-hidden="true" />
                             })()}
                           </div>
-                          <h3 className="font-bold text-gray-900">{achievement.name}</h3>
+                          <h2 className="font-bold text-fg">{achievement.name}</h2>
                         </div>
-                        <p className="text-sm text-gray-600">{achievement.description}</p>
+                        <p className="text-sm text-muted">{achievement.description}</p>
 
                         {!achievement.isEarned && (
                           <div className="mt-2">
-                            <div className="w-full bg-gray-200 rounded-full h-2">
+                            <div className="w-full bg-raised rounded-full h-2">
                               <div
-                                className="bg-indigo-600 h-2 rounded-full transition-all duration-500"
+                                className="bg-action-fill h-2 rounded-full transition-all duration-500"
                                 style={{ width: `${achievement.progress}%` }}
                               />
                             </div>
-                            <p className="text-xs text-gray-500 mt-1">{achievement.progress}% progress</p>
+                            <p className="text-xs text-muted mt-1">{achievement.progress}% progress</p>
                           </div>
                         )}
 
                         {achievement.isEarned && (
-                          <p className="text-xs text-yellow-700 mt-2 font-medium">Achieved!</p>
+                          <p className="text-xs text-caution mt-2 font-medium">Achieved!</p>
                         )}
                       </div>
                     </div>
@@ -238,15 +238,15 @@ export default function UserEngagementComponent() {
           {activeTab === 'profile' && profileCompletion && (
             <div className="space-y-6">
               {/* Completion Progress */}
-              <div className="bg-gradient-to-r from-green-50 to-teal-50 rounded-lg p-6 border border-green-200">
-                <h3 className="font-bold text-gray-900 mb-4">Profile Completion</h3>
-                <div className="w-full bg-gray-200 rounded-full h-4 mb-2">
+              <div className="rounded-lg p-6 border border-success/50">
+                <h2 className="font-bold text-fg mb-4">Profile Completion</h2>
+                <div className="w-full bg-raised rounded-full h-4 mb-2">
                   <div
-                    className="bg-green-600 h-4 rounded-full transition-all duration-500"
+                    className="bg-success/20 h-4 rounded-full transition-all duration-500"
                     style={{ width: `${profileCompletion.completion.percentage}%` }}
                   />
                 </div>
-                <p className="text-sm text-gray-600">
+                <p className="text-sm text-muted">
                   {profileCompletion.completion.completed} of {profileCompletion.completion.total} sections completed (
                   {profileCompletion.completion.percentage}%)
                 </p>
@@ -259,27 +259,27 @@ export default function UserEngagementComponent() {
                     key={step.id}
                     className={`p-4 rounded-lg border-2 transition ${
                       step.completed
-                        ? 'border-green-200 bg-green-50'
-                        : 'border-gray-200 bg-white'
+                        ? 'border-success/50 bg-success/10'
+                        : 'border-line bg-surface'
                     }`}
                   >
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
                         <div className="flex items-center space-x-2">
-                          <div className="h-9 w-9 rounded-full bg-gray-100 text-gray-600 flex items-center justify-center">
+                          <div className="h-9 w-9 rounded-full bg-raised text-muted flex items-center justify-center">
                             {(() => {
                               const Icon = getProfileStepIcon(step.id)
                               return <Icon className="w-5 h-5" aria-hidden="true" />
                             })()}
                           </div>
                           <div>
-                            <h4 className="font-medium text-gray-900">{step.title}</h4>
-                            <p className="text-sm text-gray-600">{step.description}</p>
+                            <h3 className="font-medium text-fg">{step.title}</h3>
+                            <p className="text-sm text-muted">{step.description}</p>
                           </div>
                         </div>
                       </div>
                       {step.completed && (
-                        <CheckCircle2 className="w-5 h-5 text-green-600" aria-hidden="true" />
+                        <CheckCircle2 className="w-5 h-5 text-success" aria-hidden="true" />
                       )}
                     </div>
                   </div>
@@ -297,18 +297,18 @@ export default function UserEngagementComponent() {
                   onClick={() =>
                     setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1))
                   }
-                  className="px-4 py-2 bg-gray-200 hover:bg-gray-300 rounded-lg transition"
+                  className="px-4 py-2 bg-raised hover:bg-line rounded-lg transition"
                 >
                   ← Prev
                 </button>
-                <h3 className="text-lg font-bold text-gray-900">
+                <h2 className="text-lg font-bold text-fg">
                   {calendarMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
-                </h3>
+                </h2>
                 <button
                   onClick={() =>
                     setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1))
                   }
-                  className="px-4 py-2 bg-gray-200 hover:bg-gray-300 rounded-lg transition"
+                  className="px-4 py-2 bg-raised hover:bg-line rounded-lg transition"
                 >
                   Next →
                 </button>
@@ -317,7 +317,7 @@ export default function UserEngagementComponent() {
               {/* Day Headers */}
               <div className="grid grid-cols-7 gap-2">
                 {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
-                  <div key={day} className="text-center font-bold text-gray-600 text-sm py-2">
+                  <div key={day} className="text-center font-bold text-muted text-sm py-2">
                     {day}
                   </div>
                 ))}
@@ -329,17 +329,17 @@ export default function UserEngagementComponent() {
                       key={`${weekIdx}-${dayIdx}`}
                       className={`aspect-square rounded-lg border-2 flex items-center justify-center transition ${
                         day === null
-                          ? 'bg-gray-50 border-gray-100'
+                          ? 'bg-raised border-line'
                           : day.hasWorkout
-                            ? 'border-indigo-600 bg-indigo-50'
-                            : 'border-gray-200 bg-white hover:border-gray-300'
+                            ? 'border-action-fill bg-action-fill/10'
+                            : 'border-line bg-surface hover:border-line'
                       }`}
                     >
                       {day !== null && (
                         <div className="text-center">
-                          <div className="font-bold text-gray-900">{day.day}</div>
+                          <div className="font-bold text-fg">{day.day}</div>
                           {day.hasWorkout && (
-                            <div className="text-xs text-indigo-600 font-medium">
+                            <div className="text-xs text-action font-medium">
                               {day.workouts.length}W
                             </div>
                           )}
@@ -350,7 +350,7 @@ export default function UserEngagementComponent() {
                 )}
               </div>
 
-              <div className="text-center text-sm text-gray-600">
+              <div className="text-center text-sm text-muted">
                 Total workouts this month: <span className="font-bold">{calendar.totalWorkouts}</span>
               </div>
             </div>
@@ -359,8 +359,8 @@ export default function UserEngagementComponent() {
           {/* Reminders Tab */}
           {activeTab === 'reminders' && (
             <div className="space-y-4">
-              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                <p className="text-sm text-blue-900">
+              <div className="bg-info/10 border border-info/40 rounded-lg p-4">
+                <p className="text-sm text-info">
                   <strong>Coming soon:</strong>Workout reminders will help you stay on track with personalized
                   notifications for your scheduled workouts.
                 </p>
@@ -374,17 +374,17 @@ export default function UserEngagementComponent() {
                 ].map((reminder, idx) => (
                   <div
                     key={idx}
-                    className="flex items-center justify-between p-4 border border-gray-200 rounded-lg"
+                    className="flex items-center justify-between p-4 border border-line rounded-lg"
                   >
                     <div>
-                      <p className="font-medium text-gray-900">{reminder.title}</p>
-                      <p className="text-sm text-gray-600">{reminder.time}</p>
+                      <p className="font-medium text-fg">{reminder.title}</p>
+                      <p className="text-sm text-muted">{reminder.time}</p>
                     </div>
                     <label className="flex items-center space-x-2 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={reminder.enabled}
-                        className="w-4 h-4 text-indigo-600 rounded"
+                        className="w-4 h-4 text-action rounded"
                         disabled
                       />
                     </label>

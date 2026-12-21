@@ -1,5 +1,6 @@
 'use client'
 
+import toast from 'react-hot-toast'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useState } from 'react'
@@ -18,9 +19,9 @@ export function ExerciseCard({ exercise, onFavoriteChange }: ExerciseCardProps) 
   const [isLoading, setIsLoading] = useState(false)
 
   const difficultyColors: Record<string, string> = {
-    beginner: 'bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-300',
-    intermediate: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-200',
-    advanced: 'bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-300',
+    beginner: 'bg-success/10 text-success',
+    intermediate: 'bg-caution/10 text-caution',
+    advanced: 'bg-danger/10 text-danger',
   }
 
   const categoryIcons: Record<string, string> = {
@@ -35,7 +36,7 @@ export function ExerciseCard({ exercise, onFavoriteChange }: ExerciseCardProps) 
     e.stopPropagation()
 
     if (!user?.id) {
-      alert('Please log in to save favorites')
+      toast.error('Please log in to save favorites')
       return
     }
 
@@ -60,7 +61,7 @@ export function ExerciseCard({ exercise, onFavoriteChange }: ExerciseCardProps) 
       onFavoriteChange?.(newFavoriteState)
     } catch (error) {
       console.error('Error updating favorite:', error)
-      alert('Failed to update favorite')
+      toast.error('Failed to update favorite')
     } finally {
       setIsLoading(false)
     }
@@ -68,9 +69,9 @@ export function ExerciseCard({ exercise, onFavoriteChange }: ExerciseCardProps) 
 
   return (
     <Link href={`/exercises/${exercise.slug}`}>
-      <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-sm hover:shadow-md transition-all duration-300 cursor-pointer h-full overflow-hidden border border-gray-200/80 dark:border-gray-800 hover:border-indigo-300 dark:hover:border-indigo-700">
+      <div className="bg-surface rounded-2xl shadow-sm hover:shadow-md transition-all duration-300 cursor-pointer h-full overflow-hidden border border-line hover:border-action-fill/40">
         {/* Header with icon and category */}
-        <div className="bg-gradient-to-r from-primary-500 to-primary-600 p-4 text-white relative">
+        <div className="p-4 text-fg relative">
           <div className="flex items-start justify-between">
             {exercise.thumbnailUrl ? (
               <Image
@@ -78,7 +79,7 @@ export function ExerciseCard({ exercise, onFavoriteChange }: ExerciseCardProps) 
                 alt={exercise.name}
                 width={48}
                 height={48}
-                className="w-12 h-12 rounded-lg object-cover bg-white/10"
+                className="w-12 h-12 rounded-lg object-cover bg-surface"
                 unoptimized
               />
             ) : (
@@ -91,7 +92,7 @@ export function ExerciseCard({ exercise, onFavoriteChange }: ExerciseCardProps) 
               <button
                 onClick={handleFavoriteClick}
                 disabled={isLoading}
-                className="bg-white/20 hover:bg-white/40 p-1.5 rounded-full transition-colors disabled:opacity-50"
+                className="bg-surface hover:bg-surface p-1.5 rounded-full transition-colors disabled:opacity-50"
                 title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
               >
                 <span className="text-lg">{isFavorite ? '' : ''}</span>
@@ -106,18 +107,18 @@ export function ExerciseCard({ exercise, onFavoriteChange }: ExerciseCardProps) 
           {/* Equipment */}
           {exercise.equipment && exercise.equipment.length > 0 && (
             <div className="mb-3">
-              <p className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1 font-semibold">Equipment</p>
+              <p className="text-xs text-muted uppercase tracking-wide mb-1 font-semibold">Equipment</p>
               <div className="flex flex-wrap gap-1">
                 {exercise.equipment?.slice(0, 3).map((eq: string) => (
                   <span
                     key={eq}
-                    className="inline-block bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded text-xs text-gray-700 dark:text-gray-200 font-medium"
+                    className="inline-block bg-raised px-2 py-1 rounded text-xs text-fg font-medium"
                   >
                     {eq.replace(/_/g, ' ')}
                   </span>
                 ))}
                 {exercise.equipment && exercise.equipment.length > 3 && (
-                  <span className="inline-block text-xs text-gray-600 dark:text-gray-400 px-2">+{exercise.equipment.length - 3}</span>
+                  <span className="inline-block text-xs text-muted px-2">+{exercise.equipment.length - 3}</span>
                 )}
               </div>
             </div>
@@ -125,8 +126,8 @@ export function ExerciseCard({ exercise, onFavoriteChange }: ExerciseCardProps) 
 
           {/* Location */}
           <div className="mb-3">
-            <p className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1 font-semibold">Location</p>
-            <span className="inline-block bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-300 px-2 py-1 rounded text-xs font-medium">
+            <p className="text-xs text-muted uppercase tracking-wide mb-1 font-semibold">Location</p>
+            <span className="inline-block bg-action-fill/10 text-action px-2 py-1 rounded text-xs font-medium">
               {exercise.location}
             </span>
           </div>
@@ -134,12 +135,12 @@ export function ExerciseCard({ exercise, onFavoriteChange }: ExerciseCardProps) 
           {/* Movement Pattern */}
           {exercise.movementPattern && exercise.movementPattern.length > 0 && (
             <div className="mb-3">
-              <p className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1 font-semibold">Movement</p>
+              <p className="text-xs text-muted uppercase tracking-wide mb-1 font-semibold">Movement</p>
               <div className="flex flex-wrap gap-1">
                 {exercise.movementPattern.slice(0, 2).map((pattern: string) => (
                   <span
                     key={pattern}
-                    className="inline-block bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-300 px-2 py-1 rounded text-xs font-medium"
+                    className="inline-block bg-action-fill/10 text-action px-2 py-1 rounded text-xs font-medium"
                   >
                     {pattern}
                   </span>
@@ -150,9 +151,9 @@ export function ExerciseCard({ exercise, onFavoriteChange }: ExerciseCardProps) 
 
           {/* Benefits */}
           {exercise.benefits && Object.values(exercise.benefits).some((v) => v) && (
-            <div className="pt-3 border-t border-gray-200 dark:border-gray-800">
-              <p className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1">Benefits</p>
-              <p className="text-xs text-gray-600 dark:text-gray-400">
+            <div className="pt-3 border-t border-line">
+              <p className="text-xs text-muted uppercase tracking-wide mb-1">Benefits</p>
+              <p className="text-xs text-muted">
                 {Object.entries(exercise.benefits)
                   .filter(([, v]) => v)
                   .map(([key]) => key.replace(/([A-Z])/g, ' $1').trim())
@@ -163,8 +164,8 @@ export function ExerciseCard({ exercise, onFavoriteChange }: ExerciseCardProps) 
         </div>
 
         {/* CTA */}
-        <div className="px-4 py-3 bg-gray-50 dark:bg-gray-950 border-t border-gray-200 dark:border-gray-800 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors">
-          <p className="text-primary-600 text-sm font-semibold">View Details →</p>
+        <div className="px-4 py-3 bg-raised border-t border-line hover:bg-action-fill/10 transition-colors">
+          <p className="text-action text-sm font-semibold">View Details →</p>
         </div>
       </div>
     </Link>

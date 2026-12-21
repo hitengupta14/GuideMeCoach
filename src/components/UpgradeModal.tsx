@@ -49,12 +49,12 @@ export default function UpgradeModal({
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-gray-900 rounded-xl shadow-xl max-w-md w-full overflow-hidden">
+      <div className="bg-surface rounded-xl shadow-xl max-w-md w-full overflow-hidden">
         {/* Close Button */}
-        <div className="flex justify-end p-4 border-b border-gray-200 dark:border-gray-800">
+        <div className="flex justify-end p-4 border-b border-line">
           <button
             onClick={onClose}
-            className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition-colors"
+            className="text-muted hover:text-fg transition-colors"
           >
             <XMarkIcon className="w-6 h-6" />
           </button>
@@ -64,21 +64,21 @@ export default function UpgradeModal({
         <div className="p-6">
           {/* Icon */}
           <div className="mb-4 flex justify-center">
-            <div className="bg-blue-100 dark:bg-blue-900/30 p-4 rounded-full">
-              <SparklesIcon className="w-8 h-8 text-blue-600 dark:text-blue-400" />
+            <div className="bg-info/10 p-4 rounded-full">
+              <SparklesIcon className="w-8 h-8 text-info" />
             </div>
           </div>
 
           {/* Title & Message */}
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white text-center mb-2">
+          <h2 className="text-2xl font-bold text-fg text-center mb-2">
             {displayTitle}
           </h2>
-          <p className="text-gray-600 dark:text-gray-400 text-center mb-6">{displayMessage}</p>
+          <p className="text-muted text-center mb-6">{displayMessage}</p>
 
           {/* Premium Benefits */}
-          <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4 mb-6">
-            <p className="font-semibold text-gray-900 dark:text-white mb-3">With Premium:</p>
-            <ul className="space-y-2 text-sm text-gray-700 dark:text-gray-300">
+          <div className="bg-info/10 rounded-lg p-4 mb-6">
+            <p className="font-semibold text-fg mb-3">With Premium:</p>
+            <ul className="space-y-2 text-sm text-fg">
               <li>AI Workout Planner (2/month)</li>
               <li>AI Chat Support (25 messages/month)</li>
               <li>Weekly AI Insights</li>
@@ -88,11 +88,11 @@ export default function UpgradeModal({
 
           {/* Pricing */}
           <div className="mb-6 text-center">
-            <p className="text-gray-600 dark:text-gray-400 mb-2">Starting at</p>
-            <p className="text-3xl font-bold text-gray-900 dark:text-white">
-              ₹299<span className="text-lg text-gray-600 dark:text-gray-400">/month</span>
+            <p className="text-muted mb-2">Starting at</p>
+            <p className="text-3xl font-bold text-fg">
+              ₹299<span className="text-lg text-muted">/month</span>
             </p>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+            <p className="text-sm text-muted mt-1">
               One payment, no automatic renewal
             </p>
           </div>
@@ -102,20 +102,20 @@ export default function UpgradeModal({
             <Link
               href="/pricing"
               onClick={onClose}
-              className="block w-full bg-blue-600 text-white font-semibold py-3 rounded-lg hover:bg-blue-700 transition-colors text-center"
+              className="block w-full bg-action-fill text-on-action font-semibold py-3 rounded-lg hover:bg-action-fill/90 transition-colors text-center"
             >
               Upgrade to Premium
             </Link>
             <button
               onClick={onClose}
-              className="w-full bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white font-semibold py-3 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+              className="w-full bg-raised text-fg font-semibold py-3 rounded-lg hover:bg-line transition-colors"
             >
               Continue as Free User
             </button>
           </div>
 
           {/* Trust Badges */}
-          <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-800 text-center text-xs text-gray-500 dark:text-gray-400">
+          <div className="mt-6 pt-6 border-t border-line text-center text-xs text-muted">
             <p>Secure payment •  Privacy protected •  30-day money-back guarantee</p>
           </div>
         </div>

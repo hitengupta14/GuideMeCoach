@@ -192,25 +192,25 @@ export default function RecoveryHealthComponent() {
   }
 
   const getRecoveryColor = (score: number) => {
-    if (score >= 80) return 'bg-green-50 border-green-200'
-    if (score >= 60) return 'bg-yellow-50 border-yellow-200'
-    if (score >= 40) return 'bg-orange-50 border-orange-200'
-    return 'bg-red-50 border-red-200'
+    if (score >= 80) return 'bg-success/10 border-success/50'
+    if (score >= 60) return 'bg-caution/10 border-caution/50'
+    if (score >= 40) return 'bg-caution/10 border-caution/50'
+    return 'bg-danger/10 border-danger/50'
   }
 
   const getRecoveryTextColor = (score: number) => {
-    if (score >= 80) return 'text-green-900'
-    if (score >= 60) return 'text-yellow-900'
-    if (score >= 40) return 'text-orange-900'
-    return 'text-red-900'
+    if (score >= 80) return 'text-success'
+    if (score >= 60) return 'text-caution'
+    if (score >= 40) return 'text-caution'
+    return 'text-danger'
   }
 
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto mb-4" />
-          <p className="text-gray-600">Loading recovery data...</p>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-action-fill mx-auto mb-4" />
+          <p className="text-muted">Loading recovery data...</p>
         </div>
       </div>
     )
@@ -218,29 +218,24 @@ export default function RecoveryHealthComponent() {
 
   return (
     <div className="space-y-6 py-8">
-      {/* Header */}
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900">Recovery & Health</h1>
-        <p className="text-gray-600 mt-2">Optimize your recovery and rest strategy</p>
-      </div>
-
       {/* Tab Navigation */}
-      <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
-        <div className="grid grid-cols-2 md:grid-cols-5 border-b border-gray-200">
+      <div className="bg-surface rounded-lg border border-line overflow-hidden">
+        <div className="grid grid-cols-2 md:grid-cols-5 border-b border-line">
           {[
-            { id: 'recovery', label: ' Recovery Score' },
-            { id: 'soreness', label: ' Soreness' },
-            { id: 'pain', label: ' Pain' },
-            { id: 'warmup', label: ' Warm-up' },
-            { id: 'rest', label: ' Rest Days' },
+            { id: 'recovery', label: 'Recovery score' },
+            { id: 'soreness', label: 'Soreness' },
+            { id: 'pain', label: 'Pain' },
+            { id: 'warmup', label: 'Warm-up' },
+            { id: 'rest', label: 'Rest days' },
           ].map(tab => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
+              aria-pressed={activeTab === tab.id}
               className={`px-4 py-4 text-center font-medium border-b-2 transition ${
                 activeTab === tab.id
-                  ? 'border-indigo-600 text-indigo-600'
-                  : 'border-transparent text-gray-600 hover:text-gray-900'
+                  ? 'border-action-fill text-action'
+                  : 'border-transparent text-muted hover:text-fg'
               }`}
             >
               {tab.label}
@@ -254,10 +249,10 @@ export default function RecoveryHealthComponent() {
             <div className="space-y-6">
               {/* Score Card */}
               <div className={`rounded-lg p-8 border-2 text-center ${getRecoveryColor(recoveryData.recoveryScore)}`}>
-                <h3 className={`text-sm font-medium mb-2 ${getRecoveryTextColor(recoveryData.recoveryScore)}`}>
+                <h2 className={`text-sm font-medium mb-2 ${getRecoveryTextColor(recoveryData.recoveryScore)}`}>
                   Recovery Status
-                </h3>
-                <div className="text-5xl font-bold text-gray-900 mb-2">
+                </h2>
+                <div className="text-5xl font-bold text-fg mb-2">
                   {recoveryData.recoveryScore}
                   <span className="text-2xl">/100</span>
                 </div>
@@ -269,50 +264,50 @@ export default function RecoveryHealthComponent() {
               {/* Summary Stats */}
               {recoveryData.summary && (
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                  <div className="bg-blue-50 rounded-lg p-3 text-center border border-blue-200">
-                    <p className="text-2xl font-bold text-gray-900">{recoveryData.summary.workoutsThisWeek}</p>
-                    <p className="text-xs text-gray-600 mt-1">Workouts This Week</p>
+                  <div className="bg-info/10 rounded-lg p-3 text-center border border-info/40">
+                    <p className="text-2xl font-bold text-fg">{recoveryData.summary.workoutsThisWeek}</p>
+                    <p className="text-xs text-muted mt-1">Workouts This Week</p>
                   </div>
-                  <div className="bg-purple-50 rounded-lg p-3 text-center border border-purple-200">
-                    <p className="text-2xl font-bold text-gray-900">{recoveryData.summary.restDaysThisWeek}</p>
-                    <p className="text-xs text-gray-600 mt-1">Rest Days</p>
+                  <div className="bg-action-fill/10 rounded-lg p-3 text-center border border-action-fill/40">
+                    <p className="text-2xl font-bold text-fg">{recoveryData.summary.restDaysThisWeek}</p>
+                    <p className="text-xs text-muted mt-1">Rest Days</p>
                   </div>
-                  <div className="bg-green-50 rounded-lg p-3 text-center border border-green-200">
-                    <p className="text-2xl font-bold text-gray-900">{recoveryData.summary.avgSessionDuration}</p>
-                    <p className="text-xs text-gray-600 mt-1">Avg Duration (min)</p>
+                  <div className="bg-success/10 rounded-lg p-3 text-center border border-success/50">
+                    <p className="text-2xl font-bold text-fg">{recoveryData.summary.avgSessionDuration}</p>
+                    <p className="text-xs text-muted mt-1">Avg Duration (min)</p>
                   </div>
-                  <div className="bg-orange-50 rounded-lg p-3 text-center border border-orange-200">
-                    <p className="text-2xl font-bold text-gray-900">{recoveryData.summary.averageRPE}</p>
-                    <p className="text-xs text-gray-600 mt-1">Avg RPE/10</p>
+                  <div className="bg-caution/10 rounded-lg p-3 text-center border border-caution/50">
+                    <p className="text-2xl font-bold text-fg">{recoveryData.summary.averageRPE}</p>
+                    <p className="text-xs text-muted mt-1">Avg RPE/10</p>
                   </div>
                 </div>
               )}
 
               {/* Factors */}
               <div>
-                <h4 className="font-bold text-gray-900 mb-3">Contributing Factors</h4>
+                <h3 className="font-bold text-fg mb-3">Contributing Factors</h3>
                 <div className="space-y-2">
                   {recoveryData.factors.map((factor, idx) => (
                     <div
                       key={idx}
                       className={`p-3 rounded-lg border-l-4 ${
                         factor.impact >= 0
-                          ? 'border-green-500 bg-green-50'
-                          : 'border-red-500 bg-red-50'
+                          ? 'border-success/50 bg-success/10'
+                          : 'border-danger/50 bg-danger/10'
                       }`}
                     >
                       <div className="flex justify-between items-center">
-                        <p className="font-medium text-gray-900">{factor.factor}</p>
+                        <p className="font-medium text-fg">{factor.factor}</p>
                         <span
                           className={`text-sm font-bold ${
-                            factor.impact >= 0 ? 'text-green-600' : 'text-red-600'
+                            factor.impact >= 0 ? 'text-success' : 'text-danger'
                           }`}
                         >
                           {factor.impact > 0 ? '+' : ''}
                           {factor.impact}
                         </span>
                       </div>
-                      <p className="text-sm text-gray-600 mt-1">{factor.value}</p>
+                      <p className="text-sm text-muted mt-1">{factor.value}</p>
                     </div>
                   ))}
                 </div>
@@ -320,9 +315,9 @@ export default function RecoveryHealthComponent() {
 
               {/* Recommendations */}
               {recoveryData.recommendations.length > 0 && (
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                  <h4 className="font-bold text-blue-900 mb-2">Recommendations</h4>
-                  <ul className="space-y-2 text-sm text-blue-900">
+                <div className="bg-info/10 border border-info/40 rounded-lg p-4">
+                  <h3 className="font-bold text-info mb-2">Recommendations</h3>
+                  <ul className="space-y-2 text-sm text-info">
                     {recoveryData.recommendations.map((rec, idx) => (
                       <li key={idx} className="flex items-start gap-2">
                         <span className="text-lg">→</span>
@@ -338,7 +333,7 @@ export default function RecoveryHealthComponent() {
           {/* Soreness Tab */}
           {activeTab === 'soreness' && (
             <div className="space-y-4">
-              <p className="text-sm text-gray-600 mb-4">
+              <p className="text-sm text-muted mb-4">
                 Rate soreness in each area (0 = no soreness, 10 = extreme pain)
               </p>
 
@@ -346,14 +341,16 @@ export default function RecoveryHealthComponent() {
                 {Object.entries(sorenessAreas).map(([area, level]) => (
                   <div key={area} className="space-y-2">
                     <div className="flex justify-between items-center">
-                      <label className="text-sm font-medium text-gray-900 capitalize">{area}</label>
-                      <span className="text-lg font-bold text-indigo-600">{level}</span>
+                      <label htmlFor={`soreness-${area}`} className="text-sm font-medium text-fg capitalize">{area} soreness</label>
+                      <span className="text-lg font-bold text-action">{level}</span>
                     </div>
                     <input
+                      id={`soreness-${area}`}
                       type="range"
                       min="0"
                       max="10"
                       value={level}
+                      aria-valuetext={`${level} out of 10`}
                       onChange={e =>
                         setSorenessAreas({
                           ...sorenessAreas,
@@ -368,7 +365,7 @@ export default function RecoveryHealthComponent() {
 
               <button
                 onClick={handleSorenessSubmit}
-                className="w-full px-4 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition font-medium mt-4"
+                className="w-full px-4 py-3 bg-action-fill text-on-action rounded-lg hover:bg-action-fill/90 transition font-medium mt-4"
               >
                 Record Soreness
               </button>
@@ -378,30 +375,32 @@ export default function RecoveryHealthComponent() {
           {/* Pain Tab */}
           {activeTab === 'pain' && (
             <div className="space-y-6">
-              <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                <p className="text-sm text-yellow-900">
+              <div className="bg-caution/10 border border-caution/50 rounded-lg p-4">
+                <p className="text-sm text-caution">
                   This is not medical advice. If you have severe pain or red flags, stop training and seek professional help.
                 </p>
               </div>
 
               <div>
-                <p className="text-sm text-gray-600 mb-4">
+                <p className="text-sm text-muted mb-4">
                   Rate pain in each joint (0 = none, 10 = severe)
                 </p>
                 <div className="space-y-4">
                   {Object.entries(painAreas).map(([joint, level]) => (
                     <div key={joint} className="space-y-2">
                       <div className="flex justify-between items-center">
-                        <label className="text-sm font-medium text-gray-900 capitalize">
-                          {joint.replace(/_/g, ' ')}
+                        <label htmlFor={`pain-${joint}`} className="text-sm font-medium text-fg capitalize">
+                          {joint.replace(/_/g, ' ')} pain
                         </label>
-                        <span className="text-lg font-bold text-indigo-600">{level}</span>
+                        <span className="text-lg font-bold text-action">{level}</span>
                       </div>
                       <input
+                        id={`pain-${joint}`}
                         type="range"
                         min="0"
                         max="10"
                         value={level}
+                        aria-valuetext={`${level} out of 10`}
                         onChange={(e) =>
                           setPainAreas({
                             ...painAreas,
@@ -416,8 +415,8 @@ export default function RecoveryHealthComponent() {
               </div>
 
               <div>
-                <h4 className="font-bold text-gray-900 mb-2">Red flags (check any)</h4>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm text-gray-800">
+                <h3 className="font-bold text-fg mb-2">Red flags (check any)</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm text-fg">
                   {[
                     { key: 'chest_pain', label: 'Chest pain or pressure' },
                     { key: 'dizziness', label: 'Dizziness / faintness' },
@@ -444,12 +443,12 @@ export default function RecoveryHealthComponent() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Notes (optional)</label>
+                <label className="block text-sm font-medium text-fg mb-2">Notes (optional)</label>
                 <textarea
                   value={painNotes}
                   onChange={(e) => setPainNotes(e.target.value)}
                   rows={3}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 border border-line rounded-lg"
                   placeholder="e.g., right knee felt sharp on squats"
                   maxLength={2000}
                 />
@@ -457,17 +456,17 @@ export default function RecoveryHealthComponent() {
 
               <button
                 onClick={handlePainSubmit}
-                className="w-full px-4 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition font-medium"
+                className="w-full px-4 py-3 bg-action-fill text-on-action rounded-lg hover:bg-action-fill/90 transition font-medium"
               >
                 Save Pain Check-in
               </button>
 
-              <div className="border-t border-gray-200 pt-6">
-                <h4 className="font-bold text-gray-900 mb-3">Recent Check-ins</h4>
+              <div className="border-t border-line pt-6">
+                <h3 className="font-bold text-fg mb-3">Recent Check-ins</h3>
                 {painLoading ? (
-                  <p className="text-sm text-gray-600">Loading…</p>
+                  <p className="text-sm text-muted">Loading…</p>
                 ) : painEntries.length === 0 ? (
-                  <p className="text-sm text-gray-600">No pain check-ins yet.</p>
+                  <p className="text-sm text-muted">No pain check-ins yet.</p>
                 ) : (
                   <div className="space-y-3">
                     {painEntries.slice(0, 5).map((entry) => {
@@ -475,12 +474,12 @@ export default function RecoveryHealthComponent() {
                       const maxPain = Object.values(joints).reduce((m, v) => Math.max(m, Number(v) || 0), 0)
                       const flags = Array.isArray(entry?.redFlags) ? entry.redFlags.length : 0
                       return (
-                        <div key={entry.id} className="p-4 rounded-lg border border-gray-200 bg-gray-50">
+                        <div key={entry.id} className="p-4 rounded-lg border border-line bg-raised">
                           <div className="flex items-center justify-between">
-                            <div className="text-sm font-semibold text-gray-900">
+                            <div className="text-sm font-semibold text-fg">
                               {entry.recordedAt ? new Date(entry.recordedAt).toLocaleString() : 'Check-in'}
                             </div>
-                            <div className="text-xs font-semibold text-indigo-700">
+                            <div className="text-xs font-semibold text-action">
                               Max pain {maxPain}/10 • Flags {flags}
                             </div>
                           </div>
@@ -498,22 +497,22 @@ export default function RecoveryHealthComponent() {
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4 mb-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Type</label>
+                  <label className="block text-sm font-medium text-fg mb-2">Type</label>
                   <select
                     value={warmupType}
                     onChange={e => setWarmupType(e.target.value as any)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    className="w-full px-3 py-2 border border-line rounded-lg"
                   >
                     <option value="warmup">Warm-up</option>
                     <option value="cooldown">Cool-down</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Focus Area</label>
+                  <label className="block text-sm font-medium text-fg mb-2">Focus Area</label>
                   <select
                     value={workoutFocus}
                     onChange={e => setWorkoutFocus(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    className="w-full px-3 py-2 border border-line rounded-lg"
                   >
                     <option value="upper_body">Upper Body</option>
                     <option value="lower_body">Lower Body</option>
@@ -526,30 +525,30 @@ export default function RecoveryHealthComponent() {
 
               <button
                 onClick={generateWarmup}
-                className="w-full px-4 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition font-medium"
+                className="w-full px-4 py-3 bg-action-fill text-on-action rounded-lg hover:bg-action-fill/90 transition font-medium"
               >
                 Generate Routine
               </button>
 
               {warmupData && (
                 <div className="mt-6 space-y-3">
-                  <h4 className="font-bold text-gray-900">Your {warmupData.type} Routine</h4>
+                  <h3 className="font-bold text-fg">Your {warmupData.type} Routine</h3>
                   {warmupData.routine.map((exercise: any, idx: number) => (
-                    <div key={idx} className="p-4 bg-gray-50 rounded-lg border border-gray-200">
+                    <div key={idx} className="p-4 bg-raised rounded-lg border border-line">
                       <div className="flex justify-between items-start mb-2">
-                        <h5 className="font-medium text-gray-900">{exercise.name}</h5>
-                        <span className="text-sm text-gray-600">{exercise.duration} min</span>
+                        <h4 className="font-medium text-fg">{exercise.name}</h4>
+                        <span className="text-sm text-muted">{exercise.duration} min</span>
                       </div>
-                      <p className="text-sm text-gray-600 mb-1">
+                      <p className="text-sm text-muted mb-1">
                         {exercise.sets ? `${exercise.sets} sets` : ''} {exercise.reps}
                       </p>
-                      <p className="text-xs text-gray-600 italic">{exercise.instructions}</p>
+                      <p className="text-xs text-muted italic">{exercise.instructions}</p>
                     </div>
                   ))}
 
-                  <div className="mt-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
-                    <p className="text-sm font-medium text-yellow-900 mb-2">Tips:</p>
-                    <ul className="text-xs text-yellow-800 space-y-1">
+                  <div className="mt-4 p-4 bg-caution/10 border border-caution/50 rounded-lg">
+                    <p className="text-sm font-medium text-caution mb-2">Tips:</p>
+                    <ul className="text-xs text-caution space-y-1">
                       {warmupData.tips.map((tip: string, idx: number) => (
                         <li key={idx}>• {tip}</li>
                       ))}
@@ -564,12 +563,12 @@ export default function RecoveryHealthComponent() {
           {activeTab === 'rest' && restDaysData && (
             <div className="space-y-6">
               {/* Rest Days Recommendation */}
-              <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
-                <h4 className="font-bold text-purple-900 mb-2">Rest Days Recommendation</h4>
-                <p className="text-lg font-bold text-purple-900 mb-2">
+              <div className="bg-action-fill/10 border border-action-fill/40 rounded-lg p-4">
+                <h3 className="font-bold text-action mb-2">Rest Days Recommendation</h3>
+                <p className="text-lg font-bold text-action mb-2">
                   {restDaysData.restDaysRecommendation.daysNeeded} day(s) per {restDaysData.restDaysRecommendation.frequency}
                 </p>
-                <ul className="space-y-1 text-sm text-purple-900">
+                <ul className="space-y-1 text-sm text-action">
                   {restDaysData.restDaysRecommendation.recommendations.map((rec, idx) => (
                     <li key={idx}>• {rec}</li>
                   ))}
@@ -578,37 +577,37 @@ export default function RecoveryHealthComponent() {
 
               {/* Workout Metrics */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <div className="bg-gray-50 rounded-lg p-3 text-center">
-                  <p className="text-2xl font-bold text-gray-900">
+                <div className="bg-raised rounded-lg p-3 text-center">
+                  <p className="text-2xl font-bold text-fg">
                     {restDaysData.workoutMetrics.workoutsPerWeek}
                   </p>
-                  <p className="text-xs text-gray-600">workouts/week</p>
+                  <p className="text-xs text-muted">workouts/week</p>
                 </div>
-                <div className="bg-gray-50 rounded-lg p-3 text-center">
-                  <p className="text-2xl font-bold text-gray-900">
+                <div className="bg-raised rounded-lg p-3 text-center">
+                  <p className="text-2xl font-bold text-fg">
                     {restDaysData.workoutMetrics.avgWorkoutDuration}
                   </p>
-                  <p className="text-xs text-gray-600">avg duration</p>
+                  <p className="text-xs text-muted">avg duration</p>
                 </div>
-                <div className="bg-gray-50 rounded-lg p-3 text-center">
-                  <p className="text-2xl font-bold text-gray-900">
+                <div className="bg-raised rounded-lg p-3 text-center">
+                  <p className="text-2xl font-bold text-fg">
                     {restDaysData.workoutMetrics.totalWorkouts14Days}
                   </p>
-                  <p className="text-xs text-gray-600">workouts (14d)</p>
+                  <p className="text-xs text-muted">workouts (14d)</p>
                 </div>
               </div>
 
               {/* Rest Day Activities */}
               <div>
-                <h4 className="font-bold text-gray-900 mb-3">Rest Day Activities</h4>
+                <h3 className="font-bold text-fg mb-3">Rest Day Activities</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {restDaysData.restDayActivities.slice(0, 4).map((activity, idx) => (
-                    <div key={idx} className="p-4 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-lg border border-blue-200">
-                      <h5 className="font-bold text-gray-900 mb-1">{activity.name}</h5>
-                      <p className="text-sm text-gray-600 mb-2">{activity.description}</p>
+                    <div key={idx} className="p-4 rounded-lg border border-info/40">
+                      <h4 className="font-bold text-fg mb-1">{activity.name}</h4>
+                      <p className="text-sm text-muted mb-2">{activity.description}</p>
                       <div className="text-xs">
                         {activity.benefits.map((benefit, bidx) => (
-                          <p key={bidx} className="text-indigo-700"> {benefit}</p>
+                          <p key={bidx} className="text-action"> {benefit}</p>
                         ))}
                       </div>
                     </div>

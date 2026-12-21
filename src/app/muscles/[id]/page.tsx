@@ -77,9 +77,9 @@ export default async function MusclePage(
   }
 
   const roleColors: Record<string, string> = {
-    primary: 'bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-300',
-    secondary: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-200',
-    stabilizer: 'bg-blue-100 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
+    primary: 'bg-danger/10 text-danger',
+    secondary: 'bg-caution/10 text-caution',
+    stabilizer: 'bg-info/10 text-info',
   }
 
   const roleLabels: Record<string, string> = {
@@ -89,15 +89,15 @@ export default async function MusclePage(
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
+    <div className="min-h-screen bg-raised">
       {/* Header */}
-      <div className="bg-gradient-to-r from-primary-600 to-primary-700 text-white py-8">
+      <div className="text-fg py-8">
         <div className="container">
-          <Link href="/body-map" className="text-primary-100 hover:text-white mb-4 inline-block">
+          <Link href="/body-map" className="text-muted hover:text-fg mb-4 inline-block">
             ← Back to Body Map
           </Link>
           <h1 className="text-3xl sm:text-4xl font-bold mb-2">{muscle.displayName}</h1>
-          {muscle.description && <p className="text-primary-100">{muscle.description}</p>}
+          {muscle.description && <p className="text-muted">{muscle.description}</p>}
         </div>
       </div>
 
@@ -118,10 +118,10 @@ export default async function MusclePage(
                   >
                     {roleLabels[role]}
                   </span>
-                  <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">
+                  <h2 className="text-2xl sm:text-3xl font-bold text-fg">
                     {roleLabels[role]} Exercises
                   </h2>
-                  <p className="text-gray-600 dark:text-gray-400 mt-1">
+                  <p className="text-muted mt-1">
                     {roleExercises.length} exercises
                   </p>
                 </div>
@@ -129,11 +129,11 @@ export default async function MusclePage(
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {roleExercises.map((exercise) => (
                     <Link key={exercise.id} href={`/exercises/${exercise.slug}`}>
-                      <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm hover:shadow-md transition cursor-pointer h-full overflow-hidden">
+                      <div className="bg-surface rounded-2xl border border-line shadow-sm hover:shadow-md transition cursor-pointer h-full overflow-hidden">
                         {/* Header */}
-                        <div className="bg-gradient-to-r from-primary-500 to-primary-600 p-4 text-white">
+                        <div className="p-4 text-fg">
                           <div className="flex items-start justify-between">
-                            <Dumbbell className="w-6 h-6 text-white/90" aria-hidden="true" />
+                            <Dumbbell className="w-6 h-6 text-muted" aria-hidden="true" />
                             <span
                               className={`px-2 py-1 rounded text-xs font-semibold ${roleColors[role]}`}
                             >
@@ -146,17 +146,17 @@ export default async function MusclePage(
                         {/* Content */}
                         <div className="p-4">
                           <div className="mb-3">
-                            <span className="inline-block bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded text-xs text-gray-700 dark:text-gray-200 capitalize">
+                            <span className="inline-block bg-raised px-2 py-1 rounded text-xs text-fg capitalize">
                               {exercise.difficulty}
                             </span>
                           </div>
 
                           {exercise.equipment && exercise.equipment.length > 0 && (
                             <div>
-                              <p className="text-xs text-gray-500 dark:text-gray-400 uppercase mb-1">
+                              <p className="text-xs text-muted uppercase mb-1">
                                 Equipment
                               </p>
-                              <p className="text-sm text-gray-700 dark:text-gray-300">
+                              <p className="text-sm text-fg">
                                 {exercise.equipment.join(', ').replace(/_/g, ' ')}
                               </p>
                             </div>
@@ -164,8 +164,8 @@ export default async function MusclePage(
                         </div>
 
                         {/* CTA */}
-                        <div className="px-4 py-3 bg-gray-50 dark:bg-gray-950 border-t border-gray-200 dark:border-gray-800">
-                          <p className="text-primary-600 dark:text-primary-400 text-sm font-semibold">
+                        <div className="px-4 py-3 bg-raised border-t border-line">
+                          <p className="text-action text-sm font-semibold">
                             View Details →
                           </p>
                         </div>

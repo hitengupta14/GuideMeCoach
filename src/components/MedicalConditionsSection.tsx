@@ -1,5 +1,6 @@
 'use client'
 
+import toast from 'react-hot-toast'
 import { useCallback, useEffect, useState } from 'react'
 import { HeartPulse } from 'lucide-react'
 import { PROFILE_CONDITIONS } from '@/lib/planner/conditions'
@@ -96,10 +97,10 @@ export function MedicalConditionsSection({ userId, onSave }: MedicalConditionsSe
       await onSave(data)
       setOriginalData(data)
       setIsEditing(false)
-      alert('Medical history saved successfully!')
+      toast.success('Medical history saved.')
     } catch (error) {
       console.error('Error saving medical history:', error)
-      alert('Failed to save medical history')
+      toast.error('Failed to save medical history')
     } finally {
       setIsSaving(false)
     }
@@ -113,15 +114,15 @@ export function MedicalConditionsSection({ userId, onSave }: MedicalConditionsSe
   const hasMedicalConditions = data.medicalConditions.length > 0
 
   return (
-    <div className="bg-white rounded-xl shadow-md border border-gray-100 p-6 mb-8">
+    <div className="bg-surface rounded-xl shadow-md border border-line p-6 mb-8">
       <div className="flex items-center justify-between mb-6">
-        <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-          <HeartPulse className="w-6 h-6 text-indigo-600" aria-hidden="true" />
+        <h2 className="text-2xl font-bold text-fg flex items-center gap-2">
+          <HeartPulse className="w-6 h-6 text-action" aria-hidden="true" />
           Medical Conditions & Joint Health
         </h2>
         <button
           onClick={() => setIsEditing(!isEditing)}
-          className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors font-semibold"
+          className="px-4 py-2 bg-action-fill text-on-action rounded-lg hover:bg-action-fill/90 transition-colors font-semibold"
         >
           {isEditing ? 'Cancel' : 'Edit'}
         </button>
@@ -131,19 +132,19 @@ export function MedicalConditionsSection({ userId, onSave }: MedicalConditionsSe
         <div className="space-y-6">
           {/* Medical Conditions */}
           <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-3">
+            <label className="block text-sm font-semibold text-fg mb-3">
               Select Any Conditions You Have (Optional)
             </label>
             <div className="grid md:grid-cols-2 gap-3">
               {PROFILE_CONDITIONS.map(condition => (
-                <label key={condition.id} className="flex items-center gap-2 p-3 border-2 border-gray-200 rounded-lg hover:border-indigo-300 cursor-pointer transition-colors">
+                <label key={condition.id} className="flex items-center gap-2 p-3 border-2 border-line rounded-lg hover:border-action-fill/40 cursor-pointer transition-colors">
                   <input
                     type="checkbox"
                     checked={data.medicalConditions.includes(condition.id)}
                     onChange={() => handleConditionToggle(condition.id)}
-                    className="w-4 h-4 text-indigo-600"
+                    className="w-4 h-4 text-action"
                   />
-                  <span className="text-sm text-gray-700">{condition.label}</span>
+                  <span className="text-sm text-fg">{condition.label}</span>
                 </label>
               ))}
             </div>
@@ -152,13 +153,13 @@ export function MedicalConditionsSection({ userId, onSave }: MedicalConditionsSe
           {/* Severity Level */}
           {hasMedicalConditions && (
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
+              <label className="block text-sm font-semibold text-fg mb-2">
                 Severity of Condition
               </label>
               <select
                 value={data.severity}
                 onChange={e => setData(prev => ({ ...prev, severity: e.target.value }))}
-                className="w-full border-2 border-gray-200 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                className="w-full border-2 border-line rounded-lg px-4 py-2"
               >
                 {SEVERITY_LEVELS.map(level => (
                   <option key={level} value={level}>
@@ -172,46 +173,46 @@ export function MedicalConditionsSection({ userId, onSave }: MedicalConditionsSe
           {/* Movement Restrictions */}
           {hasMedicalConditions && (
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-3">
+              <label className="block text-sm font-semibold text-fg mb-3">
                 Exclude Movement Types
               </label>
               <div className="space-y-2">
-                <label className="flex items-center gap-2 p-3 border-2 border-gray-200 rounded-lg hover:border-indigo-300 cursor-pointer transition-colors">
+                <label className="flex items-center gap-2 p-3 border-2 border-line rounded-lg hover:border-action-fill/40 cursor-pointer transition-colors">
                   <input
                     type="checkbox"
                     checked={data.excludeHighImpactActivities}
                     onChange={e => setData(prev => ({ ...prev, excludeHighImpactActivities: e.target.checked }))}
-                    className="w-4 h-4 text-indigo-600"
+                    className="w-4 h-4 text-action"
                   />
                   <div>
-                    <span className="text-sm font-medium text-gray-700">Exclude High-Impact Activities</span>
-                    <p className="text-xs text-gray-500">Running, jumping, plyometrics</p>
+                    <span className="text-sm font-medium text-fg">Exclude High-Impact Activities</span>
+                    <p className="text-xs text-muted">Running, jumping, plyometrics</p>
                   </div>
                 </label>
 
-                <label className="flex items-center gap-2 p-3 border-2 border-gray-200 rounded-lg hover:border-indigo-300 cursor-pointer transition-colors">
+                <label className="flex items-center gap-2 p-3 border-2 border-line rounded-lg hover:border-action-fill/40 cursor-pointer transition-colors">
                   <input
                     type="checkbox"
                     checked={data.excludeHeavyLifting}
                     onChange={e => setData(prev => ({ ...prev, excludeHeavyLifting: e.target.checked }))}
-                    className="w-4 h-4 text-indigo-600"
+                    className="w-4 h-4 text-action"
                   />
                   <div>
-                    <span className="text-sm font-medium text-gray-700">Exclude Heavy Lifting</span>
-                    <p className="text-xs text-gray-500">Deadlifts, heavy squats, compound lifts</p>
+                    <span className="text-sm font-medium text-fg">Exclude Heavy Lifting</span>
+                    <p className="text-xs text-muted">Deadlifts, heavy squats, compound lifts</p>
                   </div>
                 </label>
 
-                <label className="flex items-center gap-2 p-3 border-2 border-gray-200 rounded-lg hover:border-indigo-300 cursor-pointer transition-colors">
+                <label className="flex items-center gap-2 p-3 border-2 border-line rounded-lg hover:border-action-fill/40 cursor-pointer transition-colors">
                   <input
                     type="checkbox"
                     checked={data.excludeOverheadMovements}
                     onChange={e => setData(prev => ({ ...prev, excludeOverheadMovements: e.target.checked }))}
-                    className="w-4 h-4 text-indigo-600"
+                    className="w-4 h-4 text-action"
                   />
                   <div>
-                    <span className="text-sm font-medium text-gray-700">Exclude Overhead Movements</span>
-                    <p className="text-xs text-gray-500">Shoulder press, overhead exercises</p>
+                    <span className="text-sm font-medium text-fg">Exclude Overhead Movements</span>
+                    <p className="text-xs text-muted">Shoulder press, overhead exercises</p>
                   </div>
                 </label>
               </div>
@@ -221,7 +222,7 @@ export function MedicalConditionsSection({ userId, onSave }: MedicalConditionsSe
           {/* Notes */}
           {hasMedicalConditions && (
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
+              <label className="block text-sm font-semibold text-fg mb-2">
                 Additional Notes (Optional)
               </label>
               <textarea
@@ -229,7 +230,7 @@ export function MedicalConditionsSection({ userId, onSave }: MedicalConditionsSe
                 onChange={e => setData(prev => ({ ...prev, notes: e.target.value }))}
                 placeholder="Describe your condition, recovery status, or any other relevant details..."
                 rows={4}
-                className="w-full border-2 border-gray-200 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                className="w-full border-2 border-line rounded-lg px-4 py-2"
               />
             </div>
           )}
@@ -239,13 +240,13 @@ export function MedicalConditionsSection({ userId, onSave }: MedicalConditionsSe
             <button
               onClick={handleSave}
               disabled={isSaving}
-              className="flex-1 px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-bold disabled:opacity-50"
+              className="flex-1 px-6 py-3 bg-action-fill text-on-action rounded-lg hover:bg-action-fill/90 transition-colors font-bold disabled:opacity-50"
             >
               {isSaving ? 'Saving...' : 'Save Medical History'}
             </button>
             <button
               onClick={handleCancel}
-              className="flex-1 px-6 py-3 bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400 transition-colors font-bold"
+              className="flex-1 px-6 py-3 bg-line text-fg rounded-lg hover:bg-line transition-colors font-bold"
             >
               Cancel
             </button>
@@ -257,7 +258,7 @@ export function MedicalConditionsSection({ userId, onSave }: MedicalConditionsSe
           {hasMedicalConditions ? (
             <>
               <div>
-                <p className="text-sm text-gray-600 mb-2">
+                <p className="text-sm text-muted mb-2">
                   <strong>Conditions:</strong> {data.medicalConditions.length} recorded
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -266,7 +267,7 @@ export function MedicalConditionsSection({ userId, onSave }: MedicalConditionsSe
                     return (
                       <span
                         key={condId}
-                        className="px-3 py-1 bg-orange-100 text-orange-700 rounded-full text-sm font-medium"
+                        className="px-3 py-1 bg-caution/10 text-caution rounded-full text-sm font-medium"
                       >
                         {cond?.label}
                       </span>
@@ -276,21 +277,21 @@ export function MedicalConditionsSection({ userId, onSave }: MedicalConditionsSe
               </div>
 
               <div className="grid md:grid-cols-2 gap-4">
-                <div className="p-3 bg-gray-50 rounded-lg border border-gray-200">
-                  <p className="text-xs text-gray-600 mb-1">Severity Level</p>
-                  <p className="font-semibold text-gray-900">{data.severity.charAt(0).toUpperCase() + data.severity.slice(1)}</p>
+                <div className="p-3 bg-raised rounded-lg border border-line">
+                  <p className="text-xs text-muted mb-1">Severity Level</p>
+                  <p className="font-semibold text-fg">{data.severity.charAt(0).toUpperCase() + data.severity.slice(1)}</p>
                 </div>
 
-                <div className="p-3 bg-gray-50 rounded-lg border border-gray-200">
-                  <p className="text-xs text-gray-600 mb-1">Affected Joints</p>
-                  <p className="font-semibold text-gray-900">{data.affectedJoints.length >0 ? data.affectedJoints.join(', ') : 'None'}</p>
+                <div className="p-3 bg-raised rounded-lg border border-line">
+                  <p className="text-xs text-muted mb-1">Affected Joints</p>
+                  <p className="font-semibold text-fg">{data.affectedJoints.length >0 ? data.affectedJoints.join(', ') : 'None'}</p>
                 </div>
               </div>
 
               {(data.excludeHighImpactActivities || data.excludeHeavyLifting || data.excludeOverheadMovements) && (
-                <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-                  <p className="text-sm font-semibold text-yellow-900 mb-2">Excluded Movement Types:</p>
-                  <ul className="text-sm text-yellow-800 space-y-1">
+                <div className="p-3 bg-caution/10 border border-caution/50 rounded-lg">
+                  <p className="text-sm font-semibold text-caution mb-2">Excluded Movement Types:</p>
+                  <ul className="text-sm text-caution space-y-1">
                     {data.excludeHighImpactActivities && <li>• High-impact activities</li>}
                     {data.excludeHeavyLifting && <li>• Heavy lifting</li>}
                     {data.excludeOverheadMovements && <li>• Overhead movements</li>}
@@ -299,16 +300,16 @@ export function MedicalConditionsSection({ userId, onSave }: MedicalConditionsSe
               )}
 
               {data.notes && (
-                <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                  <p className="text-sm font-semibold text-blue-900 mb-1">Notes:</p>
-                  <p className="text-sm text-blue-800">{data.notes}</p>
+                <div className="p-3 bg-info/10 border border-info/40 rounded-lg">
+                  <p className="text-sm font-semibold text-info mb-1">Notes:</p>
+                  <p className="text-sm text-info">{data.notes}</p>
                 </div>
               )}
             </>
           ) : (
             <div className="text-center py-8">
-              <p className="text-gray-600">No medical conditions recorded</p>
-              <p className="text-sm text-gray-500 mt-1">Add conditions to get personalized exercise recommendations</p>
+              <p className="text-muted">No medical conditions recorded</p>
+              <p className="text-sm text-muted mt-1">Add conditions to get personalized exercise recommendations</p>
             </div>
           )}
         </div>

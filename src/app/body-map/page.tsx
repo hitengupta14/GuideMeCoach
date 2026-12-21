@@ -45,21 +45,21 @@ export default async function BodyMapPage() {
   ].map((key) => ({ key, label: BODY_PART_LABELS[key] || key }))
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
+    <div className="min-h-screen bg-raised">
       {/* Header */}
-      <div className="bg-gradient-to-r from-primary-600 to-primary-700 text-white py-12">
+      <div className="text-fg py-12">
         <div className="container">
           <h1 className="text-4xl font-bold mb-2">Body Map</h1>
-          <p className="text-primary-100">Click on a muscle group to explore exercises</p>
+          <p className="text-muted">Click on a muscle group to explore exercises</p>
         </div>
       </div>
 
       {/* Content */}
       <div className="container py-12">
         {muscles.length === 0 ? (
-          <div className="max-w-md mx-auto text-center bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-8">
-            <p className="text-gray-900 dark:text-white font-semibold">No muscle groups found</p>
-            <p className="text-gray-600 dark:text-gray-400 text-sm mt-2">
+          <div className="max-w-md mx-auto text-center bg-surface rounded-2xl border border-line p-8">
+            <p className="text-fg font-semibold">No muscle groups found</p>
+            <p className="text-muted text-sm mt-2">
               Add muscle groups in the database to populate the body map.
             </p>
           </div>
@@ -71,13 +71,13 @@ export default async function BodyMapPage() {
 
               return (
                 <div key={part.key}>
-                  <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">{part.label}</h2>
+                  <h2 className="text-2xl font-bold text-fg mb-6">{part.label}</h2>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {musclesInPart.map((muscle) => (
                       <Link key={muscle.id} href={`/muscles/${muscle.id}`}>
-                        <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm hover:shadow-md transition cursor-pointer overflow-hidden h-full">
+                        <div className="bg-surface rounded-2xl border border-line shadow-sm hover:shadow-md transition cursor-pointer overflow-hidden h-full">
                           {/* Image placeholder */}
-                          <div className="bg-gradient-to-br from-primary-500 to-primary-600 h-40 flex items-center justify-center overflow-hidden relative">
+                          <div className="h-40 flex items-center justify-center overflow-hidden relative">
                             {muscle.imageUrl ? (
                               <Image
                                 src={muscle.imageUrl}
@@ -88,19 +88,19 @@ export default async function BodyMapPage() {
                                 unoptimized
                               />
                             ) : (
-                              <Dumbbell className="h-12 w-12 text-white/90" aria-hidden="true" />
+                              <Dumbbell className="h-12 w-12 text-muted" aria-hidden="true" />
                             )}
                           </div>
 
                           {/* Content */}
                           <div className="p-4">
-                            <h3 className="font-bold text-lg text-gray-900 dark:text-white mb-2">
+                            <h3 className="font-bold text-lg text-fg mb-2">
                               {muscle.displayName}
                             </h3>
                             {muscle.description && (
-                              <p className="text-gray-600 dark:text-gray-400 text-sm mb-3">{muscle.description}</p>
+                              <p className="text-muted text-sm mb-3">{muscle.description}</p>
                             )}
-                            <p className="text-primary-600 dark:text-primary-400 text-sm font-semibold">View Exercises →</p>
+                            <p className="text-action text-sm font-semibold">View Exercises →</p>
                           </div>
                         </div>
                       </Link>

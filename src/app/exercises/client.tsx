@@ -94,12 +94,12 @@ export default function ExercisesClientPage(props: { initialData?: ExercisesResp
   const hasActiveFilters = Object.values(filters).some((v) => v)
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
+    <div className="min-h-screen bg-raised">
       {/* Header */}
-      <div className="bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 text-white py-10 sm:py-14">
+      <div className="text-fg py-10 sm:py-14">
         <div className="container">
           <h1 className="text-4xl sm:text-5xl font-bold mb-2">Exercise Library</h1>
-          <p className="text-indigo-100 text-base sm:text-lg">Discover our comprehensive collection of 500+ exercises</p>
+          <p className="text-action text-base sm:text-lg">Search by name, or filter by equipment, difficulty and where you train.</p>
         </div>
       </div>
 
@@ -109,16 +109,17 @@ export default function ExercisesClientPage(props: { initialData?: ExercisesResp
         <div className="mb-8">
           <div className="relative max-w-2xl mx-auto">
             <input
-              type="text"
+              type="search"
+              aria-label="Search exercises"
               placeholder="Search exercises by name..."
               value={searchTerm}
               onChange={(e) => {
                 setSearchTerm(e.target.value)
                 setPage(1)
               }}
-              className="w-full px-4 sm:px-6 py-3 sm:py-4 pl-12 sm:pl-14 border-2 border-gray-200 dark:border-gray-800 rounded-xl bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent text-base sm:text-lg shadow-sm hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors"
+              className="w-full px-4 sm:px-6 py-3 sm:py-4 pl-12 sm:pl-14 border-2 border-line rounded-xl bg-surface text-fg text-base sm:text-lg shadow-sm hover:border-action-fill/40 transition-colors"
             />
-            <Search className="absolute left-4 sm:left-5 top-3.5 sm:top-4 h-5 w-5 sm:h-6 sm:w-6 text-gray-500/70 dark:text-gray-400" aria-hidden="true" />
+            <Search className="absolute left-4 sm:left-5 top-3.5 sm:top-4 h-5 w-5 sm:h-6 sm:w-6 text-muted" aria-hidden="true" />
           </div>
 
           {/* Mobile Filters */}
@@ -126,12 +127,12 @@ export default function ExercisesClientPage(props: { initialData?: ExercisesResp
             <button
               type="button"
               onClick={() => setFiltersOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white dark:bg-gray-900 hover:bg-white dark:hover:bg-gray-800 border border-gray-200 dark:border-gray-800 shadow-sm text-gray-900 dark:text-white font-medium transition"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-surface hover:bg-surface border border-line shadow-sm text-fg font-medium transition"
             >
               <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
               <span>Filters</span>
               {hasActiveFilters && (
-                <span className="ml-1 inline-flex items-center rounded-full bg-indigo-100 text-indigo-700 text-xs font-semibold px-2 py-0.5">
+                <span className="ml-1 inline-flex items-center rounded-full bg-action-fill/10 text-action text-xs font-semibold px-2 py-0.5">
                   Active
                 </span>
               )}
@@ -151,6 +152,7 @@ export default function ExercisesClientPage(props: { initialData?: ExercisesResp
 
           {/* Grid */}
           <div className="lg:col-span-3">
+            <h2 className="sr-only">Exercises</h2>
             {showLoading ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {[1, 2, 3, 4, 5, 6].map((i) => (
@@ -175,29 +177,30 @@ export default function ExercisesClientPage(props: { initialData?: ExercisesResp
             ) : (
               <>
                 {/* Results Count */}
-                <div className="mb-8 flex flex-col md:flex-row items-center justify-between gap-4 bg-white dark:bg-gray-900 rounded-xl p-4 shadow-sm border border-gray-200/70 dark:border-gray-800">
-                  <p className="text-gray-600 dark:text-gray-400 font-medium">
-                    Showing <span className="text-indigo-600 font-bold">{items.length}</span>of{' '}
-                    <span className="text-indigo-600 font-bold">{total}</span>exercises
+                <div className="mb-8 flex flex-col md:flex-row items-center justify-between gap-4 bg-surface rounded-xl p-4 shadow-sm border border-line">
+                  <p className="text-muted font-medium">
+                    Showing <span className="text-action font-bold">{items.length}</span> of{' '}
+                    <span className="text-action font-bold">{total}</span> exercises
                   </p>
                   <div className="flex items-center gap-2 flex-wrap">
                     <button
-                      className="px-4 py-2 border-2 border-gray-300 dark:border-gray-700 rounded-lg hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 disabled:opacity-50 transition-all font-medium text-gray-900 dark:text-white"
+                      className="px-4 py-2 border-2 border-line rounded-lg hover:border-action-fill hover:bg-action-fill/10 disabled:opacity-50 transition-all font-medium text-fg"
                       disabled={page <= 1}
                       onClick={() => setPage((p) => Math.max(1, p - 1))}
                     >
                       ← Prev
                     </button>
-                    <span className="text-gray-700 dark:text-gray-200 font-semibold px-3">Page {page}</span>
+                    <span className="text-fg font-semibold px-3">Page {page}</span>
                     <button
-                      className="px-4 py-2 border-2 border-gray-300 dark:border-gray-700 rounded-lg hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 disabled:opacity-50 transition-all font-medium text-gray-900 dark:text-white"
+                      className="px-4 py-2 border-2 border-line rounded-lg hover:border-action-fill hover:bg-action-fill/10 disabled:opacity-50 transition-all font-medium text-fg"
                       disabled={page * limit >= total}
                       onClick={() => setPage((p) => p + 1)}
                     >
                       Next →
                     </button>
                     <select
-                      className="ml-2 px-3 py-2 border-2 border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-950 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      aria-label="Exercises per page"
+                      className="ml-2 px-3 py-2 border-2 border-line rounded-lg bg-surface text-fg"
                       value={limit}
                       onChange={(e) => {
                         setLimit(Number(e.target.value));
@@ -249,18 +252,18 @@ export default function ExercisesClientPage(props: { initialData?: ExercisesResp
                 leaveFrom="opacity-100 translate-y-0 sm:scale-100"
                 leaveTo="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
               >
-                <Dialog.Panel className="w-full max-w-md rounded-2xl bg-white dark:bg-gray-900 shadow-xl border border-gray-200 dark:border-gray-800 p-5">
+                <Dialog.Panel className="w-full max-w-md rounded-2xl bg-surface shadow-xl border border-line p-5">
                   <div className="flex items-center justify-between mb-4">
-                    <Dialog.Title className="text-lg font-bold text-gray-900 dark:text-white">
+                    <Dialog.Title className="text-lg font-bold text-fg">
                       Filters
                     </Dialog.Title>
                     <button
                       type="button"
                       onClick={() => setFiltersOpen(false)}
-                      className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition"
+                      className="p-2 rounded-lg hover:bg-line transition"
                       aria-label="Close filters"
                     >
-                      <X className="h-5 w-5 text-gray-700 dark:text-gray-300" aria-hidden="true" />
+                      <X className="h-5 w-5 text-fg" aria-hidden="true" />
                     </button>
                   </div>
 
@@ -281,7 +284,7 @@ export default function ExercisesClientPage(props: { initialData?: ExercisesResp
                           handleFilterChange('equipment', null)
                           handleFilterChange('location', null)
                         }}
-                        className="w-full px-4 py-2 text-sm text-primary-700 dark:text-primary-200 border border-primary-200 dark:border-primary-800 rounded-lg hover:bg-primary-50 dark:hover:bg-primary-900/20 transition"
+                        className="w-full px-4 py-2 text-sm text-action border border-line rounded-lg hover:bg-action-fill/10 transition"
                       >
                         Clear all
                       </button>

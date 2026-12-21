@@ -148,10 +148,10 @@ function ProfilePageContent() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
+      <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading profile...</p>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-action-fill mx-auto mb-4"></div>
+          <p className="text-muted">Loading profile...</p>
         </div>
       </div>
     )
@@ -160,23 +160,23 @@ function ProfilePageContent() {
   if (!user) return null
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 py-10 px-4">
+    <div className="min-h-screen py-10 px-4">
       <div className="max-w-5xl mx-auto">
         {/* Header */}
-        <div className="bg-white rounded-xl shadow-lg p-6 md:p-8 mb-8 border border-gray-100">
+        <div className="bg-surface rounded-xl shadow-lg p-6 md:p-8 mb-8 border border-line">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h1 className="text-4xl font-bold text-gray-900">Profile Settings</h1>
-              <p className="text-gray-600 mt-2">Manage your fitness profile and personal information</p>
+              <h1 className="text-4xl font-bold text-fg">Profile Settings</h1>
+              <p className="text-muted mt-2">Manage your fitness profile and personal information</p>
             </div>
             {!isOnboarding ? (
-              <Link href="/today" className="text-indigo-600 hover:text-indigo-700 font-semibold hover:bg-indigo-50 px-4 py-2 rounded-lg transition-colors">
+              <Link href="/today" className="text-action hover:text-action font-semibold hover:bg-action-fill/10 px-4 py-2 rounded-lg transition-colors">
                 ← Back to Today
               </Link>
             ) : null}
           </div>
           {isOnboarding ? (
-            <div className="rounded-lg border border-indigo-100 bg-indigo-50 px-4 py-3 text-sm text-indigo-700">
+            <div className="rounded-lg border border-action-fill/40 bg-action-fill/10 px-4 py-3 text-sm text-action">
               Please complete the required basics to unlock the rest of the app:
               name, age, height, weight, gender, experience level, and goals.
             </div>
@@ -184,32 +184,32 @@ function ProfilePageContent() {
         </div>
 
         {message && (
-          <div className={`p-4 rounded-xl mb-6 font-medium text-lg ${message.includes('Error') ? 'bg-red-100 text-red-700 border border-red-200' : 'bg-green-100 text-green-700 border border-green-200'}`}>
+          <div className={`p-4 rounded-xl mb-6 font-medium text-lg ${message.includes('Error') ? 'bg-danger/10 text-danger border border-danger/50' : 'bg-success/10 text-success border-success/50'}`}>
             {message}
           </div>
         )}
 
         {completion ? (
-          <div className="bg-white rounded-xl shadow-sm p-4 mb-6 border border-gray-100">
+          <div className="bg-surface rounded-xl shadow-sm p-4 mb-6 border border-line">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="text-sm font-semibold text-gray-900">Profile checklist</p>
-                <p className="text-xs text-gray-500">
+                <p className="text-sm font-semibold text-fg">Profile checklist</p>
+                <p className="text-xs text-muted">
                   {completion.percentage}% complete ({completion.completed}/{completion.total})
                 </p>
               </div>
               {completion.completed === completion.total ? (
-                <span className="text-xs font-semibold text-green-700 bg-green-50 border border-green-200 px-2 py-1 rounded-full">
+                <span className="text-xs font-semibold text-success bg-success/10 border border-success/50 px-2 py-1 rounded-full">
                   All set
                 </span>
               ) : (
-                <span className="text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-1 rounded-full">
+                <span className="text-xs font-semibold text-action bg-action-fill/10 border border-action-fill/40 px-2 py-1 rounded-full">
                   Finish setup
                 </span>
               )}
             </div>
             {completion.completed === completion.total ? (
-              <p className="mt-3 text-sm text-gray-600">
+              <p className="mt-3 text-sm text-muted">
                 Your profile is complete. You can update anything anytime.
               </p>
             ) : (
@@ -217,11 +217,11 @@ function ProfilePageContent() {
                 {completion.steps
                   .filter((step) => !step.completed)
                   .map((step) => (
-                    <li key={step.id} className="flex items-start gap-2 text-sm text-gray-700">
-                      <AlertCircle className="w-4 h-4 text-amber-500 mt-0.5" aria-hidden="true" />
+                    <li key={step.id} className="flex items-start gap-2 text-sm text-fg">
+                      <AlertCircle className="w-4 h-4 text-caution mt-0.5" aria-hidden="true" />
                       <span>
                         <span className="font-semibold">{step.title}</span>
-                        <span className="text-gray-500"> · {step.description}</span>
+                        <span className="text-muted"> · {step.description}</span>
                       </span>
                     </li>
                   ))}
@@ -232,12 +232,12 @@ function ProfilePageContent() {
 
         {/* Edit Mode Toggle Button */}
         {!isEditing && (
-          <div className="bg-white rounded-xl shadow-lg p-6 mb-6 flex justify-between items-center border border-gray-100">
-            <h2 className="text-xl font-semibold text-gray-900">Profile Information</h2>
+          <div className="bg-surface rounded-xl shadow-lg p-6 mb-6 flex justify-between items-center border border-line">
+            <h2 className="text-xl font-semibold text-fg">Profile Information</h2>
             <button
               type="button"
               onClick={handleEdit}
-              className="px-6 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-lg hover:from-indigo-700 hover:to-purple-700 transition-all font-bold shadow-md hover:shadow-lg"
+              className="px-6 py-3 text-on-action rounded-lg transition-all font-bold shadow-md hover:shadow-lg bg-action-fill hover:bg-action-fill/90"
             >
               Edit Profile
             </button>
@@ -245,57 +245,61 @@ function ProfilePageContent() {
         )}
 
         {isEditing && (
-          <div className="bg-amber-50 border-2 border-amber-200 rounded-xl p-4 mb-6">
-            <p className="text-amber-800 font-semibold text-lg">Edit Mode Active</p>
-            <p className="text-amber-700 text-sm mt-1">Make your changes below and click Save when you're done.</p>
+          <div className="bg-caution/10 border-2 border-caution/50 rounded-xl p-4 mb-6">
+            <p className="text-caution font-semibold text-lg">Edit Mode Active</p>
+            <p className="text-caution text-sm mt-1">Make your changes below and click Save when you're done.</p>
           </div>
         )}
 
-        <form onSubmit={isEditing ? handleSubmit : (e) => e.preventDefault()} className="bg-white rounded-xl shadow-lg p-8 space-y-8 border border-gray-100">
+        <form onSubmit={isEditing ? handleSubmit : (e) => e.preventDefault()} className="bg-surface rounded-xl shadow-lg p-8 space-y-8 border border-line">
           {/* Basic Info */}
           <div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-6 pb-4 border-b-2 border-indigo-200">Basic Information</h2>
+            <h2 className="text-2xl font-bold text-fg mb-6 pb-4 border-b-2 border-action-fill/40">Basic Information</h2>
             <div className="grid md:grid-cols-2 gap-6">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Full Name</label>
+                <label htmlFor="profile-full-name" className="block text-sm font-semibold text-fg mb-2">Full Name</label>
                 <input
+                  id="profile-full-name"
                   type="text"
                   name="name"
                   value={formData.name || ''}
                   onChange={handleChange}
                   disabled={!isEditing}
-                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent disabled:bg-gray-50 hover:border-indigo-300 transition-colors"
+                  className="w-full px-4 py-3 border-2 border-line rounded-lg disabled:bg-raised hover:border-action-fill/40 transition-colors"
                 />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Email</label>
+                <label htmlFor="profile-email" className="block text-sm font-semibold text-fg mb-2">Email</label>
                 <input
+                  id="profile-email"
                   type="email"
                   name="email"
                   value={formData.email || ''}
                   disabled
-                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg bg-gray-100 text-gray-600 font-medium"
+                  className="w-full px-4 py-3 border-2 border-line rounded-lg bg-raised text-muted font-medium"
                 />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Age</label>
+                <label htmlFor="profile-age" className="block text-sm font-semibold text-fg mb-2">Age</label>
                 <input
+                  id="profile-age"
                   type="number"
                   name="age"
                   value={formData.age || ''}
                   onChange={handleChange}
                   disabled={!isEditing}
-                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent disabled:bg-gray-50 hover:border-indigo-300 transition-colors"
+                  className="w-full px-4 py-3 border-2 border-line rounded-lg disabled:bg-raised hover:border-action-fill/40 transition-colors"
                 />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Gender</label>
+                <label htmlFor="profile-gender" className="block text-sm font-semibold text-fg mb-2">Gender</label>
                 <select
+                  id="profile-gender"
                   name="gender"
                   value={formData.gender || ''}
                   onChange={handleChange}
                   disabled={!isEditing}
-                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent disabled:bg-gray-50 hover:border-indigo-300 transition-colors"
+                  className="w-full px-4 py-3 border-2 border-line rounded-lg disabled:bg-raised hover:border-action-fill/40 transition-colors"
                 >
                   <option value="">Select gender</option>
                   <option value="male">Male</option>
@@ -308,44 +312,47 @@ function ProfilePageContent() {
 
           {/* Physical Measurements */}
           <div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-6 pb-4 border-b-2 border-indigo-200">Physical Measurements</h2>
+            <h2 className="text-2xl font-bold text-fg mb-6 pb-4 border-b-2 border-action-fill/40">Physical Measurements</h2>
             <div className="grid md:grid-cols-2 gap-6">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Height (cm)</label>
+                <label htmlFor="profile-height-cm" className="block text-sm font-semibold text-fg mb-2">Height (cm)</label>
                 <input
+                  id="profile-height-cm"
                   type="number"
                   name="height"
                   value={formData.height || ''}
                   onChange={handleChange}
                   disabled={!isEditing}
-                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent disabled:bg-gray-50 hover:border-indigo-300 transition-colors"
+                  className="w-full px-4 py-3 border-2 border-line rounded-lg disabled:bg-raised hover:border-action-fill/40 transition-colors"
                 />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Current Weight (kg) <span className="text-red-500 font-bold">*</span>
+                <label htmlFor="profile-current-weight-kg" className="block text-sm font-semibold text-fg mb-2">
+                  Current Weight (kg) <span className="text-danger font-bold">*</span>
                 </label>
                 <input
+                  id="profile-current-weight-kg"
                   type="number"
                   name="currentWeight"
                   step="0.1"
                   value={formData.currentWeight || ''}
                   onChange={handleChange}
                   disabled={!isEditing}
-                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent disabled:bg-gray-50 hover:border-indigo-300 transition-colors"
+                  className="w-full px-4 py-3 border-2 border-line rounded-lg disabled:bg-raised hover:border-action-fill/40 transition-colors"
                   placeholder="Required for AI features"
                 />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Target Weight (kg)</label>
+                <label htmlFor="profile-target-weight-kg" className="block text-sm font-semibold text-fg mb-2">Target Weight (kg)</label>
                 <input
+                  id="profile-target-weight-kg"
                   type="number"
                   name="targetWeight"
                   step="0.1"
                   value={formData.targetWeight || ''}
                   onChange={handleChange}
                   disabled={!isEditing}
-                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent disabled:bg-gray-50 hover:border-indigo-300 transition-colors"
+                  className="w-full px-4 py-3 border-2 border-line rounded-lg disabled:bg-raised hover:border-action-fill/40 transition-colors"
                 />
               </div>
             </div>
@@ -353,16 +360,17 @@ function ProfilePageContent() {
 
           {/* Fitness Info */}
           <div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-6 pb-4 border-b-2 border-indigo-200">Fitness Information</h2>
+            <h2 className="text-2xl font-bold text-fg mb-6 pb-4 border-b-2 border-action-fill/40">Fitness Information</h2>
             <div className="grid md:grid-cols-2 gap-6 mb-6">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Experience Level</label>
+                <label htmlFor="profile-experience-level" className="block text-sm font-semibold text-fg mb-2">Experience Level</label>
                 <select
+                  id="profile-experience-level"
                   name="experienceLevel"
                   value={formData.experienceLevel || ''}
                   onChange={handleChange}
                   disabled={!isEditing}
-                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent disabled:bg-gray-50 hover:border-indigo-300 transition-colors"
+                  className="w-full px-4 py-3 border-2 border-line rounded-lg disabled:bg-raised hover:border-action-fill/40 transition-colors"
                 >
                   <option value="">Select level</option>
                   <option value="beginner">Beginner</option>
@@ -374,18 +382,18 @@ function ProfilePageContent() {
 
             {/* Fitness Goals */}
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-4">
-                Fitness Goals <span className="text-red-500 font-bold">*</span>
-                <span className="text-gray-500 text-xs font-normal ml-2">(Select at least one)</span>
-              </label>
-              <div className="grid md:grid-cols-2 gap-3">
+              <p id="profile-goals" className="block text-sm font-semibold text-fg mb-4">
+                Fitness Goals <span className="text-danger font-bold" aria-hidden="true">*</span>
+                <span className="text-muted text-xs font-normal ml-2">(Select at least one)</span>
+              </p>
+              <div role="group" aria-labelledby="profile-goals" className="grid md:grid-cols-2 gap-3">
                 {['fat_loss', 'muscle_gain', 'strength', 'endurance', 'flexibility', 'posture', 'rehab', 'general_fitness'].map((goal) => (
                   <label
                     key={goal}
                     className={`flex items-center p-4 border-2 rounded-lg cursor-pointer transition-all ${
                       (formData.goals || []).includes(goal)
-                        ? 'border-indigo-600 bg-indigo-50'
-                        : 'border-gray-200 hover:border-indigo-300 bg-white'
+                        ? 'border-action-fill bg-action-fill/10'
+                        : 'border-line hover:border-action-fill/40 bg-surface'
                     } ${!isEditing ? 'opacity-60 cursor-not-allowed' : ''}`}
                   >
                     <input
@@ -393,33 +401,33 @@ function ProfilePageContent() {
                       checked={(formData.goals || []).includes(goal)}
                       onChange={() => handleGoalsChange(goal)}
                       disabled={!isEditing}
-                      className="w-5 h-5 text-indigo-600 rounded focus:ring-indigo-500 disabled:opacity-50 cursor-pointer"
+                      className="w-5 h-5 text-action rounded disabled:opacity-50 cursor-pointer"
                     />
-                    <span className="ml-3 text-sm font-semibold text-gray-900 capitalize">
+                    <span className="ml-3 text-sm font-semibold text-fg capitalize">
                       {goal.replace('_', ' ')}
                     </span>
                   </label>
                 ))}
               </div>
               {isEditing && (!formData.goals || formData.goals.length === 0) && (
-                <p className="text-red-600 text-sm font-medium mt-3">Please select at least one goal to use AI features</p>
+                <p className="text-danger text-sm font-medium mt-3">Please select at least one goal to use AI features</p>
               )}
             </div>
           </div>
 
           {/* Action Buttons */}
           {isEditing && (
-            <div className="flex gap-4 pt-6 border-t-2 border-gray-200">
+            <div className="flex gap-4 pt-6 border-t-2 border-line">
               <button
                 type="submit"
-                className="px-8 py-3 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-lg hover:from-green-700 hover:to-emerald-700 transition-all font-bold shadow-md hover:shadow-lg"
+                className="px-8 py-3 text-on-action rounded-lg transition-all font-bold shadow-md hover:shadow-lg bg-action-fill hover:bg-action-fill/90"
               >
                  Save Changes
               </button>
               <button
                 type="button"
                 onClick={handleCancel}
-                className="px-8 py-3 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition-all font-bold shadow-md hover:shadow-lg"
+                className="px-8 py-3 bg-line text-fg rounded-lg hover:bg-line transition-all font-bold shadow-md hover:shadow-lg"
               >
                  Cancel
               </button>
@@ -448,10 +456,10 @@ function ProfilePageContent() {
         )}
 
         {/* Danger Zone */}
-        <div className="bg-white rounded-xl shadow-lg p-8 mt-8 border-2 border-red-200 border-l-4 border-l-red-600">
-          <h2 className="text-2xl font-bold text-red-600 mb-3">Danger Zone</h2>
-          <p className="text-gray-600 mb-6 font-medium">These actions cannot be undone.</p>
-          <button className="px-6 py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-all font-bold shadow-md hover:shadow-lg">
+        <div className="bg-surface rounded-xl shadow-lg p-8 mt-8 border-2 border-danger/50 border-l-4 border-l-danger/50">
+          <h2 className="text-2xl font-bold text-danger mb-3">Danger Zone</h2>
+          <p className="text-muted mb-6 font-medium">These actions cannot be undone.</p>
+          <button className="px-6 py-3 bg-danger-fill text-on-danger rounded-lg hover:bg-danger-fill/90 transition-all font-bold shadow-md hover:shadow-lg">
             Delete Account
           </button>
         </div>
@@ -464,10 +472,10 @@ export default function ProfilePage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
+        <div className="min-h-screen flex items-center justify-center">
           <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto mb-4"></div>
-            <p className="text-gray-600">Loading profile...</p>
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-action-fill mx-auto mb-4"></div>
+            <p className="text-muted">Loading profile...</p>
           </div>
         </div>
       }

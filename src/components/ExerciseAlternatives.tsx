@@ -42,12 +42,12 @@ function AlternativeSection({
           <Link
             key={item}
             href={`/exercises/${item}`}
-            className="block p-3 bg-gray-50 dark:bg-gray-950 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg border border-gray-200 dark:border-gray-800 hover:border-primary-300 dark:hover:border-primary-700 transition"
+            className="block p-3 bg-raised hover:bg-action-fill/10 rounded-lg border border-line hover:border-line transition"
           >
-            <div className="text-sm font-medium text-gray-900 dark:text-white hover:text-primary-700 dark:hover:text-primary-300">
+            <div className="text-sm font-medium text-fg hover:text-action">
               {getExerciseName(item)}
             </div>
-            <div className="text-xs text-gray-500 dark:text-gray-400">View details →</div>
+            <div className="text-xs text-muted">View details →</div>
           </Link>
         ))}
       </div>
@@ -61,41 +61,41 @@ export function ExerciseAlternatives({ slug, alternatives }: AlternativesProps) 
   }
 
   return (
-    <section className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm p-6">
-      <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">Exercise Alternatives</h3>
+    <section className="bg-surface rounded-2xl border border-line shadow-sm p-6">
+      <h3 className="text-2xl font-bold text-fg mb-6">Exercise Alternatives</h3>
 
       <div className="space-y-8">
         <AlternativeSection
           title="Easier Variations"
           items={alternatives.easier}
           icon=""
-          color="text-green-700 dark:text-green-300"
+          color="text-success"
         />
 
         <AlternativeSection
           title="Harder Variations"
           items={alternatives.harder}
           icon=""
-          color="text-orange-700 dark:text-orange-300"
+          color="text-caution"
         />
 
         <AlternativeSection
           title="Equipment-Free Options"
           items={alternatives.equipment_free}
           icon=""
-          color="text-blue-700 dark:text-blue-300"
+          color="text-info"
         />
 
         <AlternativeSection
           title="Same Level Alternatives"
           items={alternatives.same_level}
           icon=""
-          color="text-purple-700 dark:text-purple-300"
+          color="text-action"
         />
       </div>
 
-      <div className="mt-6 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-900 rounded-lg">
-        <p className="text-sm text-blue-900 dark:text-blue-200">
+      <div className="mt-6 p-4 bg-info/10 border border-info/40 rounded-lg">
+        <p className="text-sm text-info">
            <span className="font-semibold">Tip:</span>Can't do this exercise? Try one of the alternatives above based on your current fitness level or available equipment.
         </p>
       </div>

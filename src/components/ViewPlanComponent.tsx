@@ -1,5 +1,6 @@
 'use client'
 
+import toast from 'react-hot-toast'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
@@ -128,7 +129,7 @@ export default function ViewPlanComponent({ planId }: ViewPlanComponentProps) {
       if (!res.ok) throw new Error(data?.error || 'Failed to activate plan')
       await fetchPlan()
     } catch (e) {
-      alert(e instanceof Error ? e.message : 'Failed to activate plan')
+      toast.error(e instanceof Error ? e.message : 'Failed to activate plan')
     } finally {
       setBusy(false)
     }
@@ -137,7 +138,7 @@ export default function ViewPlanComponent({ planId }: ViewPlanComponentProps) {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-action-fill"></div>
       </div>
     )
   }
@@ -145,12 +146,11 @@ export default function ViewPlanComponent({ planId }: ViewPlanComponentProps) {
   if (error || !plan) {
     return (
       <div className="text-center py-12">
-        <div className="text-6xl mb-4"></div>
-        <h2 className="text-2xl font-bold text-gray-900 mb-2">Plan Not Found</h2>
-        <p className="text-gray-600 mb-6">{error || "This plan doesn't exist or has been deleted."}</p>
+        <h2 className="text-2xl font-bold text-fg mb-2">Plan Not Found</h2>
+        <p className="text-muted mb-6">{error || "This plan doesn't exist or has been deleted."}</p>
         <Link
           href="/planner/history"
-          className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg font-semibold transition-colors"
+          className="bg-action-fill hover:bg-action-fill/90 text-on-action px-6 py-2 rounded-lg font-semibold transition-colors"
         >
           ← Back to History
         </Link>
@@ -163,18 +163,18 @@ export default function ViewPlanComponent({ planId }: ViewPlanComponentProps) {
       {/* Back Button */}
       <button
         onClick={() => router.back()}
-        className="mb-6 flex items-center gap-2 text-indigo-600 hover:text-indigo-700 font-semibold"
+        className="mb-6 flex items-center gap-2 text-action hover:text-action font-semibold"
       >
         ← Back
       </button>
 
       {/* Header */}
-      <div className="bg-white rounded-lg shadow-lg p-8 mb-8">
+      <div className="bg-surface rounded-lg shadow-lg p-8 mb-8">
         <div className="flex items-start justify-between mb-4 gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">{plan.name}</h1>
-            <p className="text-gray-600 mt-2">{plan.description}</p>
-            <div className="text-sm text-gray-500 mt-4">
+            <h1 className="text-3xl font-bold text-fg">{plan.name}</h1>
+            <p className="text-muted mt-2">{plan.description}</p>
+            <div className="text-sm text-muted mt-4">
               Created: {new Date(plan.createdAt).toLocaleString()}
               {' • '}
               {plan.durationWeeks || 4} weeks
@@ -183,14 +183,14 @@ export default function ViewPlanComponent({ planId }: ViewPlanComponentProps) {
 
           <div className="flex flex-col items-end gap-2">
             {plan.isActive ? (
-              <div className="text-sm font-semibold px-4 py-2 rounded-full bg-green-100 text-green-800">
+              <div className="text-sm font-semibold px-4 py-2 rounded-full bg-success/10 text-success">
                  Active
               </div>
             ) : (
               <button
                 onClick={activatePlan}
                 disabled={busy}
-                className="text-sm font-semibold px-4 py-2 rounded-full bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="text-sm font-semibold px-4 py-2 rounded-full bg-action-fill text-on-action hover:bg-action-fill/90 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {busy ? 'Activating…' : 'Activate'}
               </button>
@@ -198,7 +198,7 @@ export default function ViewPlanComponent({ planId }: ViewPlanComponentProps) {
 
             <Link
               href="/planner/history"
-              className="text-sm font-semibold px-4 py-2 rounded-full bg-gray-100 text-gray-800 hover:bg-gray-200"
+              className="text-sm font-semibold px-4 py-2 rounded-full bg-raised text-fg hover:bg-line"
             >
               History
             </Link>
@@ -207,26 +207,26 @@ export default function ViewPlanComponent({ planId }: ViewPlanComponentProps) {
       </div>
 
       {!planData ? (
-        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-6">
-          <p className="text-yellow-900 font-semibold">This plan is missing structured data.</p>
-          <p className="text-yellow-800 text-sm mt-1">
+        <div className="bg-caution/10 border border-caution/50 rounded-lg p-6">
+          <p className="text-caution font-semibold">This plan is missing structured data.</p>
+          <p className="text-caution text-sm mt-1">
             Re-generate or re-save the plan so it can be used for “Today” and workout logging.
           </p>
         </div>
       ) : (
         <div className="space-y-6">
           {flatDays.map((day, idx) => (
-            <div key={`${day.dayNumber}-${idx}`} className="bg-white rounded-lg shadow overflow-hidden">
-              <div className="bg-indigo-600 text-white px-6 py-4 flex items-center justify-between gap-4">
+            <div key={`${day.dayNumber}-${idx}`} className="bg-surface rounded-lg shadow overflow-hidden">
+              <div className="bg-action-fill text-on-action px-6 py-4 flex items-center justify-between gap-4">
                 <div>
                   <h3 className="text-xl font-bold">{day.dayName}</h3>
                   {day.focusMuscles?.length ? (
-                    <p className="text-sm text-indigo-100">{day.focusMuscles.join(', ')}</p>
+                    <p className="text-sm text-action">{day.focusMuscles.join(', ')}</p>
                   ) : null}
                 </div>
                 <button
                   onClick={() => startWorkoutFromDay(day)}
-                  className="px-4 py-2 bg-white/10 hover:bg-white/20 rounded-lg text-sm font-semibold"
+                  className="px-4 py-2 bg-surface hover:bg-surface rounded-lg text-sm font-semibold"
                 >
                   Start Workout
                 </button>
@@ -234,15 +234,15 @@ export default function ViewPlanComponent({ planId }: ViewPlanComponentProps) {
 
               <div className="p-6 space-y-3">
                 {day.exercises.length === 0 ? (
-                  <p className="text-gray-500 italic">No exercises scheduled</p>
+                  <p className="text-muted italic">No exercises scheduled</p>
                 ) : (
                   day.exercises.map((exercise, exIdx) => (
-                    <div key={`${exercise.exerciseId}-${exIdx}`} className="border-l-4 border-indigo-200 pl-4 py-2">
-                      <div className="font-semibold text-gray-900">
+                    <div key={`${exercise.exerciseId}-${exIdx}`} className="border-l-4 border-action-fill/40 pl-4 py-2">
+                      <div className="font-semibold text-fg">
                         {exercise.exerciseName ? (
                           <Link
                             href={`/exercises/${exercise.exerciseName.trim().toLowerCase().replace(/\s+/g, '-').replace(/[^\w-]/g, '')}`}
-                            className="text-indigo-600 hover:text-indigo-700 hover:underline"
+                            className="text-action hover:text-action hover:underline"
                           >
                             {exercise.exerciseName}
                           </Link>
@@ -250,12 +250,12 @@ export default function ViewPlanComponent({ planId }: ViewPlanComponentProps) {
                           <span>Exercise</span>
                         )}
                       </div>
-                      <div className="text-sm text-gray-600 mt-1">
+                      <div className="text-sm text-muted mt-1">
                         {exercise.sets} sets × {exercise.reps} reps
                         {typeof exercise.restSeconds === 'number' ? ` • Rest: ${exercise.restSeconds}s` : null}
                       </div>
                       {exercise.notes ? (
-                        <div className="text-sm text-gray-500 italic mt-2">{exercise.notes}</div>
+                        <div className="text-sm text-muted italic mt-2">{exercise.notes}</div>
                       ) : null}
                     </div>
                   ))
@@ -270,13 +270,13 @@ export default function ViewPlanComponent({ planId }: ViewPlanComponentProps) {
       <div className="mt-8 flex gap-4">
         <button
           onClick={() => router.back()}
-          className="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-900 px-6 py-3 rounded-lg font-semibold transition-colors"
+          className="flex-1 bg-raised hover:bg-line text-fg px-6 py-3 rounded-lg font-semibold transition-colors"
         >
           ← Back
         </button>
         <Link
           href="/planner/history"
-          className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-lg font-semibold transition-colors text-center"
+          className="flex-1 bg-action-fill hover:bg-action-fill/90 text-on-action px-6 py-3 rounded-lg font-semibold transition-colors text-center"
         >
            View All Plans
         </Link>

@@ -56,10 +56,10 @@ export function RelatedExercises({ currentExercise, allExercises }: RelatedExerc
     .join(', ')
 
   return (
-    <section className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm p-6">
-      <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Related Exercises</h3>
+    <section className="bg-surface rounded-2xl border border-line shadow-sm p-6">
+      <h3 className="text-2xl font-bold text-fg mb-2">Related Exercises</h3>
       {primaryMuscles && (
-        <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
+        <p className="text-sm text-muted mb-6">
           Other exercises that work {primaryMuscles}
         </p>
       )}
@@ -77,37 +77,37 @@ export function RelatedExercises({ currentExercise, allExercises }: RelatedExerc
             <Link
               key={exercise.id}
               href={`/exercises/${exercise.slug}`}
-              className="group p-4 bg-gray-50 dark:bg-gray-950 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg border border-gray-200 dark:border-gray-800 hover:border-primary-300 dark:hover:border-primary-700 transition"
+              className="group p-4 bg-raised hover:bg-action-fill/10 rounded-lg border border-line hover:border-line transition"
             >
               <div className="flex items-start justify-between mb-2">
-                <h4 className="font-semibold text-gray-900 dark:text-white group-hover:text-primary-700 dark:group-hover:text-primary-300 transition line-clamp-2">
+                <h4 className="font-semibold text-fg group-hover:text-action transition line-clamp-2">
                   {exercise.name}
                 </h4>
-                <span className="ml-2 text-xs font-medium px-2 py-1 rounded-full bg-gray-200 dark:bg-gray-800 group-hover:bg-primary-200 dark:group-hover:bg-primary-900/30 text-gray-700 dark:text-gray-200 group-hover:text-primary-700 dark:group-hover:text-primary-300 transition whitespace-nowrap">
+                <span className="ml-2 text-xs font-medium px-2 py-1 rounded-full bg-raised group-hover:bg-action-fill/10 text-fg group-hover:text-action transition whitespace-nowrap">
                   {exercise.difficulty}
                 </span>
               </div>
 
               <div className="flex gap-2 flex-wrap mb-3">
-                <span className="text-xs px-2 py-1 rounded bg-blue-100 dark:bg-blue-900/20 text-blue-800 dark:text-blue-300">
+                <span className="text-xs px-2 py-1 rounded bg-info/10 text-info">
                   {exercise.category}
                 </span>
                 {exercise.location && (
-                  <span className="text-xs px-2 py-1 rounded bg-green-100 dark:bg-green-900/20 text-green-800 dark:text-green-300">
+                  <span className="text-xs px-2 py-1 rounded bg-success/10 text-success">
                     {exercise.location}
                   </span>
                 )}
               </div>
 
               {sharedMuscles && (
-                <p className="text-xs text-primary-600 dark:text-primary-300 font-medium mb-3 bg-primary-50 dark:bg-primary-900/20 px-2 py-1 rounded inline-block">
+                <p className="text-xs text-action font-medium mb-3 bg-action-fill/10 px-2 py-1 rounded inline-block">
                   Also works: {sharedMuscles}
                 </p>
               )}
 
-              <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-2 mb-3">{exercise.description}</p>
+              <p className="text-sm text-muted line-clamp-2 mb-3">{exercise.description}</p>
 
-              <div className="flex items-center gap-1 text-primary-600 dark:text-primary-400 group-hover:text-primary-700 dark:group-hover:text-primary-300 font-medium text-sm">
+              <div className="flex items-center gap-1 text-action group-hover:text-action font-medium text-sm">
                 View exercise
                 <span className="transition group-hover:translate-x-1">→</span>
               </div>

@@ -58,10 +58,10 @@ function GoogleFitWearablesCallbackInner() {
   }, [code, deepLink, oauthError, state])
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 flex items-center justify-center p-6">
-      <div className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/60 backdrop-blur p-6 shadow-lg">
-        <h1 className="text-xl font-bold text-slate-900 dark:text-white">Google Fit Connection</h1>
-        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+    <div className="min-h-screen flex items-center justify-center p-6">
+      <div className="w-full max-w-md rounded-xl border border-line bg-surface backdrop-blur p-6 shadow-lg">
+        <h1 className="text-xl font-bold text-fg">Google Fit Connection</h1>
+        <p className="mt-2 text-sm text-muted">
           {status === 'idle' && 'Waiting for Google Fit…'}
           {status === 'connecting' && message}
           {status === 'success' && message}
@@ -71,11 +71,11 @@ function GoogleFitWearablesCallbackInner() {
         <div className="mt-6">
           <a
             href={deepLink}
-            className="inline-flex w-full items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-white font-semibold hover:bg-indigo-700 transition-colors"
+            className="inline-flex w-full items-center justify-center rounded-lg bg-action-fill px-4 py-2 text-on-action font-semibold hover:bg-action-fill/90 transition-colors"
           >
             Return to GuideMeCoach
           </a>
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-2 text-xs text-muted">
             If the app doesn’t open automatically, tap the button above.
           </p>
         </div>
@@ -88,10 +88,10 @@ export default function GoogleFitWearablesCallbackPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 flex items-center justify-center p-6">
-          <div className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/60 backdrop-blur p-6 shadow-lg">
-            <h1 className="text-xl font-bold text-slate-900 dark:text-white">Google Fit Connection</h1>
-            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Loading…</p>
+        <div className="min-h-screen flex items-center justify-center p-6">
+          <div className="w-full max-w-md rounded-xl border border-line bg-surface backdrop-blur p-6 shadow-lg">
+            <h1 className="text-xl font-bold text-fg">Google Fit Connection</h1>
+            <p className="mt-2 text-sm text-muted">Loading…</p>
           </div>
         </div>
       }

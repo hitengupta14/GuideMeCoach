@@ -207,32 +207,32 @@ export default function SubscribePage() {
 
   if (isSessionLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900">
+      <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-gray-600 dark:text-gray-400">Loading...</p>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-info/40 mx-auto mb-4"></div>
+          <p className="text-muted">Loading...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-2xl mx-auto">
         {/* Header */}
         <div className="text-center mb-8">
-          <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-white mb-2">
+          <h1 className="text-3xl sm:text-4xl font-bold text-fg mb-2">
             Upgrade to {plan.name}
           </h1>
-          <p className="text-gray-600 dark:text-gray-400">
+          <p className="text-muted">
             Get access to premium AI features
           </p>
         </div>
 
         {/* Success Message */}
         {success && (
-          <div className="mb-6 p-4 bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-700 rounded-lg">
-            <p className="text-green-800 dark:text-green-200">
+          <div className="mb-6 p-4 bg-success/10 border border-success/50 rounded-lg">
+            <p className="text-success">
                Subscription successful! Redirecting to dashboard...
             </p>
           </div>
@@ -240,8 +240,8 @@ export default function SubscribePage() {
 
         {/* Error Message */}
         {error && (
-          <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-700 rounded-lg">
-            <p className="text-red-800 dark:text-red-200">{error}</p>
+          <div className="mb-6 p-4 bg-danger/10 border border-danger/50 rounded-lg">
+            <p className="text-danger">{error}</p>
           </div>
         )}
 
@@ -254,13 +254,13 @@ export default function SubscribePage() {
         </div>
 
         {/* Plan Card */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-8 mb-8">
+        <div className="bg-surface rounded-lg shadow-lg p-8 mb-8">
           <div className="mb-6">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
+            <h2 className="text-2xl font-bold text-fg mb-2">
               {plan.name}
             </h2>
 	            <div className="flex items-baseline gap-2 mb-4">
-	              <span className="text-5xl font-bold text-gray-900 dark:text-white">
+	              <span className="text-5xl font-bold text-fg">
 	                {selectedRegion === "india"
 	                  ? plan.currencyIndia
 	                  : plan.currencyInternational}
@@ -268,12 +268,12 @@ export default function SubscribePage() {
 	                  ? plan.priceIndia
 	                  : plan.priceInternational}
 	              </span>
-	              <span className="text-gray-600 dark:text-gray-400">
+	              <span className="text-muted">
 	                per {plan.period}
 	              </span>
 	            </div>
 	            {selectedRegion === "international" && (
-	              <p className="text-xs text-gray-600 dark:text-gray-400">
+	              <p className="text-xs text-muted">
 	                Billed in INR via Razorpay: <span className="font-semibold">{billedLabel}</span> (your bank converts)
 	              </p>
 	            )}
@@ -281,13 +281,13 @@ export default function SubscribePage() {
 
           {/* Features List */}
           <div className="mb-8 space-y-3">
-            <p className="text-sm font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wide mb-4">
+            <p className="text-sm font-semibold text-muted uppercase tracking-wide mb-4">
               Includes:
             </p>
             {plan.features.map((feature, idx) => (
               <div key={idx} className="flex items-start gap-3">
                 <svg
-                  className="h-5 w-5 text-green-500 mt-0.5 flex-shrink-0"
+                  className="h-5 w-5 text-success mt-0.5 flex-shrink-0"
                   fill="currentColor"
                   viewBox="0 0 20 20"
                 >
@@ -297,7 +297,7 @@ export default function SubscribePage() {
                     clipRule="evenodd"
                   />
                 </svg>
-                <span className="text-gray-700 dark:text-gray-300">
+                <span className="text-fg">
                   {feature}
                 </span>
               </div>
@@ -308,46 +308,46 @@ export default function SubscribePage() {
           <button
             onClick={handleSubscribe}
             disabled={isProcessing}
-            className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white font-semibold py-3 px-4 rounded-lg transition-colors mb-4"
+            className="w-full bg-action-fill hover:bg-action-fill/90 disabled:bg-line text-on-action font-semibold py-3 px-4 rounded-lg transition-colors mb-4"
           >
             {isProcessing ? "Processing..." : "Subscribe Now"}
           </button>
 
-          <p className="text-center text-sm text-gray-600 dark:text-gray-400">
+          <p className="text-center text-sm text-muted">
             One payment for one {plan.period}. It does not renew automatically.
           </p>
         </div>
 
         {/* FAQ Section */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-8">
-          <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-6">
+        <div className="bg-surface rounded-lg shadow-lg p-8">
+          <h3 className="text-lg font-bold text-fg mb-6">
             Frequently Asked Questions
           </h3>
 
           <div className="space-y-6">
             <div>
-              <h4 className="font-semibold text-gray-900 dark:text-white mb-2">
+              <h4 className="font-semibold text-fg mb-2">
                 Will I be charged again?
               </h4>
-              <p className="text-gray-600 dark:text-gray-400">
+              <p className="text-muted">
                 No. You pay once for one month or one year, and Premium ends on that date. We never charge you again automatically.
               </p>
             </div>
 
 	            <div>
-	              <h4 className="font-semibold text-gray-900 dark:text-white mb-2">
+	              <h4 className="font-semibold text-fg mb-2">
 	                Is there a free trial?
 	              </h4>
-	              <p className="text-gray-600 dark:text-gray-400">
+	              <p className="text-muted">
 	                No. You pay the full price when you upgrade, and Premium starts as soon as the payment is confirmed. You can use the free plan for as long as you like.
 	              </p>
 	            </div>
 
             <div>
-              <h4 className="font-semibold text-gray-900 dark:text-white mb-2">
+              <h4 className="font-semibold text-fg mb-2">
                 What payment methods do you accept?
               </h4>
-              <p className="text-gray-600 dark:text-gray-400">
+              <p className="text-muted">
                 We accept all major credit and debit cards through secure
                 payment processing.
               </p>

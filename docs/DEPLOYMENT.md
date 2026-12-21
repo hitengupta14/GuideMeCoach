@@ -47,6 +47,10 @@ What changes for people:
 
 Pages that moved (temporary redirects, set in `next.config.js`): `/dashboard` goes to `/today`, whose panels now sit on Coach → Insights (`/ai-insights`); `/ai-features` goes to `/pricing`.
 
+The landing page reads the exercise and muscle-group counts from the database when it is built, and again at most once an hour. If the database cannot be reached, the page leaves the numbers out instead of failing.
+
+The phone app's offline-sync fix (WRK-03) reaches people only in a new app release. It needs no server change: the server already accepted a client session id. Older app versions keep working; their queued workouts are given a UUID on the first upload after updating.
+
 ## Account deletion
 
 Deleting an account (by the person, or by an admin) removes workouts, plans, pain, soreness, measurements, medical history, chat, AI usage, favourites, achievements, wearable data, videos, push tokens and sessions, and anonymises the user row. These are kept:

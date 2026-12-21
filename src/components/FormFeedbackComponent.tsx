@@ -136,28 +136,28 @@ export default function FormFeedbackComponent({ defaultExerciseName = '' }: Form
   const importanceColor = (importance: string) => {
     switch (importance) {
       case 'critical':
-        return 'bg-red-50 border-red-200 text-red-900'
+        return 'bg-danger/10 border-danger/50 text-danger'
       case 'important':
-        return 'bg-yellow-50 border-yellow-200 text-yellow-900'
+        return 'bg-caution/10 border-caution/50 text-caution'
       case 'minor':
-        return 'bg-blue-50 border-blue-200 text-blue-900'
+        return 'bg-info/10 border-info/40 text-info'
       default:
-        return 'bg-gray-50 border-gray-200 text-gray-900'
+        return 'bg-raised border-line text-fg'
     }
   }
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
-      <div className="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
+      <div className="bg-surface border border-line rounded-lg p-6 shadow-sm">
         <div className="flex items-center gap-3 mb-6">
-          <Sparkles className="w-6 h-6 text-indigo-600" />
-          <h2 className="text-2xl font-bold text-gray-900">Form Feedback Assistant</h2>
+          <Sparkles className="w-6 h-6 text-action" />
+          <h2 className="text-2xl font-bold text-fg">Form Feedback Assistant</h2>
         </div>
 
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-semibold text-gray-900 mb-2">
+              <label className="block text-sm font-semibold text-fg mb-2">
                 Exercise Name *
               </label>
               <input
@@ -165,12 +165,12 @@ export default function FormFeedbackComponent({ defaultExerciseName = '' }: Form
                 value={exerciseName}
                 onChange={(e) => setExerciseName(e.target.value)}
                 placeholder="e.g., Barbell Bench Press"
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-4 py-2 border border-line rounded-lg"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-gray-900 mb-2">
+              <label className="block text-sm font-semibold text-fg mb-2">
                 Weight (kg)
               </label>
               <input
@@ -178,13 +178,13 @@ export default function FormFeedbackComponent({ defaultExerciseName = '' }: Form
                 value={weight}
                 onChange={(e) => setWeight(e.target.value)}
                 placeholder="Optional"
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-4 py-2 border border-line rounded-lg"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-gray-900 mb-2">
+            <label className="block text-sm font-semibold text-fg mb-2">
               Reps / Duration
             </label>
             <input
@@ -192,12 +192,12 @@ export default function FormFeedbackComponent({ defaultExerciseName = '' }: Form
               value={reps}
               onChange={(e) => setReps(e.target.value)}
               placeholder="e.g., 8 reps or 30 seconds"
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full px-4 py-2 border border-line rounded-lg"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-gray-900 mb-2">
+            <label className="block text-sm font-semibold text-fg mb-2">
               Describe Your Form *
             </label>
             <textarea
@@ -205,21 +205,21 @@ export default function FormFeedbackComponent({ defaultExerciseName = '' }: Form
               onChange={(e) => setDescription(e.target.value)}
               placeholder="How does the exercise feel? Describe your positioning, movement, any issues or concerns..."
               rows={5}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+              className="w-full px-4 py-2 border border-line rounded-lg resize-none"
             />
           </div>
 
           {error && (
-            <div className="flex gap-3 p-3 bg-red-50 border border-red-200 rounded-lg">
-              <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
-              <p className="text-red-700 text-sm">{error}</p>
+            <div className="flex gap-3 p-3 bg-danger/10 border border-danger/50 rounded-lg">
+              <AlertCircle className="w-5 h-5 text-danger flex-shrink-0 mt-0.5" />
+              <p className="text-danger text-sm">{error}</p>
             </div>
           )}
 
           <button
             onClick={handleGetFeedback}
             disabled={loading}
-            className="w-full px-4 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 font-semibold flex items-center justify-center gap-2 transition-colors"
+            className="w-full px-4 py-3 bg-action-fill text-on-action rounded-lg hover:bg-action-fill/90 disabled:opacity-50 font-semibold flex items-center justify-center gap-2 transition-colors"
           >
             {loading ? (
               <>
@@ -238,14 +238,14 @@ export default function FormFeedbackComponent({ defaultExerciseName = '' }: Form
 
       {/* Tabs */}
       {feedback && (
-        <div className="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden">
-          <div className="flex border-b border-gray-200">
+        <div className="bg-surface border border-line rounded-lg shadow-sm overflow-hidden">
+          <div className="flex border-b border-line">
             <button
               onClick={() => setTab('feedback')}
               className={`flex-1 px-4 py-4 font-semibold text-center transition-colors ${
                 tab === 'feedback'
-                  ? 'bg-indigo-50 text-indigo-700 border-b-2 border-indigo-600'
-                  : 'text-gray-600 hover:bg-gray-50'
+                  ? 'bg-action-fill/10 text-action border-b-2 border-action-fill'
+                  : 'text-muted hover:bg-line'
               }`}
             >
               Form Analysis
@@ -254,8 +254,8 @@ export default function FormFeedbackComponent({ defaultExerciseName = '' }: Form
               onClick={() => setTab('consultation')}
               className={`flex-1 px-4 py-4 font-semibold text-center transition-colors flex items-center justify-center gap-2 ${
                 tab === 'consultation'
-                  ? 'bg-indigo-50 text-indigo-700 border-b-2 border-indigo-600'
-                  : 'text-gray-600 hover:bg-gray-50'
+                  ? 'bg-action-fill/10 text-action border-b-2 border-action-fill'
+                  : 'text-muted hover:bg-line'
               }`}
             >
               <MessageCircle className="w-4 h-4" />
@@ -267,20 +267,20 @@ export default function FormFeedbackComponent({ defaultExerciseName = '' }: Form
           {tab === 'feedback' && (
             <div className="p-6 space-y-6">
               {/* Overall Assessment */}
-              <div className="bg-gradient-to-br from-indigo-50 to-blue-50 border border-indigo-200 rounded-lg p-4">
-                <h3 className="font-bold text-gray-900 mb-2">Overall Assessment</h3>
-                <p className="text-gray-800">{feedback.overallAssessment}</p>
+              <div className="border border-action-fill/40 rounded-lg p-4">
+                <h3 className="font-bold text-fg mb-2">Overall Assessment</h3>
+                <p className="text-fg">{feedback.overallAssessment}</p>
               </div>
 
               {/* Warning Flags */}
               {feedback.warningFlags && feedback.warningFlags.length > 0 && (
                 <div className="space-y-2">
-                  <h3 className="font-bold text-gray-900 flex items-center gap-2">
-                    <AlertCircle className="w-5 h-5 text-red-600" />
+                  <h3 className="font-bold text-fg flex items-center gap-2">
+                    <AlertCircle className="w-5 h-5 text-danger" />
                     Important Warnings
                   </h3>
                   {feedback.warningFlags.map((warning, idx) => (
-                    <div key={idx} className="bg-red-50 border border-red-200 rounded-lg p-4 text-red-900">
+                    <div key={idx} className="bg-danger/10 border border-danger/50 rounded-lg p-4 text-danger">
                        {warning}
                     </div>
                   ))}
@@ -290,7 +290,7 @@ export default function FormFeedbackComponent({ defaultExerciseName = '' }: Form
               {/* Corrections */}
               {feedback.corrections && feedback.corrections.length > 0 && (
                 <div className="space-y-3">
-                  <h3 className="font-bold text-gray-900">Form Corrections</h3>
+                  <h3 className="font-bold text-fg">Form Corrections</h3>
                   {feedback.corrections.map((correction, idx) => (
                     <div
                       key={idx}
@@ -298,7 +298,7 @@ export default function FormFeedbackComponent({ defaultExerciseName = '' }: Form
                     >
                       <div className="flex items-start justify-between">
                         <p className="font-semibold">{correction.area}</p>
-                        <span className="text-xs font-bold px-2 py-1 bg-white/50 rounded">
+                        <span className="text-xs font-bold px-2 py-1 bg-surface rounded">
                           {correction.importance}
                         </span>
                       </div>
@@ -315,13 +315,13 @@ export default function FormFeedbackComponent({ defaultExerciseName = '' }: Form
 
               {/* Progression Tips */}
               {feedback.progressionTips && feedback.progressionTips.length > 0 && (
-                <div className="bg-green-50 border border-green-200 rounded-lg p-4 space-y-2">
-                  <h3 className="font-bold text-green-900 flex items-center gap-2">
+                <div className="bg-success/10 border border-success/50 rounded-lg p-4 space-y-2">
+                  <h3 className="font-bold text-success flex items-center gap-2">
                     <CheckCircle className="w-5 h-5" />
                     Progression Tips
                   </h3>
                   {feedback.progressionTips.map((tip, idx) => (
-                    <p key={idx} className="text-green-900 text-sm">
+                    <p key={idx} className="text-success text-sm">
                        {tip}
                     </p>
                   ))}
@@ -330,10 +330,10 @@ export default function FormFeedbackComponent({ defaultExerciseName = '' }: Form
 
               {/* Diagnostic Questions */}
               {feedback.diagnosticQuestions && feedback.diagnosticQuestions.length > 0 && (
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 space-y-2">
-                  <h3 className="font-bold text-blue-900">Questions for You</h3>
+                <div className="bg-info/10 border border-info/40 rounded-lg p-4 space-y-2">
+                  <h3 className="font-bold text-info">Questions for You</h3>
                   {feedback.diagnosticQuestions.map((question, idx) => (
-                    <p key={idx} className="text-blue-900 text-sm">
+                    <p key={idx} className="text-info text-sm">
                       • {question}
                     </p>
                   ))}
@@ -344,10 +344,10 @@ export default function FormFeedbackComponent({ defaultExerciseName = '' }: Form
 
           {/* Consultation Tab */}
           {tab === 'consultation' && (
-            <div className="p-6 flex flex-col h-96 bg-white">
-              <div className="flex-1 overflow-y-auto mb-4 space-y-4 bg-gray-50 rounded-lg p-4">
+            <div className="p-6 flex flex-col h-96 bg-surface">
+              <div className="flex-1 overflow-y-auto mb-4 space-y-4 bg-raised rounded-lg p-4">
                 {consultationMessages.length === 0 && (
-                  <p className="text-gray-600 text-center py-8 text-sm">
+                  <p className="text-muted text-center py-8 text-sm">
                      Start a live coaching conversation about your form
                   </p>
                 )}
@@ -359,8 +359,8 @@ export default function FormFeedbackComponent({ defaultExerciseName = '' }: Form
                     <div
                       className={`max-w-xs p-3 rounded-lg ${
                         msg.role === 'user'
-                          ? 'bg-indigo-600 text-white'
-                          : 'bg-white border border-gray-300 text-gray-900'
+                          ? 'bg-action-fill text-on-action'
+                          : 'bg-surface border border-line text-fg'
                       }`}
                     >
                       <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
@@ -369,7 +369,7 @@ export default function FormFeedbackComponent({ defaultExerciseName = '' }: Form
                 ))}
                 {streamingConsultation && (
                   <div className="flex justify-start">
-                    <div className="bg-gray-300 rounded-lg p-3">
+                    <div className="bg-line rounded-lg p-3">
                       <Loader className="w-5 h-5 animate-spin" />
                     </div>
                   </div>
@@ -388,12 +388,12 @@ export default function FormFeedbackComponent({ defaultExerciseName = '' }: Form
                   }}
                   placeholder="Ask about your form..."
                   disabled={streamingConsultation}
-                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50"
+                  className="flex-1 px-4 py-2 border border-line rounded-lg disabled:opacity-50"
                 />
                 <button
                   onClick={handleSendConsultationMessage}
                   disabled={streamingConsultation || !consultationInput.trim()}
-                  className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 font-semibold transition-colors"
+                  className="px-4 py-2 bg-action-fill text-on-action rounded-lg hover:bg-action-fill/90 disabled:opacity-50 font-semibold transition-colors"
                 >
                   Send
                 </button>

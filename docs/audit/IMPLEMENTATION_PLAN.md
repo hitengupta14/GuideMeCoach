@@ -226,17 +226,37 @@ Release in this order: Train, Today, Plan, Progress, Coach, then landing and onb
 
 **Rollback:** each destination has its own flag and the old page stays until it is stable.
 
-### Stage 4 status (21 December 2026, in progress)
+### Stage 4 status (21 December 2026, done)
 
-Done:
+All six Stage 4 issues are fixed.
 
 - **WRK-02.** A workout opens as `in_progress` and counts only when finished; discarding marks it `abandoned`. Migration 0007, with a backfill for opened-and-never-used sessions. Every workout count filters on finished sessions.
-- **UX-05 navigation.** Five destinations: Today, Plan, Train, Progress and Coach. Older pages sit inside them as section tabs. Desktop puts the destinations in the header rather than a side rail (reason in DESIGN_SYSTEM_SPECIFICATION.md). Phones get a labelled bottom bar. The account menu holds Profile, Premium, Nutrition, Export and tools, Settings, Admin and Log out. The logger can hide navigation while a workout is open (`useNavFocus`).
+- **UX-05 navigation.** Five destinations: Today, Plan, Train, Progress and Coach. Older pages sit inside them as section tabs. Desktop puts the destinations in the header rather than a side rail (reason in DESIGN_SYSTEM_SPECIFICATION.md). Phones get a labelled bottom bar. The account menu holds Profile, Premium, Nutrition, Export and tools, Settings, Admin and Log out. The logger hides navigation while a workout is open (`useNavFocus`).
 - `/dashboard` redirects to `/today`. Its two unique panels moved to Coach → Insights; Nutrition and the profile summary already had their own pages. `/ai-features` redirects to `/pricing`.
-- **Coach → Insights** now loads each panel on its own, with retry, and in both themes. Three honesty fixes on the way:
+- **Coach → Insights** loads each panel on its own, with retry, and in both themes. Three honesty fixes on the way:
   - Workout adjustments need 3 finished workouts in 30 days. Intensity advice needs logged effort (RPE); before, missing RPE was read as "easy" and produced "push closer to failure".
   - When the AI is unavailable, weekly insights say so. They used to show six stock lines as if they were analysis. With no workouts there is no AI call at all.
   - Exercise suggestions never worked from the dashboard, because it always sent an empty exercise list. The API now uses the person's own recent exercises when none are sent.
+- **UX-05 Today.** Shows the next planned workout first, with one Start button. A workout left open in the last 7 days is shown at the top, with "Count it as done" (timed to the last logged set) or "Discard it".
+- **UX-08 Train.** The exercise picker loads 24 at a time from the server, with search and filters, instead of rendering all 536. The logger uses labelled fields, a confirm dialog for discarding and a sticky finish bar. A selection bug (the toggle compared the wrong id) is fixed.
+- **UX-07 Progress.** One query per panel. A failing endpoint shows "did not load" with Try again in its own panel; the rest of the page still loads. Charts use theme colours and describe their data for screen readers. Measurements save without a page reload.
+- **WRK-03 phone offline queue.** A queued workout's id is now a UUID and becomes the server session id, so a retried upload reuses the same session; the server already updates (rather than adds) logs and sets it has seen. Workouts queued by older app versions get a UUID before their first upload. Only one upload runs at a time, and a workout saved during an upload is kept.
+- **UX-03 dark mode.** The remaining 52 screens use the theme tokens, so dark mode works everywhere outside Admin. Browser `alert` and `confirm` are replaced by toasts and the confirm dialog on Plan and Coach screens.
+- **Landing and sign-up.** The landing page shows the library's real counts (from the database, refreshed hourly; hidden if it cannot be read) instead of fixed numbers, says what is free and what Premium adds in the pricing page's terms, and carries the medical disclaimer. "Authoritative source" and "0 Guesswork" were removed. Sign-up and log-in errors are announced to screen readers, and the logo is readable in dark mode.
+- Removed: three components nothing imported (`MyPlans`, `PlanDisplay`, `QuestionnaireForm`).
+
+Checked:
+
+- Every page (25 signed-in, 9 signed-out, plus Exercises and Pricing signed out) in both themes at 390 and 1366 pixels: 144 axe runs. Findings on 9 pages (missing headings, unlabelled fields, one contrast failure in dark mode) were fixed and re-checked clean.
+- Progress with the volume endpoint blocked: only that panel shows the error, with Try again.
+- Browser runs of the Train logger, discard, and Today's "Count it as done".
+- 56 of 56 tests (new: repeated phone upload makes one workout, one log and one set), web and mobile type checks, lint (0 errors), build, and the live check.
+
+Not checked: the phone app on a device (only its type check), VoiceOver or TalkBack by a person, production data.
+
+Differs from the plan: the rollback is per commit, not per-destination flags. Each destination shipped as its own commit, and the old pages it replaced are redirects that can be reverted.
+
+Known gaps carried forward: 45 lint warnings (mostly `set-state-in-effect`, and `alert` in Admin); Admin still uses the old palette; Achievements cannot be earned yet (WRK-04, Stage 6).
 
 ## Stage 5: AI
 

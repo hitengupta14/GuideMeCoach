@@ -76,9 +76,9 @@ export default function Achievements({ userId }: AchievementsProps) {
     <div className="space-y-8">
       {/* Earned Badges */}
       <div>
-        <h3 className="text-2xl font-bold text-gray-900 mb-4">Your Achievements</h3>
+        <h2 className="text-2xl font-bold text-fg mb-4">Your Achievements</h2>
         {earnedBadges.length === 0 ? (
-          <p className="text-gray-500">Complete workouts to earn your first badge!</p>
+          <p className="text-muted">Complete workouts to earn your first badge!</p>
         ) : (
           <div className="grid md:grid-cols-4 gap-4">
             {earnedBadges.map((badge) => {
@@ -86,16 +86,16 @@ export default function Achievements({ userId }: AchievementsProps) {
               return (
                 <div
                   key={badge.id}
-                  className="bg-gradient-to-br from-yellow-50 to-yellow-100 rounded-lg p-6 border-2 border-yellow-300 text-center shadow-lg"
+                  className="rounded-lg p-6 border-2 border-caution/50 text-center shadow-lg"
                 >
                   <div className="mb-3 flex items-center justify-center">
-                    <div className="h-12 w-12 rounded-full bg-yellow-200 text-yellow-900 flex items-center justify-center">
+                    <div className="h-12 w-12 rounded-full bg-caution/10 text-caution flex items-center justify-center">
                       <Icon className="w-6 h-6" aria-hidden="true" />
                     </div>
                   </div>
-                  <h4 className="font-bold text-gray-900 mb-2">{badge.name}</h4>
-                  <p className="text-sm text-gray-700">{badge.description}</p>
-                  <p className="text-xs text-green-600 font-semibold mt-3">Unlocked</p>
+                  <h3 className="font-bold text-fg mb-2">{badge.name}</h3>
+                  <p className="text-sm text-fg">{badge.description}</p>
+                  <p className="text-xs text-success font-semibold mt-3">Unlocked</p>
                 </div>
               )
             })}
@@ -105,23 +105,23 @@ export default function Achievements({ userId }: AchievementsProps) {
 
       {/* Locked Badges */}
       <div>
-        <h3 className="text-2xl font-bold text-gray-900 mb-4">Unlock Next</h3>
+        <h2 className="text-2xl font-bold text-fg mb-4">Unlock Next</h2>
         <div className="grid md:grid-cols-4 gap-4">
           {lockedBadges.slice(0, 4).map((badge) => {
             const Icon = getBadgeIcon(badge)
             return (
               <div
                 key={badge.id}
-                className="bg-gray-100 rounded-lg p-6 border-2 border-gray-300 text-center opacity-60"
+                className="bg-raised rounded-lg p-6 border-2 border-line text-center opacity-60"
               >
                 <div className="mb-3 flex items-center justify-center">
-                  <div className="h-12 w-12 rounded-full bg-gray-200 text-gray-600 flex items-center justify-center">
+                  <div className="h-12 w-12 rounded-full bg-raised text-muted flex items-center justify-center">
                     <Icon className="w-6 h-6" aria-hidden="true" />
                   </div>
                 </div>
-                <h4 className="font-bold text-gray-600 mb-2">{badge.name}</h4>
-                <p className="text-sm text-gray-500 mb-3">{badge.description}</p>
-                <p className="text-xs text-gray-500 font-semibold">
+                <h3 className="font-bold text-muted mb-2">{badge.name}</h3>
+                <p className="text-sm text-muted mb-3">{badge.description}</p>
+                <p className="text-xs text-muted font-semibold">
                   {badge.criteria.type === 'workout_count' &&
                     `Complete ${badge.criteria.value} workouts`}
                   {badge.criteria.type === 'days_streak' &&

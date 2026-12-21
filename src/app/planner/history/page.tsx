@@ -10,25 +10,25 @@ export default function PlanHistoryPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-purple-50 to-indigo-100">
+      <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading...</p>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-action-fill mx-auto mb-4"></div>
+          <p className="text-muted">Loading...</p>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 py-8">
+    <div className="min-h-screen py-8">
       <div className="max-w-6xl mx-auto px-4">
         {/* Header */}
         <div className="mb-8">
-          <Link href="/planner/unified" className="text-indigo-600 hover:text-indigo-700 font-semibold mb-4 inline-block">
+          <Link href="/planner/unified" className="text-action hover:text-action font-semibold mb-4 inline-block">
             ← Back to Planner
           </Link>
-          <h1 className="text-4xl font-bold text-gray-900 mb-2">Plan History</h1>
-          <p className="text-gray-600">View, save, and manage your workout plans</p>
+          <h1 className="text-4xl font-bold text-fg mb-2">Plan History</h1>
+          <p className="text-muted">View, save, and manage your workout plans</p>
         </div>
 
         {/* Plan History Component */}

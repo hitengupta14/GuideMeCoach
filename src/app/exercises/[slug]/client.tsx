@@ -93,10 +93,10 @@ export default function ExerciseDetailClientPage({
 
   if (showLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center">
+      <div className="min-h-screen bg-raised flex items-center justify-center">
         <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 dark:border-primary-400"></div>
-          <p className="mt-4 text-gray-600 dark:text-gray-400">Loading exercise...</p>
+          <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-action-fill"></div>
+          <p className="mt-4 text-muted">Loading exercise...</p>
         </div>
       </div>
     )
@@ -104,12 +104,12 @@ export default function ExerciseDetailClientPage({
 
   if (error || !exercise) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
+      <div className="min-h-screen bg-raised">
         <div className="container py-12">
-          <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-900 rounded-2xl p-6 text-center max-w-md mx-auto">
-            <p className="text-red-800 dark:text-red-200 font-semibold">Exercise not found</p>
-            <p className="text-red-600 dark:text-red-300 text-sm mt-1">The exercise you're looking for doesn't exist.</p>
-            <Link href="/exercises" className="mt-4 inline-block text-primary-600 dark:text-primary-400 font-semibold hover:underline">
+          <div className="bg-danger/10 border border-danger/50 rounded-2xl p-6 text-center max-w-md mx-auto">
+            <p className="text-danger font-semibold">Exercise not found</p>
+            <p className="text-danger text-sm mt-1">The exercise you're looking for doesn't exist.</p>
+            <Link href="/exercises" className="mt-4 inline-block text-action font-semibold hover:underline">
               ← Back to Exercises
             </Link>
           </div>
@@ -119,9 +119,9 @@ export default function ExerciseDetailClientPage({
   }
 
   const difficultyColors: Record<string, string> = {
-    beginner: 'bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-300',
-    intermediate: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-200',
-    advanced: 'bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-300',
+    beginner: 'bg-success/10 text-success',
+    intermediate: 'bg-caution/10 text-caution',
+    advanced: 'bg-danger/10 text-danger',
   }
 
   const categoryIcons: Record<string, string> = {
@@ -152,7 +152,7 @@ export default function ExerciseDetailClientPage({
   }).replace(/</g, '\\u003c')
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
+    <div className="min-h-screen bg-raised">
       {/* SEO: Structured Data */}
       <script
         type="application/ld+json"
@@ -162,7 +162,7 @@ export default function ExerciseDetailClientPage({
       />
 
       {/* Header */}
-      <div className="bg-gradient-to-r from-primary-600 to-primary-700 text-white py-8">
+      <div className="text-fg py-8">
         <div className="container">
           <button
             onClick={() => {
@@ -172,7 +172,7 @@ export default function ExerciseDetailClientPage({
                 router.back()
               }
             }}
-            className="text-primary-100 hover:text-white mb-4 inline-block"
+            className="text-muted hover:text-fg mb-4 inline-block"
           >
             ← Back
           </button>
@@ -196,22 +196,22 @@ export default function ExerciseDetailClientPage({
           {/* Main Content */}
           <div className="lg:col-span-2 space-y-8">
             {/* Description */}
-            <section className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm p-6">
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">Overview</h2>
-              <p className="text-gray-700 dark:text-gray-300 leading-relaxed">{exercise.description}</p>
+            <section className="bg-surface rounded-2xl border border-line shadow-sm p-6">
+              <h2 className="text-2xl font-bold text-fg mb-4">Overview</h2>
+              <p className="text-fg leading-relaxed">{exercise.description}</p>
             </section>
 
             {/* Step by Step */}
             {exercise.stepByStep && exercise.stepByStep.length > 0 && (
-              <section className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm p-6">
-                <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">How to Perform</h2>
+              <section className="bg-surface rounded-2xl border border-line shadow-sm p-6">
+                <h2 className="text-2xl font-bold text-fg mb-4">How to Perform</h2>
                 <ol className="space-y-4">
                   {exercise.stepByStep.map((step: string, idx: number) => (
                     <li key={idx} className="flex gap-4">
-                      <span className="flex-shrink-0 w-8 h-8 bg-primary-600 text-white rounded-full flex items-center justify-center font-semibold">
+                      <span className="flex-shrink-0 w-8 h-8 bg-action-fill text-on-action rounded-full flex items-center justify-center font-semibold">
                         {idx + 1}
                       </span>
-                      <p className="text-gray-700 dark:text-gray-300 pt-1">{step}</p>
+                      <p className="text-fg pt-1">{step}</p>
                     </li>
                   ))}
                 </ol>
@@ -221,26 +221,26 @@ export default function ExerciseDetailClientPage({
             {/* Breathing & Tempo */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
               {exercise.breathingTechnique && (
-                <section className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm p-6">
-                  <h3 className="font-bold text-lg text-gray-900 dark:text-white mb-2">Breathing Technique</h3>
-                  <p className="text-gray-700 dark:text-gray-300">{exercise.breathingTechnique}</p>
+                <section className="bg-surface rounded-2xl border border-line shadow-sm p-6">
+                  <h3 className="font-bold text-lg text-fg mb-2">Breathing Technique</h3>
+                  <p className="text-fg">{exercise.breathingTechnique}</p>
                 </section>
               )}
               {exercise.tempo && (
-                <section className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm p-6">
-                  <h3 className="font-bold text-lg text-gray-900 dark:text-white mb-2">Tempo</h3>
-                  <p className="text-gray-700 dark:text-gray-300 font-mono text-lg">{exercise.tempo}</p>
+                <section className="bg-surface rounded-2xl border border-line shadow-sm p-6">
+                  <h3 className="font-bold text-lg text-fg mb-2">Tempo</h3>
+                  <p className="text-fg font-mono text-lg">{exercise.tempo}</p>
                 </section>
               )}
             </div>
 
             {/* Common Mistakes */}
             {exercise.commonMistakes && exercise.commonMistakes.length > 0 && (
-              <section className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-900 rounded-2xl shadow-sm p-6">
-                <h2 className="text-2xl font-bold text-yellow-950 dark:text-yellow-200 mb-4">Common Mistakes</h2>
+              <section className="bg-caution/10 border border-caution/50 rounded-2xl shadow-sm p-6">
+                <h2 className="text-2xl font-bold text-caution mb-4">Common Mistakes</h2>
                 <ul className="space-y-3">
                   {exercise.commonMistakes.map((mistake: string, idx: number) => (
-                    <li key={idx} className="flex gap-3 text-yellow-900 dark:text-yellow-200">
+                    <li key={idx} className="flex gap-3 text-caution">
                       <span className="font-bold">•</span>
                       <span>{mistake}</span>
                     </li>
@@ -251,11 +251,11 @@ export default function ExerciseDetailClientPage({
 
             {/* Injury Risks */}
             {exercise.injuryRisks && exercise.injuryRisks.length > 0 && (
-              <section className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-900 rounded-2xl shadow-sm p-6">
-                <h2 className="text-2xl font-bold text-red-950 dark:text-red-200 mb-4">Injury Risks</h2>
+              <section className="bg-danger/10 border border-danger/50 rounded-2xl shadow-sm p-6">
+                <h2 className="text-2xl font-bold text-danger mb-4">Injury Risks</h2>
                 <ul className="space-y-3">
                   {exercise.injuryRisks.map((risk: string, idx: number) => (
-                    <li key={idx} className="flex gap-3 text-red-900 dark:text-red-200">
+                    <li key={idx} className="flex gap-3 text-danger">
                       <span className="font-bold">•</span>
                       <span>{risk}</span>
                     </li>
@@ -266,10 +266,10 @@ export default function ExerciseDetailClientPage({
 
             {/* Video */}
             {exercise.videos?.demoVideo && (
-              <section className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm p-6">
-                <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">Video Demo</h2>
+              <section className="bg-surface rounded-2xl border border-line shadow-sm p-6">
+                <h2 className="text-2xl font-bold text-fg mb-4">Video Demo</h2>
                 {youtubeEmbedUrl(exercise.videos.demoVideo) ? (
-                  <div className="aspect-video bg-gray-900 rounded-lg overflow-hidden">
+                  <div className="aspect-video bg-surface rounded-lg overflow-hidden">
                     <iframe
                       width="100%"
                       height="100%"
@@ -284,7 +284,7 @@ export default function ExerciseDetailClientPage({
                     href={exercise.videos.demoVideo}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-primary-600 dark:text-primary-400 hover:underline"
+                    className="text-action hover:underline"
                   >
                     Watch Video →
                   </a>
@@ -297,12 +297,12 @@ export default function ExerciseDetailClientPage({
           <div className="space-y-6">
             {/* Equipment */}
             {exercise.equipment && exercise.equipment.length > 0 && (
-              <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm p-6">
-                <h3 className="font-bold text-lg text-gray-900 dark:text-white mb-3">Equipment</h3>
+              <div className="bg-surface rounded-2xl border border-line shadow-sm p-6">
+                <h3 className="font-bold text-lg text-fg mb-3">Equipment</h3>
                 <div className="space-y-2">
                   {exercise.equipment.map((eq: string) => (
-                    <div key={eq} className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-                      <Dumbbell className="w-4 h-4 text-gray-500 dark:text-gray-400" aria-hidden="true" />
+                    <div key={eq} className="flex items-center gap-2 text-fg">
+                      <Dumbbell className="w-4 h-4 text-muted" aria-hidden="true" />
                       <span className="capitalize">{eq.replace(/_/g, ' ')}</span>
                     </div>
                   ))}
@@ -311,18 +311,18 @@ export default function ExerciseDetailClientPage({
             )}
 
             {/* Location */}
-            <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm p-6">
-              <h3 className="font-bold text-lg text-gray-900 dark:text-white mb-3">Location</h3>
-              <div className="inline-block bg-blue-100 dark:bg-blue-900/20 text-blue-800 dark:text-blue-300 px-3 py-1 rounded-full text-sm font-medium capitalize">
+            <div className="bg-surface rounded-2xl border border-line shadow-sm p-6">
+              <h3 className="font-bold text-lg text-fg mb-3">Location</h3>
+              <div className="inline-block bg-info/10 text-info px-3 py-1 rounded-full text-sm font-medium capitalize">
                 {exercise.location}
               </div>
             </div>
 
             {/* Benefits */}
             {exercise.benefits && Object.values(exercise.benefits).some((v) => v) && (
-              <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-900 rounded-2xl shadow-sm p-6">
-                <h3 className="font-bold text-lg text-green-950 dark:text-green-200 mb-3">Benefits</h3>
-                <ul className="space-y-2 text-sm text-green-900 dark:text-green-200">
+              <div className="bg-success/10 border border-success/50 rounded-2xl shadow-sm p-6">
+                <h3 className="font-bold text-lg text-success mb-3">Benefits</h3>
+                <ul className="space-y-2 text-sm text-success">
                   {exercise.benefits.muscleGrowth && <li>• Muscle Growth</li>}
                   {exercise.benefits.fatLoss && <li>• Fat Loss</li>}
                   {exercise.benefits.posture && <li>• Posture</li>}
@@ -335,11 +335,11 @@ export default function ExerciseDetailClientPage({
 
             {/* Medical Flags */}
             {exercise.medicalFlags && (
-              <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm p-6 space-y-4">
+              <div className="bg-surface rounded-2xl border border-line shadow-sm p-6 space-y-4">
                 {exercise.medicalFlags.notRecommendedFor && exercise.medicalFlags.notRecommendedFor.length > 0 && (
                   <div>
-                    <h4 className="font-semibold text-red-700 dark:text-red-300 mb-2">Not Recommended For:</h4>
-                    <ul className="text-sm text-gray-700 dark:text-gray-300 space-y-1">
+                    <h4 className="font-semibold text-danger mb-2">Not Recommended For:</h4>
+                    <ul className="text-sm text-fg space-y-1">
                       {exercise.medicalFlags.notRecommendedFor.map((condition: string, idx: number) => (
                         <li key={idx}>• {condition}</li>
                       ))}
@@ -348,8 +348,8 @@ export default function ExerciseDetailClientPage({
                 )}
                 {exercise.medicalFlags.safeFor && exercise.medicalFlags.safeFor.length > 0 && (
                   <div>
-                    <h4 className="font-semibold text-green-700 dark:text-green-300 mb-2">Safe For:</h4>
-                    <ul className="text-sm text-gray-700 dark:text-gray-300 space-y-1">
+                    <h4 className="font-semibold text-success mb-2">Safe For:</h4>
+                    <ul className="text-sm text-fg space-y-1">
                       {exercise.medicalFlags.safeFor.map((group: string, idx: number) => (
                         <li key={idx}>• {group}</li>
                       ))}

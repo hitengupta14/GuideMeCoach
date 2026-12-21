@@ -1,10 +1,12 @@
 'use client'
 
+import toast from 'react-hot-toast'
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useAPIError } from '@/hooks/useAPIError'
 import { apiWrapper } from '@/lib/api-wrapper'
+import { useConfirm } from '@/components/ui'
 
 interface Exercise {
   id: string
@@ -33,6 +35,7 @@ interface WeekPlan {
 }
 
 export default function CustomPlannerComponent() {
+  const confirm = useConfirm()
   const { handleError, handleSuccess, handleLoading, dismissToast } = useAPIError()
   const [availableExercises, setAvailableExercises] = useState<Exercise[]>([])
   const [weeks, setWeeks] = useState<WeekPlan[]>([])
@@ -79,12 +82,12 @@ export default function CustomPlannerComponent() {
     fetchExercises()
   }, [fetchExercises])
 
-  const generateTemplate = () => {
+  const generateTemplate = async () => {
     if (availableExercises.length === 0) return
 
     const hasAnySelected = weeks.some((w) => w.days.some((d) => d.exercises.length > 0))
     if (hasAnySelected) {
-      const ok = confirm('Replace your current draft with a template plan?')
+      const ok = await confirm({ title: 'Replace your draft?', body: 'The exercises you added are replaced by the template.', confirmLabel: 'Use template' })
       if (!ok) return
     }
 
@@ -333,7 +336,7 @@ export default function CustomPlannerComponent() {
 
       // Check if already added
       if (day.exercises.some(e => e.exerciseId === exercise.id)) {
-        alert('This exercise is already added to this day')
+        toast.error('This exercise is already added to this day')
         return prevWeeks
       }
 
@@ -388,12 +391,12 @@ export default function CustomPlannerComponent() {
 
   const savePlan = async () => {
     if (!planName.trim()) {
-      alert('Please enter a plan name')
+      toast.error('Please enter a plan name')
       return
     }
 
     if (weeks.every(w => w.days.every(d => d.exercises.length === 0))) {
-      alert('Please add at least one exercise to your plan')
+      toast.error('Please add at least one exercise to your plan')
       return
     }
 
@@ -465,46 +468,46 @@ export default function CustomPlannerComponent() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-action-fill"></div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 py-8">
+    <div className="min-h-screen py-8">
       <div className="container">
         {/* Header */}
         <div className="mb-10">
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-gray-900 mb-3">Build Your Custom Plan</h1>
-          <p className="text-base sm:text-lg text-gray-600">
+          <h2 className="text-3xl sm:text-4xl font-bold text-fg mb-3">Build Your Custom Plan</h2>
+          <p className="text-base sm:text-lg text-muted">
             Hand-pick exercises week-by-week and create your personalized workout routine
           </p>
         </div>
 
         {/* Plan Info Section */}
-        <div className="bg-white rounded-xl shadow-lg p-8 mb-8 border border-gray-100">
-          <h2 className="text-2xl font-bold text-gray-900 mb-6">Plan Details</h2>
+        <div className="bg-surface rounded-xl shadow-lg p-8 mb-8 border border-line">
+          <h2 className="text-2xl font-bold text-fg mb-6">Plan Details</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">Plan Name</label>
+              <label className="block text-sm font-semibold text-fg mb-2">Plan Name</label>
               <input
                 type="text"
                 value={planName}
                 onChange={e => setPlanName(e.target.value)}
                 placeholder="e.g., My Strength Plan"
-                className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent hover:border-indigo-300 transition-colors"
+                className="w-full px-4 py-3 border-2 border-line rounded-lg hover:border-action-fill/40 transition-colors"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">Duration (Weeks)</label>
+              <label className="block text-sm font-semibold text-fg mb-2">Duration (Weeks)</label>
               <input
                 type="number"
                 min="1"
                 max="12"
                 value={durationWeeks}
                 onChange={e => setDurationWeeks(parseInt(e.target.value))}
-                className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent hover:border-indigo-300 transition-colors"
+                className="w-full px-4 py-3 border-2 border-line rounded-lg hover:border-action-fill/40 transition-colors"
               />
             </div>
             <div className="flex items-center gap-3">
@@ -513,9 +516,9 @@ export default function CustomPlannerComponent() {
                 type="checkbox"
                 checked={activateAfterSave}
                 onChange={(e) => setActivateAfterSave(e.target.checked)}
-                className="h-5 w-5 text-indigo-600"
+                className="h-5 w-5 text-action"
               />
-              <label htmlFor="activateAfterSave" className="text-sm font-semibold text-gray-700">
+              <label htmlFor="activateAfterSave" className="text-sm font-semibold text-fg">
                 Make this my active plan
               </label>
             </div>
@@ -523,19 +526,19 @@ export default function CustomPlannerComponent() {
         </div>
 
         {/* Quick Start Template */}
-        <div className="bg-white rounded-xl shadow-lg p-8 mb-8 border border-gray-100">
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">Quick Start Template</h2>
-          <p className="text-sm text-gray-600 mb-6">
+        <div className="bg-surface rounded-xl shadow-lg p-8 mb-8 border border-line">
+          <h2 className="text-2xl font-bold text-fg mb-2">Quick Start Template</h2>
+          <p className="text-sm text-muted mb-6">
             Generate a solid starting plan with sensible sets/reps/rest, then tweak as needed.
           </p>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">Template</label>
+              <label className="block text-sm font-semibold text-fg mb-2">Template</label>
               <select
                 value={templatePreset}
                 onChange={(e) => setTemplatePreset(e.target.value as any)}
-                className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-4 py-3 border-2 border-line rounded-lg"
               >
                 <option value="full_body_3">Full Body (3 days)</option>
                 <option value="upper_lower_4">Upper/Lower (4 days)</option>
@@ -544,11 +547,11 @@ export default function CustomPlannerComponent() {
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">Goal</label>
+              <label className="block text-sm font-semibold text-fg mb-2">Goal</label>
               <select
                 value={templateGoal}
                 onChange={(e) => setTemplateGoal(e.target.value as any)}
-                className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-4 py-3 border-2 border-line rounded-lg"
               >
                 <option value="hypertrophy">Hypertrophy</option>
                 <option value="strength">Strength</option>
@@ -557,11 +560,11 @@ export default function CustomPlannerComponent() {
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">Time Per Session</label>
+              <label className="block text-sm font-semibold text-fg mb-2">Time Per Session</label>
               <select
                 value={templateTime}
                 onChange={(e) => setTemplateTime(Number(e.target.value) as any)}
-                className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-4 py-3 border-2 border-line rounded-lg"
               >
                 <option value={30}>30 minutes</option>
                 <option value={45}>45 minutes</option>
@@ -573,11 +576,11 @@ export default function CustomPlannerComponent() {
           <div className="mt-6 flex flex-col sm:flex-row gap-3">
             <button
               onClick={generateTemplate}
-              className="px-6 py-3 bg-indigo-600 text-white rounded-lg font-bold hover:bg-indigo-700 transition"
+              className="px-6 py-3 bg-action-fill text-on-action rounded-lg font-bold hover:bg-action-fill/90 transition"
             >
               Generate Template
             </button>
-            <div className="text-sm text-gray-600 sm:self-center">
+            <div className="text-sm text-muted sm:self-center">
               Progression tip: hit the top of the rep range for all working sets, then add weight next session.
             </div>
           </div>
@@ -586,15 +589,15 @@ export default function CustomPlannerComponent() {
         {/* Weeks Builder */}
         <div className="space-y-6">
           {weeks.map((week, weekIdx) => (
-            <div key={weekIdx} className="bg-white rounded-xl shadow-lg p-8 border border-gray-100">
-              <h2 className="text-2xl font-bold text-gray-900 mb-6">Week {week.week}</h2>
+            <div key={weekIdx} className="bg-surface rounded-xl shadow-lg p-8 border border-line">
+              <h2 className="text-2xl font-bold text-fg mb-6">Week {week.week}</h2>
 
               {/* Days */}
               <div className="space-y-5">
                 {week.days.map((day, dayIdx) => (
-                  <div key={dayIdx} className="border-2 border-indigo-100 rounded-xl p-6 bg-gradient-to-br from-indigo-50 to-purple-50 hover:shadow-md transition-shadow">
+                  <div key={dayIdx} className="border-2 border-action-fill/40 rounded-xl p-6 hover:shadow-md transition-shadow">
                     <div className="mb-4">
-                      <h3 className="text-lg font-bold text-gray-900 mb-3">{day.day}</h3>
+                      <h3 className="text-lg font-bold text-fg mb-3">{day.day}</h3>
                       <input
                         type="text"
                         value={day.focusMuscle}
@@ -606,27 +609,27 @@ export default function CustomPlannerComponent() {
                           })
                         }}
                         placeholder="Focus muscle (e.g., Chest)"
-                        className="px-4 py-2 border-2 border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="px-4 py-2 border-2 border-line rounded-lg text-sm"
                       />
                     </div>
 
                     {/* Selected Exercises */}
                     <div className="mb-5 space-y-3">
                       {day.exercises.length === 0 ? (
-                        <p className="text-gray-500 italic py-3">No exercises added yet</p>
+                        <p className="text-muted italic py-3">No exercises added yet</p>
                       ) : (
                         day.exercises.map((ex, exIdx) => (
-                          <div key={exIdx} className="bg-white p-4 rounded-lg border-2 border-indigo-200 shadow-sm hover:shadow-md transition-shadow">
+                          <div key={exIdx} className="bg-surface p-4 rounded-lg border-2 border-action-fill/40 shadow-sm hover:shadow-md transition-shadow">
                             <div className="flex justify-between items-start mb-3">
                               <Link 
                                 href={`/exercises/${ex.exerciseName.trim().toLowerCase().replace(/\s+/g, '-').replace(/[^\w-]/g, '')}`}
-                                className="font-bold text-indigo-600 hover:text-indigo-700 text-lg"
+                                className="font-bold text-action hover:text-action text-lg"
                               >
                                 {ex.exerciseName}
                               </Link>
                               <button
                                 onClick={() => removeExerciseFromDay(weekIdx, dayIdx, exIdx)}
-                                className="text-red-600 hover:text-red-800 text-sm font-bold hover:bg-red-50 px-2 py-1 rounded transition-colors"
+                                className="text-danger hover:text-danger text-sm font-bold hover:bg-danger/10 px-2 py-1 rounded transition-colors"
                               >
                                  Remove
                               </button>
@@ -634,7 +637,7 @@ export default function CustomPlannerComponent() {
 
                             <div className="grid grid-cols-3 gap-3 text-sm">
                               <div>
-                                <label className="block text-xs text-gray-600 font-semibold">Sets</label>
+                                <label className="block text-xs text-muted font-semibold">Sets</label>
                                 <input
                                   type="number"
                                   min="1"
@@ -643,11 +646,11 @@ export default function CustomPlannerComponent() {
                                   onChange={e =>
                                     updateExerciseDetail(weekIdx, dayIdx, exIdx, 'sets', parseInt(e.target.value))
                                   }
-                                  className="w-full px-2 py-1 border-2 border-gray-200 rounded text-center font-medium focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                                  className="w-full px-2 py-1 border-2 border-line rounded text-center font-medium"
                                 />
                               </div>
                               <div>
-                                <label className="block text-xs text-gray-600 font-semibold">Reps</label>
+                                <label className="block text-xs text-muted font-semibold">Reps</label>
                                 <input
                                   type="text"
                                   value={ex.reps}
@@ -655,11 +658,11 @@ export default function CustomPlannerComponent() {
                                     updateExerciseDetail(weekIdx, dayIdx, exIdx, 'reps', e.target.value)
                                   }
                                   placeholder="8-12"
-                                  className="w-full px-2 py-1 border-2 border-gray-200 rounded text-center font-medium focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                                  className="w-full px-2 py-1 border-2 border-line rounded text-center font-medium"
                                 />
                               </div>
                               <div>
-                                <label className="block text-xs text-gray-600 font-semibold">Rest</label>
+                                <label className="block text-xs text-muted font-semibold">Rest</label>
                                 <input
                                   type="text"
                                   value={ex.rest}
@@ -667,7 +670,7 @@ export default function CustomPlannerComponent() {
                                     updateExerciseDetail(weekIdx, dayIdx, exIdx, 'rest', e.target.value)
                                   }
                                   placeholder="90s"
-                                  className="w-full px-2 py-1 border-2 border-gray-200 rounded text-center font-medium focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                                  className="w-full px-2 py-1 border-2 border-line rounded text-center font-medium"
                                 />
                               </div>
                             </div>
@@ -682,7 +685,7 @@ export default function CustomPlannerComponent() {
                         setCurrentDay({ weekIdx, dayIdx })
                         setShowExerciseModal(true)
                       }}
-                      className="w-full px-4 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-all font-bold shadow-md hover:shadow-lg"
+                      className="w-full px-4 py-3 bg-action-fill text-on-action rounded-lg hover:bg-action-fill/90 transition-all font-bold shadow-md hover:shadow-lg"
                     >
                       + Add Exercise
                     </button>
@@ -696,8 +699,8 @@ export default function CustomPlannerComponent() {
         {/* Exercise Selection Modal */}
         {showExerciseModal && currentDay && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-96 overflow-hidden flex flex-col">
-              <div className="bg-gradient-to-r from-indigo-600 to-indigo-700 text-white p-4 flex items-center justify-between">
+            <div className="bg-surface rounded-xl shadow-2xl max-w-4xl w-full max-h-96 overflow-hidden flex flex-col">
+              <div className="text-fg p-4 flex items-center justify-between">
                 <h3 className="text-lg font-bold">Select Exercise</h3>
                 <button
                   onClick={() => {
@@ -705,19 +708,19 @@ export default function CustomPlannerComponent() {
                     setCurrentDay(null)
                     setSearchExercise('')
                   }}
-                  className="text-2xl hover:bg-white/20 p-1 rounded transition"
+                  className="text-2xl hover:bg-surface p-1 rounded transition"
                 >
                   
                 </button>
               </div>
 
-              <div className="p-4 border-b border-gray-200">
+              <div className="p-4 border-b border-line">
                 <input
                   type="text"
                   placeholder="Search exercises..."
                   value={searchExercise}
                   onChange={(e) => setSearchExercise(e.target.value)}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-4 py-2 border border-line rounded-lg"
                 />
               </div>
 
@@ -738,10 +741,10 @@ export default function CustomPlannerComponent() {
                           setCurrentDay(null)
                           setSearchExercise('')
                         }}
-                        className="text-left p-3 border border-gray-200 rounded-lg hover:bg-indigo-50 hover:border-indigo-400 transition"
+                        className="text-left p-3 border border-line rounded-lg hover:bg-action-fill/10 hover:border-action-fill transition"
                       >
-                        <p className="font-semibold text-gray-900">{ex.name}</p>
-                        <p className="text-sm text-gray-600">{ex.category}</p>
+                        <p className="font-semibold text-fg">{ex.name}</p>
+                        <p className="text-sm text-muted">{ex.category}</p>
                       </button>
                     ))}
                 </div>
@@ -754,7 +757,7 @@ export default function CustomPlannerComponent() {
         <div className="mt-8 flex gap-4">
           <button
             onClick={addWeek}
-            className="px-6 py-3 bg-gray-600 text-white rounded-lg font-semibold hover:bg-gray-700 transition"
+            className="px-6 py-3 bg-surface text-fg rounded-lg font-semibold hover:bg-line transition"
           >
             + Add Week
           </button>
@@ -762,14 +765,14 @@ export default function CustomPlannerComponent() {
           <button
             onClick={savePlan}
             disabled={saving}
-            className="px-6 py-3 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-6 py-3 bg-action-fill text-on-action rounded-lg font-semibold hover:bg-action-fill/90 transition disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {saving ? 'Saving...' : 'Save Plan'}
           </button>
 
           <button
             onClick={() => router.back()}
-            className="px-6 py-3 bg-gray-300 text-gray-700 rounded-lg font-semibold hover:bg-gray-400 transition"
+            className="px-6 py-3 bg-line text-fg rounded-lg font-semibold hover:bg-line transition"
           >
             Cancel
           </button>
