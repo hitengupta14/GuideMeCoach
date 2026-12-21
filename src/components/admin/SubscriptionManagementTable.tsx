@@ -11,6 +11,10 @@ import {
 import { formatDistanceToNow } from 'date-fns'
 import { csrfFetch } from '@/lib/csrf-client'
 
+// A fixed locale and time zone, so the server and the browser print the same date
+// (the browser's own locale caused a hydration error, React #418).
+const endDate = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })
+
 interface SubscriptionUser {
   id: string
   email: string
@@ -171,7 +175,7 @@ export default function SubscriptionManagementTable({ users }: Props) {
                     <div className="flex flex-col">
                       <p className="text-sm text-gray-900 dark:text-white">
                         {user.subscriptionEndsAt
-                          ? new Date(user.subscriptionEndsAt).toLocaleDateString()
+                          ? endDate.format(new Date(user.subscriptionEndsAt))
                           : 'N/A'}
                       </p>
                       {daysUntilExpiry !== null && daysUntilExpiry > 0 && (
