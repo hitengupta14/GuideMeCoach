@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/db'
 import { adminActivityLogs, entitlements, subscriptionHistory, users } from '@/db/schema'
 import { eq, sql } from 'drizzle-orm'
-import { requireAdmin } from '@/lib/admin-auth'
+import { assertCanActOn, requireAdmin } from '@/lib/admin-auth'
 import { isEntitlementsAvailable } from '@/lib/entitlements'
 import { withApiTelemetry } from '@/lib/api-telemetry'
 
@@ -27,6 +27,8 @@ async function grantSubscription(
   try {
     const admin = await requireAdmin(request, { permission: 'canManageSubscriptions' })
     if (admin instanceof NextResponse) return admin
+    const denied = await assertCanActOn(admin, params.userId)
+    if (denied) return denied
     const { userId: adminId, email: adminEmail } = admin
 
     let body: { planType?: PlanType; durationDays?: number; reason?: string } = {}

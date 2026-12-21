@@ -75,7 +75,7 @@ async function disconnectWearable(req: NextRequest) {
       and(
         eq(wearableConnections.userId, userId),
         eq(wearableConnections.provider, provider),
-        eq(wearableConnections.isActive, 'true')
+        eq(wearableConnections.isActive, true)
       )
     )
     .limit(1)
@@ -103,7 +103,7 @@ async function disconnectWearable(req: NextRequest) {
   await db
     .update(wearableConnections)
     .set({
-      isActive: 'false',
+      isActive: false,
       accessToken: encryptSecret('revoked'),
       refreshToken: null,
       expiresAt: null,

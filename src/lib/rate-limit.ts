@@ -126,6 +126,15 @@ export const authRateLimiter = createRateLimiter(
 )
 
 /**
+ * Login limiter by network address. Looser than authRateLimiter because many mobile users share
+ * one address; each account also has its own limit (see password-login.ts).
+ */
+export const loginIpRateLimiter = createRateLimiter(
+  15 * 60 * 1000, // 15 minutes
+  30
+)
+
+/**
  * API route rate limiter (standard limits)
  */
 export const apiRateLimiter = createRateLimiter(

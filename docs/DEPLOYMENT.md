@@ -19,6 +19,37 @@ The Stage 1 migration is safe to run while the previous version is still live.
 5. Deploy the code.
 6. Make one Razorpay test-mode purchase. Check that Premium turns on, and that `payment_webhook_events` shows the event as `processed`.
 
+## Stage 1 follow-ups and Stage 2 (migrations 0002 to 0006)
+
+Run these on a restored copy first, as above, then on production at a quiet time.
+
+1. **Check the database timezone first:** run `show timezone;` on production. Migration `0004_timezones` turns every date column into a timezone-aware one and reads existing values as UTC, which is what the app always wrote. If the database is not set to UTC, columns filled by the database itself (`created_at` defaults) were written in that zone instead; stop and ask before migrating.
+2. `0004_timezones` and `0002_decimal_body_weight` rewrite many tables and lock each while it runs. Time them on the copy.
+3. `0005_unique_rules` removes duplicate rows before adding unique rules. Medical history keeps every reported condition and restriction; AI quotas keep the highest usage. Count duplicates on the copy beforehand if you want a record.
+4. `0006_ai_cache_privacy` removes chat messages and health conditions from AI cache metadata.
+5. Deploy the code, then sign in on web and on the phone app to check sessions. Existing sessions keep working: refresh tokens saved before this release are still accepted until they expire.
+
+What changes for people:
+
+- Changing or resetting a password signs out every other device.
+- A second browser tab no longer signs the person out.
+- Login and signup no longer say whether an email is registered. Someone who signs up with an email that already has an account gets an email telling them so.
+- Passwords are re-hashed with a stronger setting the next time each person logs in.
+- The mobile app now sends `X-Client: mobile`. Versions without it still get tokens because they send no `Origin` header. Once most people have updated, that fallback can be removed in `src/lib/refresh-token.ts`.
+
+## Account deletion
+
+Deleting an account (by the person, or by an admin) removes workouts, plans, pain, soreness, measurements, medical history, chat, AI usage, favourites, achievements, wearable data, videos, push tokens and sessions, and anonymises the user row. These are kept:
+
+- `payments`, `payment_orders` and `subscription_history`: financial records. After a permanent delete by an admin, payments and payment orders stay with no user attached.
+- `admin_activity_logs`: the record of staff actions.
+
+Uploaded video **files** stay in S3. The deletion is logged with a count (`storedVideoFiles`). Remove the files from the bucket by hand until storage deletion is built. Video upload is switched off, so new files are not being added.
+
+## Secrets
+
+CI runs `npm run check:secrets` on every tracked file. An earlier version of `drizzle.config.ts` contained a database password; it is gone from the code but remains in git history. If that password is used anywhere, change it.
+
 ## Later deployments
 
 ```bash

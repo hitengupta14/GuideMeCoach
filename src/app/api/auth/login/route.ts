@@ -2,13 +2,13 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/db'
 import { users } from '@/db/schema'
 import { eq } from 'drizzle-orm'
-import { verifyPassword } from '@/lib/auth'
 import { loginSchema } from '@/lib/validations'
 import { logger } from '@/lib/logger'
-import { authRateLimiter } from '@/lib/rate-limit'
+import { loginIpRateLimiter } from '@/lib/rate-limit'
+import { checkPasswordLogin } from '@/lib/password-login'
 import { z } from 'zod'
 import { SignJWT } from 'jose'
-import { createRefreshToken } from '@/lib/refresh-token'
+import { createRefreshToken, tokenFieldsForClient } from '@/lib/refresh-token'
 import { getJwtSecretKey } from '@/lib/jwt'
 import { withApiTelemetry } from '@/lib/api-telemetry'
 import { computeProfileCompletion, setProfileCompleteCookie } from '@/lib/profile-completion'
@@ -19,7 +19,7 @@ async function login(request: NextRequest) {
   try {
     const JWT_SECRET = getJwtSecretKey()
     // Rate limiting
-    const rateLimitResult = await authRateLimiter(request)
+    const rateLimitResult = await loginIpRateLimiter(request)
     if (!rateLimitResult.allowed) {
       logger.warn('Login rate limit exceeded', { ip: request.ip })
       return NextResponse.json(
@@ -37,8 +37,15 @@ async function login(request: NextRequest) {
     const validated = loginSchema.parse(body)
     const { email, password } = validated
 
-    // Find user
-    const user = await db
+    const check = await checkPasswordLogin(request, email, password)
+    if (!check.ok) {
+      return NextResponse.json(
+        { error: check.error, ...(check.code ? { code: check.code } : {}), ...(check.email ? { email: check.email } : {}) },
+        { status: check.status, ...(check.retryAfter ? { headers: { 'Retry-After': String(check.retryAfter) } } : {}) }
+      )
+    }
+
+    const [foundUser] = await db
       .select({
         id: users.id,
         email: users.email,
@@ -62,69 +69,8 @@ async function login(request: NextRequest) {
         status: users.status,
       })
       .from(users)
-      .where(eq(users.email, email.toLowerCase()))
+      .where(eq(users.id, check.userId))
       .limit(1)
-
-    if (user.length === 0) {
-      logger.warn('Login attempt with non-existent email', { email: email.substring(0, 5) + '***' })
-      return NextResponse.json(
-        { error: 'Invalid credentials' },
-        { status: 401 }
-      )
-    }
-
-    const foundUser = user[0]
-    // Enforce account status (blocked/deleted users cannot log in).
-    if (foundUser.status && foundUser.status !== 'active') {
-      logger.warn('Login attempt for non-active account', { userId: foundUser.id, status: foundUser.status })
-      return NextResponse.json(
-        {
-          error:
-            foundUser.status === 'blocked'
-              ? 'Your account is blocked. Please contact support.'
-              : 'Your account is not active.',
-          code:
-            foundUser.status === 'blocked'
-              ? 'ACCOUNT_BLOCKED'
-              : foundUser.status === 'deleted'
-                ? 'ACCOUNT_DELETED'
-                : 'ACCOUNT_INACTIVE',
-        },
-        { status: 403 }
-      )
-    }
-
-    // Check if email is verified
-    if (!foundUser.emailVerified) {
-      logger.warn('Login attempt with unverified email', { userId: foundUser.id })
-      return NextResponse.json(
-        {
-          error: 'Please verify your email before logging in',
-          code: 'EMAIL_NOT_VERIFIED',
-          email: foundUser.email,
-        },
-        { status: 403 }
-      )
-    }
-
-    // Verify password
-    if (!foundUser.passwordHash) {
-      logger.error('User has no password hash', new Error('Missing password hash'), { userId: foundUser.id })
-      return NextResponse.json(
-        { error: 'User authentication not configured' },
-        { status: 401 }
-      )
-    }
-
-    const passwordValid = await verifyPassword(password, foundUser.passwordHash)
-    
-    if (!passwordValid) {
-      logger.warn('Invalid password attempt', { email: email.substring(0, 5) + '***' })
-      return NextResponse.json(
-        { error: 'Invalid credentials' },
-        { status: 401 }
-      )
-    }
 
     // Update last login
     await db
@@ -163,9 +109,7 @@ async function login(request: NextRequest) {
         success: true,
         message: 'Login successful',
         data: {
-          token,
-          refreshToken: refreshToken.token,
-          refreshTokenExpiresAt: refreshToken.expiresAt.toISOString(),
+          ...tokenFieldsForClient(request, { token, refreshToken }),
           user: {
             id: foundUser.id,
             email: foundUser.email,

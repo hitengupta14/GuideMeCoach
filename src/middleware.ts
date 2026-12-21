@@ -157,23 +157,26 @@ export async function middleware(request: NextRequest) {
         'magnetometer=()',
         'gyroscope=()',
         'accelerometer=()',
-        'payment=()',
+        // Razorpay's checkout frame may use the Payment Request API (some UPI and card wallets).
+        'payment=(self "https://api.razorpay.com")',
       ].join(', ')
     )
 
-    // Content Security Policy (kept compatible with Next.js + Razorpay checkout)
+    // Content Security Policy. Lists the outside services the browser may reach.
+    // Scripts still allow inline code: Next.js 14 adds inline scripts to every page, and the
+    // alternative (a per-request nonce) would stop every page from being cached. See SEC-13.
     const csp = [
       "default-src 'self'",
       "base-uri 'self'",
       "object-src 'none'",
       "frame-ancestors 'none'",
-      "form-action 'self'",
+      "form-action 'self' https://accounts.google.com",
       "img-src 'self' data: blob: https:",
       "font-src 'self' data: https:",
       "style-src 'self' 'unsafe-inline' https:",
       "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com",
-      "frame-src 'self' https://*.razorpay.com",
-      "connect-src 'self' https: wss:",
+      "frame-src 'self' https://*.razorpay.com https://www.youtube-nocookie.com https://accounts.google.com",
+      `connect-src 'self' https://*.razorpay.com https://accounts.google.com${SENTRY_ORIGIN ? ` ${SENTRY_ORIGIN}` : ''}`,
       "media-src 'self' blob: https:",
       'upgrade-insecure-requests',
     ].join('; ')
@@ -182,6 +185,16 @@ export async function middleware(request: NextRequest) {
 
   return response
 }
+
+// Error reports from the browser go to the Sentry host in the public DSN, and nowhere else.
+function originOf(url: string | undefined): string | null {
+  try {
+    return url ? new URL(url).origin : null
+  } catch {
+    return null
+  }
+}
+const SENTRY_ORIGIN = originOf(process.env.NEXT_PUBLIC_SENTRY_DSN)
 
 export const config = {
   matcher: [

@@ -324,7 +324,7 @@ async function syncWearables(req: NextRequest) {
     const days = clampDays(body?.days)
     const providerFilter = typeof body?.provider === 'string' ? (body.provider as Provider) : null
 
-    const whereConds = [eq(wearableConnections.userId, userId), eq(wearableConnections.isActive, 'true')]
+    const whereConds = [eq(wearableConnections.userId, userId), eq(wearableConnections.isActive, true)]
     if (providerFilter) whereConds.push(eq(wearableConnections.provider, providerFilter))
 
     const connections = await db
@@ -370,7 +370,7 @@ async function syncWearables(req: NextRequest) {
 	        await db
 	          .update(wearableConnections)
 	          .set({
-	            isActive: 'false',
+	            isActive: false,
 	            accessToken: encryptSecret('revoked'),
 	            refreshToken: null,
 	            expiresAt: null,

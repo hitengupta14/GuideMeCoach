@@ -71,3 +71,26 @@ export async function requireAdmin(
 
   return { userId, adminRole: normalizedRole ?? adminRole, email: user.email ?? null }
 }
+
+/**
+ * Checks that an admin may act on another account (block, delete, grant, cancel, verify).
+ * Admins cannot act on their own account, and only a super admin can act on another admin.
+ * Returns a response to send back when the action is not allowed, or null when it is.
+ */
+export async function assertCanActOn(admin: AdminAuthResult, targetUserId: string): Promise<NextResponse | null> {
+  if (admin.userId === targetUserId) {
+    return NextResponse.json({ error: 'You cannot perform this action on your own account' }, { status: 403 })
+  }
+  const [target] = await db
+    .select({ isAdmin: users.isAdmin })
+    .from(users)
+    .where(eq(users.id, targetUserId))
+    .limit(1)
+  if (!target) {
+    return NextResponse.json({ error: 'User not found' }, { status: 404 })
+  }
+  if (target.isAdmin && admin.adminRole !== 'super_admin') {
+    return NextResponse.json({ error: 'Only a super admin can act on another admin account' }, { status: 403 })
+  }
+  return null
+}

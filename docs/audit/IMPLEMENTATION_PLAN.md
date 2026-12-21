@@ -114,6 +114,19 @@ Move rules out of routes in this order: payments, workouts, planning, AI. Each m
 
 **Rollback:** accept old and new refresh tokens during the change. Keep the previous deployment ready during the framework upgrade.
 
+### Stage 2 status (21 December 2026)
+
+On the branch `stage-2-security`. Not deployed; see [DEPLOYMENT.md](../DEPLOYMENT.md) for the migration order and the timezone check.
+
+| Status | Issues |
+|---|---|
+| Fixed in code, with tests | SEC-01, SEC-02, SEC-03, SEC-04, SEC-05, SEC-06, SEC-07, SEC-10, SEC-11, SEC-12, SEC-14, SEC-15, DB-02, DB-03, DB-05, PAY-09 (Stage 1) |
+| Partly fixed | SEC-13: services are listed, video embeds work, and the payment permission allows Razorpay. Inline scripts are still allowed, because a per-request nonce would stop every page from being cached. QA-04: eight unused modules removed. The parallel `user/` and `v1/` APIs remain until a v1 contract is published. |
+| Separate branch | SEC-09: framework upgrade. |
+| Not started | DB-04 (one source of truth for health and billing facts). It needs the Stage 4 screens to move first. |
+
+Known gap: uploaded video files are not removed from S3 when an account is deleted (the database rows are). Video upload is switched off.
+
 ## Stage 3: Design system
 
 **Goal:** shared tokens and components, used first on simple pages.

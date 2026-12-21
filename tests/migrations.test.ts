@@ -49,7 +49,9 @@ test('an existing database is adopted without losing data, and only on request',
     for (const part of baseline.split('--> statement-breakpoint')) await sql.unsafe(part)
     const [user] = await sql`insert into users (email, name) values ('old@example.test', 'Old') returning id`
     const [exercise] = await sql`insert into exercises (name, slug, category, difficulty, location, equipment, description, step_by_step) values ('Squat', 'squat', 'strength', 'beginner', 'both', '{none}', 'Test', '[]') returning id`
-    const [session] = await sql`insert into workout_sessions (user_id, day_name, duration, completed_at) values (${user.id}, 'Day 1', 30, now()) returning id`
+    // The app wrote times as UTC wall-clock values into columns without a timezone.
+    const [session] = await sql`insert into workout_sessions (user_id, day_name, duration, completed_at) values (${user.id}, 'Day 1', 30, '2026-03-01 23:30:00') returning id`
+    await sql`insert into wearable_connections (user_id, provider, access_token, is_active) values (${user.id}, 'fitbit', 'x', 'false')`
     await sql`insert into workout_sets (user_id, session_id, exercise_id, set_number, weight) values (${user.id}, ${session.id}, ${exercise.id}, 1, 60)`
 
     const refused = run()
@@ -67,8 +69,57 @@ test('an existing database is adopted without losing data, and only on request',
     assert.equal((await sql`select weight from workout_sets`)[0].weight, 60)
     await sql`update workout_sets set weight = 62.5`
     assert.equal((await sql`select weight from workout_sets`)[0].weight, 62.5)
+    // Times keep their exact moment whatever the database's own timezone (this one may not be UTC).
+    const [time] = await sql`select completed_at = '2026-03-01T23:30:00Z'::timestamptz as same from workout_sessions where id = ${session.id}`
+    assert.equal(time.same, true)
+    assert.equal((await sql`select is_active from wearable_connections`)[0].is_active, false)
     assert.equal(run().status, 0)
   } finally {
     await sql.end()
+  }
+})
+
+test('duplicate rows are merged cautiously before unique rules are added', async () => {
+  const dupName = `${name}_dup`
+  const dupUrl = new URL(url.href)
+  dupUrl.pathname = `/${dupName}`
+  await admin.unsafe(`drop database if exists "${dupName}"`)
+  await admin.unsafe(`create database "${dupName}"`)
+  const sql = postgres(dupUrl.href, { max: 1, onnotice: () => {} })
+  const apply = async (file: string) => {
+    for (const part of readFileSync(path.join(root, 'migrations', file), 'utf8').split('--> statement-breakpoint')) await sql.unsafe(part)
+  }
+  try {
+    for (const file of ['0000_baseline.sql', '0001_stage1_payments_and_decimals.sql', '0002_decimal_body_weight.sql', '0003_account_deletion.sql', '0004_timezones.sql']) {
+      await apply(file)
+    }
+    const [user] = await sql`insert into users (email) values ('dup@example.test') returning id`
+    // Older row saved as JSON text (how the app wrote it), newer row as a plain array.
+    await sql`insert into user_medical_history (user_id, medical_conditions, affected_joints, exclude_heavy_lifting, updated_at) values
+      (${user.id}, to_jsonb('["knee_pain"]'::text), '["knee"]', true, now() - interval '1 day'),
+      (${user.id}, '["lower_back_pain"]', to_jsonb('[]'::text), false, now())`
+    await sql`insert into ai_usage_quotas (user_id, feature, used_count, monthly_limit, reset_at) values
+      (${user.id}, 'chat', 7, 25, now()), (${user.id}, 'chat', 0, 25, now())`
+
+    await apply('0005_unique_rules.sql')
+
+    const history = await sql`select medical_conditions, affected_joints, exclude_heavy_lifting from user_medical_history`
+    assert.equal(history.length, 1)
+    assert.deepEqual([...history[0].medical_conditions].sort(), ['knee_pain', 'lower_back_pain'])
+    assert.deepEqual(history[0].affected_joints, ['knee'])
+    assert.equal(history[0].exclude_heavy_lifting, true)
+    assert.deepEqual((await sql`select used_count from ai_usage_quotas`).map((r) => r.used_count), [7])
+    await assert.rejects(sql`insert into ai_usage_quotas (user_id, feature, used_count, monthly_limit, reset_at) values (${user.id}, 'chat', 0, 25, now())`)
+
+    // Personal details already in the AI cache are removed, in both stored forms.
+    await sql`insert into ai_response_cache (cache_key, feature, response, metadata) values
+      ('a', 'chat', '{}', ${sql.json({ userMessage: 'my knee hurts', experienceLevel: 'beginner' })}),
+      ('b', 'planner', '{}', to_jsonb('{"medicalConditions":["knee_pain"],"goal":"strength"}'::text))`
+    await apply('0006_ai_cache_privacy.sql')
+    const cached = await sql`select cache_key, metadata from ai_response_cache order by cache_key`
+    assert.deepEqual(cached.map((r) => r.metadata), [{ experienceLevel: 'beginner' }, { goal: 'strength' }])
+  } finally {
+    await sql.end()
+    await admin.unsafe(`drop database if exists "${dupName}"`)
   }
 })

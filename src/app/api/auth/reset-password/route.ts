@@ -7,6 +7,7 @@ import { authRateLimiter } from '@/lib/rate-limit'
 import { passwordResetSchema, newPasswordSchema } from '@/lib/validations'
 import { sendEmail, getPasswordResetEmailHtml } from '@/lib/email'
 import { hashPassword } from '@/lib/auth'
+import { revokeAllUserTokens } from '@/lib/refresh-token'
 import { z } from 'zod'
 import crypto from 'crypto'
 
@@ -140,15 +141,19 @@ export async function PUT(request: NextRequest) {
     const passwordHash = await hashPassword(password)
 
     // Update password and clear reset token
-    await db
-      .update(users)
-      .set({
-        passwordHash,
-        passwordResetToken: null,
-        passwordResetTokenExpiry: null,
-        updatedAt: new Date(),
-      })
-      .where(eq(users.id, foundUser.id))
+    // A reset usually means the password may be known to someone else, so end every session.
+    await db.transaction(async (tx) => {
+      await tx
+        .update(users)
+        .set({
+          passwordHash,
+          passwordResetToken: null,
+          passwordResetTokenExpiry: null,
+          updatedAt: new Date(),
+        })
+        .where(eq(users.id, foundUser.id))
+      await revokeAllUserTokens(foundUser.id, tx)
+    })
 
     logger.info('Password reset successful', { userId: foundUser.id })
 

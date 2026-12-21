@@ -10,26 +10,37 @@ async function loadBcrypt(): Promise<BcryptModule> {
   return bcryptPromise
 }
 
-/**
- * Hash a password using PBKDF2
- */
-export async function hashPassword(password: string): Promise<string> {
+// PBKDF2-SHA512 with 210,000 rounds, the OWASP recommendation for this hash.
+// Stored as "pbkdf2_sha512:<rounds>:<salt>:<hash>". Older hashes are "<salt>:<hash>" with
+// 100,000 rounds; they still verify and are upgraded at the next successful login.
+const PBKDF2_ROUNDS = 210_000
+const LEGACY_PBKDF2_ROUNDS = 100_000
+const PREFIX = 'pbkdf2_sha512'
+
+function pbkdf2(password: string, salt: string, rounds: number): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const salt = crypto.randomBytes(16).toString('hex')
-    crypto.pbkdf2(password, salt, 100000, 64, 'sha512', (err, derived) => {
-      if (err) {
-        reject(err)
-        return
-      }
-      const hash = derived.toString('hex')
-      resolve(`${salt}:${hash}`)
-    })
+    crypto.pbkdf2(password, salt, rounds, 64, 'sha512', (err, derived) => (err ? reject(err) : resolve(derived)))
   })
 }
 
 /**
+ * Hash a password using PBKDF2
+ */
+export async function hashPassword(password: string): Promise<string> {
+  const salt = crypto.randomBytes(16).toString('hex')
+  const hash = (await pbkdf2(password, salt, PBKDF2_ROUNDS)).toString('hex')
+  return [PREFIX, String(PBKDF2_ROUNDS), salt, hash].join(':')
+}
+
+/** True when a stored hash uses an older or weaker format and should be replaced. */
+export function passwordNeedsRehash(passwordHash: string): boolean {
+  const parts = passwordHash.split(':')
+  return !(parts.length === 4 && parts[0] === PREFIX && Number(parts[1]) >= PBKDF2_ROUNDS)
+}
+
+/**
  * Verify a password against its hash
- * Supports both bcrypt and PBKDF2 formats
+ * Supports bcrypt, the current PBKDF2 format and the older PBKDF2 format
  */
 export async function verifyPassword(password: string, passwordHash: string): Promise<boolean> {
   // Check if it's a bcrypt hash (starts with $2a$, $2b$, or $2y$)
@@ -44,29 +55,30 @@ export async function verifyPassword(password: string, passwordHash: string): Pr
     }
   }
   
-  // Otherwise, assume it's PBKDF2 format (salt:hash)
-  return new Promise((resolve) => {
-    const [salt, hash] = passwordHash.split(':')
-    if (!salt || !hash) {
-      resolve(false)
-      return
-    }
-    crypto.pbkdf2(password, salt, 100000, 64, 'sha512', (err, derived) => {
-      if (err) {
-        console.error('PBKDF2 verification error:', err)
-        resolve(false)
-        return
-      }
+  // PBKDF2: current format (prefix:rounds:salt:hash) or older format (salt:hash).
+  const parts = passwordHash.split(':')
+  let rounds = LEGACY_PBKDF2_ROUNDS
+  let salt: string | undefined
+  let hash: string | undefined
+  if (parts.length === 4 && parts[0] === PREFIX) {
+    rounds = Number(parts[1])
+    salt = parts[2]
+    hash = parts[3]
+    if (!Number.isInteger(rounds) || rounds < 1 || rounds > 10_000_000) return false
+  } else if (parts.length === 2) {
+    salt = parts[0]
+    hash = parts[1]
+  }
+  if (!salt || !hash) return false
 
-      const expected = Buffer.from(hash, 'hex')
-      if (expected.length !== derived.length) {
-        resolve(false)
-        return
-      }
-
-      resolve(crypto.timingSafeEqual(expected, derived))
-    })
-  })
+  try {
+    const derived = await pbkdf2(password, salt, rounds)
+    const expected = Buffer.from(hash, 'hex')
+    return expected.length === derived.length && crypto.timingSafeEqual(expected, derived)
+  } catch (error) {
+    console.error('PBKDF2 verification error:', error)
+    return false
+  }
 }
 
 /**

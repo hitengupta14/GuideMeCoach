@@ -6,10 +6,19 @@ import { hashPassword } from '@/lib/auth'
 import { signupSchema } from '@/lib/validations'
 import { logger } from '@/lib/logger'
 import { authRateLimiter } from '@/lib/rate-limit'
-import { sendEmail, getVerificationEmailHtml } from '@/lib/email'
+import { sendEmail, getAccountExistsEmailHtml, getVerificationEmailHtml } from '@/lib/email'
 import { getGlobalAppSettings } from '@/lib/app-settings'
 import { z } from 'zod'
 import crypto from 'crypto'
+
+// The same answer for a new and an existing email (see above).
+function signupAccepted(email: string, name: string) {
+  return {
+    success: true,
+    message: 'Account created successfully. Please verify your email to continue.',
+    data: { user: { email, name, emailVerified: false } },
+  }
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -41,21 +50,23 @@ export async function POST(request: NextRequest) {
 
     // Check if user already exists
     const existingUser = await db
-      .select()
+      .select({ email: users.email })
       .from(users)
       .where(eq(users.email, email.toLowerCase()))
       .limit(1)
 
-    if (existingUser.length > 0) {
-      logger.warn('Signup attempt with existing email', { email: email.substring(0, 5) + '***' })
-      return NextResponse.json(
-        { error: 'Email already registered' },
-        { status: 409 }
-      )
-    }
-
-    // Hash password
+    // Hash first, so an existing email takes as long to answer as a new one.
     const passwordHash = await hashPassword(password)
+
+    // Answer exactly as for a new account, so signup cannot be used to find out who is
+    // registered. The owner gets an email telling them they already have an account.
+    if (existingUser.length > 0) {
+      logger.info('Signup attempt with existing email')
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
+      const { html, text } = getAccountExistsEmailHtml(appUrl)
+      await sendEmail({ to: existingUser[0].email, subject: 'You already have a GuideMeCoach account', html, text })
+      return NextResponse.json(signupAccepted(email.toLowerCase(), name.trim()), { status: 201 })
+    }
 
     // Generate email verification token
     const verificationToken = crypto.randomBytes(32).toString('hex')
@@ -88,21 +99,7 @@ export async function POST(request: NextRequest) {
 
     // Do NOT create an authenticated session until the email is verified.
     // This prevents unverified accounts from accessing protected areas.
-    const response = NextResponse.json(
-      {
-        success: true,
-        message: 'Account created successfully. Please verify your email to continue.',
-        data: {
-          user: {
-            id: newUser[0].id,
-            email: newUser[0].email,
-            name: newUser[0].name,
-            emailVerified: false,
-          },
-        },
-      },
-      { status: 201 }
-    )
+    const response = NextResponse.json(signupAccepted(newUser[0].email, newUser[0].name ?? ''), { status: 201 })
 
     logger.info('User signup successful', { userId: newUser[0].id })
     return response

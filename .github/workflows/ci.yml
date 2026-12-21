@@ -39,6 +39,9 @@ jobs:
       - name: Install (web)
         run: npm ci
 
+      - name: No secrets in tracked files
+        run: npm run check:secrets
+
       - name: Lint (web)
         run: npm run lint
 

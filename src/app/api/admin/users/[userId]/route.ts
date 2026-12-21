@@ -3,6 +3,7 @@ import { users, subscriptionHistory, workoutSessions } from '@/db/schema'
 import { eq, desc, sql } from 'drizzle-orm'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin } from '@/lib/admin-auth'
+import { toSafeUser } from '@/lib/safe-user'
 
 export async function GET(
   request: NextRequest,
@@ -46,7 +47,7 @@ export async function GET(
     return NextResponse.json(
       {
         user: {
-          ...user,
+          ...toSafeUser(user),
           recentWorkoutCount,
           subscriptionHistory: subHistory,
         },

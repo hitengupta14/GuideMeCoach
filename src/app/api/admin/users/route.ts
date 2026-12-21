@@ -1,3 +1,4 @@
+import { toSafeUser } from '@/lib/safe-user'
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/db'
 import { users, workoutSessions } from '@/db/schema'
@@ -107,7 +108,7 @@ export const GET = withApiTelemetry(
     }
 
     const usersWithStats = userRows.map((u) => ({
-      ...u,
+      ...toSafeUser(u),
       recentWorkouts: countsByUserId.get(u.id) || 0,
     }))
 

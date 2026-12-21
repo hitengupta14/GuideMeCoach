@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm'
 import { SignJWT, createRemoteJWKSet, jwtVerify } from 'jose'
 import { getJwtSecretKey } from '@/lib/jwt'
 import { createRefreshToken } from '@/lib/refresh-token'
+import { linkGoogleSignIn } from '@/lib/google-link'
 import { getGlobalAppSettings } from '@/lib/app-settings'
 import { computeProfileCompletion, setProfileCompleteCookie } from '@/lib/profile-completion'
 
@@ -128,7 +129,7 @@ export async function GET(request: NextRequest) {
         status: users.status,
       })
       .from(users)
-      .where(eq(users.email, email))
+      .where(eq(users.email, email.toLowerCase()))
       .limit(1)
     let userRecord = existing[0]
 
@@ -136,7 +137,7 @@ export async function GET(request: NextRequest) {
       const inserted = await db
         .insert(users)
         .values({
-          email,
+          email: email.toLowerCase(),
           name,
           emailVerified: emailVerified,
           lastLoginAt: new Date(),
@@ -156,11 +157,18 @@ export async function GET(request: NextRequest) {
         return response
       }
 
-      // Update verification and name if needed
-      await db
-        .update(users)
-        .set({ emailVerified: emailVerified || existing[0].emailVerified, name: name || existing[0].name, lastLoginAt: new Date() })
-        .where(eq(users.id, existing[0].id))
+      const linked = await linkGoogleSignIn(existing[0], { emailVerified, name })
+      if (!linked.ok) {
+        const response = NextResponse.redirect(`${appUrl}/auth/login?error=google_email_unverified`)
+        response.cookies.set('google_oauth_state', '', {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === 'production',
+          sameSite: 'lax',
+          maxAge: 0,
+          path: '/',
+        })
+        return response
+      }
       userRecord = { ...existing[0], emailVerified: emailVerified || existing[0].emailVerified, name: name || existing[0].name }
     }
 

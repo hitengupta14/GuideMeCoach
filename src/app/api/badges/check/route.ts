@@ -124,9 +124,10 @@ export async function POST(request: NextRequest) {
             userId,
             badgeId: badge.id,
           })
+          .onConflictDoNothing()
           .returning()
 
-        newBadges.push(earned[0])
+        if (earned[0]) newBadges.push(earned[0])
       }
     }
 

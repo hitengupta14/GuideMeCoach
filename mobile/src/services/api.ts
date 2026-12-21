@@ -762,10 +762,18 @@ export const apiClient = {
   
   // ===== Settings =====
   async changePassword(currentPassword: string, newPassword: string) {
-    return this.request('/auth/change-password', {
+    const result: any = await this.request('/auth/change-password', {
       method: 'POST',
       body: JSON.stringify({ currentPassword, newPassword }),
     });
+    // The server signs out every device and returns new tokens for this one.
+    const accessToken = result?.data?.token as string | undefined;
+    const refreshToken = result?.data?.refreshToken as string | undefined;
+    if (accessToken && refreshToken) {
+      this.setTokens(accessToken, refreshToken);
+      await this._authUpdateHandler?.({ accessToken, refreshToken });
+    }
+    return result;
   },
 
   async createConversation(payload: { topic: string; title: string; firstMessage?: string }) {

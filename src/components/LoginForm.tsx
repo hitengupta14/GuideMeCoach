@@ -25,6 +25,13 @@ function sanitizeRedirectPath(raw: string | null): string | null {
   }
 }
 
+// Errors the Google sign-in callback can send back in the address.
+const GOOGLE_ERRORS: Record<string, string> = {
+  google_email_missing: 'Google did not share an email address. Please try another sign-in method.',
+  google_email_unverified: 'Google has not verified this email address, so it cannot sign in to an existing account.',
+  account_inactive: 'This account is not active. Please contact support.',
+}
+
 export default function LoginForm() {
   const [formData, setFormData] = useState({
     email: '',
@@ -55,6 +62,9 @@ export default function LoginForm() {
         body: 'Check your email for the verification link (or console in dev mode). After verifying, you can log in.',
       })
     }
+
+    const googleError = params.get('error')
+    if (googleError && GOOGLE_ERRORS[googleError]) setError(GOOGLE_ERRORS[googleError])
 
     // Store redirect path for after login
     if (redirect) {

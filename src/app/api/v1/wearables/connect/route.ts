@@ -192,12 +192,12 @@ export async function POST(req: NextRequest) {
     // Keep only one active connection per user/provider.
     await db
       .update(wearableConnections)
-      .set({ isActive: 'false', updatedAt: now })
+      .set({ isActive: false, updatedAt: now })
       .where(
         and(
           eq(wearableConnections.userId, userId),
           eq(wearableConnections.provider, provider),
-          eq(wearableConnections.isActive, 'true')
+          eq(wearableConnections.isActive, true)
         )
       )
 
@@ -211,7 +211,7 @@ export async function POST(req: NextRequest) {
 	        expiresAt,
 	        connectedAt: now,
 	        lastSyncedAt: null,
-	        isActive: 'true',
+	        isActive: true,
         createdAt: now,
         updatedAt: now,
       })

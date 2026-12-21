@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/db'
 import { adminActivityLogs, users } from '@/db/schema'
 import { eq } from 'drizzle-orm'
-import { requireAdmin } from '@/lib/admin-auth'
+import { assertCanActOn, requireAdmin } from '@/lib/admin-auth'
 import { withApiTelemetry } from '@/lib/api-telemetry'
 
 async function verifyEmail(
@@ -12,6 +12,8 @@ async function verifyEmail(
   try {
     const admin = await requireAdmin(request, { permission: 'canManageUsers' })
     if (admin instanceof NextResponse) return admin
+    const denied = await assertCanActOn(admin, params.userId)
+    if (denied) return denied
     const { userId: adminId, email: adminEmail } = admin
 
     let body: { verified?: boolean; reason?: string } = {}

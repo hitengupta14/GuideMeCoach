@@ -3,6 +3,7 @@ import { db } from '@/db'
 import { userMedicalHistory } from '@/db/schema'
 import { eq } from 'drizzle-orm'
 import { verifySession } from '@/lib/auth-helpers'
+import { medicalHistorySchema } from '@/lib/validations'
 
 export async function GET(req: NextRequest, { params }: { params: { userId: string } }) {
   try {
@@ -54,7 +55,17 @@ export async function POST(req: NextRequest, { params }: { params: { userId: str
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
-    const body = await req.json()
+    const parsed = medicalHistorySchema.safeParse(await req.json().catch(() => null))
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          error: 'Validation failed',
+          issues: parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+        },
+        { status: 400 }
+      )
+    }
+    const body = parsed.data
 
     // Check if record exists
     const existing = await db
@@ -81,8 +92,7 @@ export async function POST(req: NextRequest, { params }: { params: { userId: str
         .where(eq(userMedicalHistory.userId, userId))
     } else {
       // Create new
-      await db.insert(userMedicalHistory).values({
-        userId,
+      const values = {
         medicalConditions: body.medicalConditions || [],
         affectedJoints: body.affectedJoints || [],
         severity: body.severity || 'mild',
@@ -90,7 +100,12 @@ export async function POST(req: NextRequest, { params }: { params: { userId: str
         excludeHeavyLifting: body.excludeHeavyLifting || false,
         excludeOverheadMovements: body.excludeOverheadMovements || false,
         notes: body.notes || '',
-      })
+      }
+      // One row per person; a second save at the same moment updates instead of duplicating.
+      await db
+        .insert(userMedicalHistory)
+        .values({ userId, ...values })
+        .onConflictDoUpdate({ target: userMedicalHistory.userId, set: { ...values, lastUpdatedAt: new Date(), updatedAt: new Date() } })
     }
 
     return NextResponse.json({ success: true })

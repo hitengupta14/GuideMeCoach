@@ -6,11 +6,11 @@ import { SignJWT } from 'jose';
 import { getJwtSecretKey } from '@/lib/jwt';
 import { getPremiumStatus } from '@/lib/entitlements';
 import { withApiTelemetry } from '@/lib/api-telemetry';
-import { verifyPassword } from '@/lib/auth';
 import { loginSchema } from '@/lib/validations';
-import { authRateLimiter } from '@/lib/rate-limit';
+import { loginIpRateLimiter } from '@/lib/rate-limit';
+import { checkPasswordLogin } from '@/lib/password-login';
 import { logger } from '@/lib/logger';
-import { createRefreshToken } from '@/lib/refresh-token';
+import { createRefreshToken, tokenFieldsForClient } from '@/lib/refresh-token';
 import { z } from 'zod';
 
 export const runtime = 'nodejs';
@@ -19,7 +19,7 @@ async function login(req: NextRequest) {
   try {
     const JWT_SECRET = getJwtSecretKey();
     // Rate limiting
-    const rateLimitResult = await authRateLimiter(req);
+    const rateLimitResult = await loginIpRateLimiter(req);
     if (!rateLimitResult.allowed) {
       return NextResponse.json(
         { success: false, error: 'Too many login attempts. Please try again later.' },
@@ -31,69 +31,25 @@ async function login(req: NextRequest) {
     const validated = loginSchema.parse(body);
     const { email, password } = validated;
 
-    // Get user from database
-    const result = await db
+    const check = await checkPasswordLogin(req, email, password);
+    if (!check.ok) {
+      return NextResponse.json(
+        { success: false, error: check.error, ...(check.code ? { code: check.code } : {}), ...(check.email ? { email: check.email } : {}) },
+        { status: check.status, ...(check.retryAfter ? { headers: { 'Retry-After': String(check.retryAfter) } } : {}) }
+      );
+    }
+
+    const [user] = await db
       .select({
         id: users.id,
         email: users.email,
         name: users.name,
-        passwordHash: users.passwordHash,
-        emailVerified: users.emailVerified,
         isAdmin: users.isAdmin,
         adminRole: users.adminRole,
-        status: users.status,
       })
       .from(users)
-      .where(eq(users.email, email.toLowerCase()))
+      .where(eq(users.id, check.userId))
       .limit(1);
-    const user = result[0];
-
-    if (!user || !user.passwordHash) {
-      return NextResponse.json(
-        { success: false, error: 'Invalid credentials' },
-        { status: 401 }
-      );
-    }
-
-    if (user.status && user.status !== 'active') {
-      return NextResponse.json(
-        {
-          success: false,
-          error:
-            user.status === 'blocked'
-              ? 'Your account is blocked. Please contact support.'
-              : 'Your account is not active.',
-          code:
-            user.status === 'blocked'
-              ? 'ACCOUNT_BLOCKED'
-              : user.status === 'deleted'
-                ? 'ACCOUNT_DELETED'
-                : 'ACCOUNT_INACTIVE',
-        },
-        { status: 403 }
-      );
-    }
-
-    if (!user.emailVerified) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Please verify your email before logging in',
-          code: 'EMAIL_NOT_VERIFIED',
-          email: user.email,
-        },
-        { status: 403 }
-      );
-    }
-
-    // Verify password
-    const isPasswordValid = await verifyPassword(password, user.passwordHash);
-    if (!isPasswordValid) {
-      return NextResponse.json(
-        { success: false, error: 'Invalid credentials' },
-        { status: 401 }
-      );
-    }
 
     // Generate JWT token
     const token = await new SignJWT({ 
@@ -129,9 +85,7 @@ async function login(req: NextRequest) {
     const response = NextResponse.json({
       success: true,
       data: {
-        token,
-        refreshToken: refreshToken.token,
-        refreshTokenExpiresAt: refreshToken.expiresAt.toISOString(),
+        ...tokenFieldsForClient(req, { token, refreshToken }),
         user: {
           id: user.id,
           email: user.email,

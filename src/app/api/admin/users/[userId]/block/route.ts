@@ -2,7 +2,7 @@ import { db } from '@/db'
 import { users, adminActivityLogs } from '@/db/schema'
 import { eq } from 'drizzle-orm'
 import { NextRequest, NextResponse } from 'next/server'
-import { requireAdmin } from '@/lib/admin-auth'
+import { assertCanActOn, requireAdmin } from '@/lib/admin-auth'
 
 export async function POST(
   request: NextRequest,
@@ -11,6 +11,8 @@ export async function POST(
   try {
     const admin = await requireAdmin(request, { permission: 'canManageUsers' })
     if (admin instanceof NextResponse) return admin
+    const denied = await assertCanActOn(admin, params.userId)
+    if (denied) return denied
     const { userId } = admin
 
     const { reason = 'No reason provided' } = await request.json()
@@ -55,6 +57,8 @@ export async function DELETE(
   try {
     const admin = await requireAdmin(request, { permission: 'canManageUsers' })
     if (admin instanceof NextResponse) return admin
+    const denied = await assertCanActOn(admin, params.userId)
+    if (denied) return denied
     const { userId } = admin
 
     const { reason = 'No reason provided' } = await request.json()

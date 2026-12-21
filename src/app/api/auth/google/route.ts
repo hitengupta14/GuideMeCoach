@@ -5,7 +5,8 @@ import { users } from '@/db/schema'
 import { eq } from 'drizzle-orm'
 import { SignJWT } from 'jose'
 import { getJwtSecretKey } from '@/lib/jwt'
-import { createRefreshToken } from '@/lib/refresh-token'
+import { linkGoogleSignIn } from '@/lib/google-link'
+import { createRefreshToken, tokenFieldsForClient } from '@/lib/refresh-token'
 import { getPremiumStatus } from '@/lib/entitlements'
 import { logger } from '@/lib/logger'
 import { getGlobalAppSettings } from '@/lib/app-settings'
@@ -126,16 +127,17 @@ export async function POST(request: NextRequest) {
         )
       }
 
-      // Keep user record fresh.
-      await db
-        .update(users)
-        .set({
-          emailVerified: emailVerified || user.emailVerified,
-          name: name || user.name,
-          lastLoginAt: new Date(),
-          updatedAt: new Date(),
-        })
-        .where(eq(users.id, user.id))
+      const linked = await linkGoogleSignIn(user, { emailVerified, name })
+      if (!linked.ok) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Google has not verified this email address, so it cannot sign in to an existing account.',
+            code: 'GOOGLE_EMAIL_UNVERIFIED',
+          },
+          { status: 403 }
+        )
+      }
     }
 
     const token = await new SignJWT({ userId: user.id })
@@ -161,9 +163,7 @@ export async function POST(request: NextRequest) {
     const response = NextResponse.json({
       success: true,
       data: {
-        token,
-        refreshToken: refreshToken.token,
-        refreshTokenExpiresAt: refreshToken.expiresAt.toISOString(),
+        ...tokenFieldsForClient(request, { token, refreshToken }),
         user: {
           id: user.id,
           email: user.email,

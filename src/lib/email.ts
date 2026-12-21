@@ -199,6 +199,37 @@ If you didn't request a password reset, please ignore this email or contact supp
 }
 
 /**
+ * Sent when someone tries to sign up with an email that already has an account. Signup shows
+ * the same result either way, so this email is how the real owner finds out.
+ */
+export function getAccountExistsEmailHtml(appUrl: string): { html: string; text: string } {
+  const loginUrl = `${appUrl}/auth/login`
+  const resetUrl = `${appUrl}/auth/reset-password`
+  const html = `
+    <!DOCTYPE html>
+    <html>
+    <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+      <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+        <h2>You already have a GuideMeCoach account</h2>
+        <p>Someone, probably you, tried to create a new account with this email address. You already have one.</p>
+        <p><a href="${loginUrl}">Log in</a>, or <a href="${resetUrl}">reset your password</a> if you have forgotten it.</p>
+        <p>If this wasn't you, you can ignore this email. Your account has not changed.</p>
+      </div>
+    </body>
+    </html>
+  `
+  const text = `You already have a GuideMeCoach account
+
+Someone, probably you, tried to create a new account with this email address. You already have one.
+
+Log in: ${loginUrl}
+Reset your password: ${resetUrl}
+
+If this wasn't you, you can ignore this email. Your account has not changed.`
+  return { html, text }
+}
+
+/**
  * Payment success email template
  */
 export function getPaymentSuccessEmailHtml(options: {

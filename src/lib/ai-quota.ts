@@ -118,9 +118,17 @@ async function loadQuotaRow(userId: string, feature: AIFeature, isPremium: boole
         monthlyLimit: limitFor(feature, isPremium),
         resetAt: resetDate,
       })
+      .onConflictDoNothing()
       .returning()
+    if (newQuota) return newQuota
 
-    return newQuota
+    // Another request created it at the same moment; use that one.
+    const [created] = await db
+      .select()
+      .from(aiUsageQuotas)
+      .where(and(eq(aiUsageQuotas.userId, userId), eq(aiUsageQuotas.feature, feature)))
+      .limit(1)
+    return created
   } catch (error) {
     if (isMissingAiQuotaTableError(error)) {
       aiQuotaTablesAvailable = false

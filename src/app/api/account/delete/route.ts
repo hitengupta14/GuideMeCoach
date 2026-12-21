@@ -1,14 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { cookies } from 'next/headers'
 import { z } from 'zod'
-import { db } from '@/db'
-import { entitlements, users } from '@/db/schema'
-import { eq, sql } from 'drizzle-orm'
 import { verifySession } from '@/lib/auth-helpers'
-import { revokeAllUserTokens } from '@/lib/refresh-token'
+import { eraseAccount } from '@/lib/account-deletion'
 import { logger } from '@/lib/logger'
 import { withApiTelemetry } from '@/lib/api-telemetry'
-import { isEntitlementsAvailable } from '@/lib/entitlements'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,10 +14,8 @@ const deleteSchema = z.object({
 
 /**
  * POST /api/account/delete
- * Soft-delete the authenticated user's account and clear sessions.
- *
- * NOTE: This is intentionally "soft" (anonymize + mark deleted) to reduce the risk
- * of accidental permanent data loss. Admins can hard-delete separately.
+ * Deletes the authenticated user's personal data and signs them out everywhere.
+ * See src/lib/account-deletion.ts for what is kept and why.
  */
 async function deleteAccount(request: NextRequest) {
   try {
@@ -42,95 +35,19 @@ async function deleteAccount(request: NextRequest) {
       )
     }
 
-    const now = new Date()
     const reason = parsed.data.reason || 'User requested account deletion'
-    const entitlementsAvailable = await isEntitlementsAvailable().catch(() => false)
 
-    // Revoke refresh tokens (all devices).
-    await revokeAllUserTokens(userId)
+    // Deletes workouts, health, chat, AI, wearable and video records, ends every session, and
+    // anonymises the account. Payment records are kept for accounting, without personal details.
+    const { storedVideoFiles } = await eraseAccount(userId, reason)
 
-    await db.transaction(async (tx) => {
-      if (entitlementsAvailable) {
-        // Revoke premium entitlement (canonical) to avoid stray access.
-        await tx
-          .insert(entitlements)
-          .values({
-            userId,
-            feature: 'premium',
-            source: 'account_delete',
-            startsAt: now,
-            endsAt: now,
-            metadata: { reason },
-            createdAt: now,
-            updatedAt: now,
-          })
-          .onConflictDoUpdate({
-            target: [entitlements.userId, entitlements.feature],
-            set: {
-              source: 'account_delete',
-              endsAt: now,
-              metadata: { reason },
-              updatedAt: sql`now()`,
-            },
-          })
-      }
+    logger.info('User account deleted', { userId, storedVideoFiles })
 
-      // Anonymize user record + clear sensitive fields.
-      await tx
-        .update(users)
-        .set({
-          status: 'deleted',
-          deletedAt: now,
-          deletedReason: reason,
-          updatedAt: now,
-
-          // Clear premium flags (denormalized).
-          isPremium: false,
-          subscriptionEndsAt: null,
-          pendingPlanType: null,
-          pendingPlanStartsAt: null,
-
-          // Clear identity + secrets.
-          email: `deleted_${userId}@deleted.local`,
-          name: null,
-          passwordHash: null,
-          emailVerified: false,
-          emailVerificationToken: null,
-          emailVerificationTokenExpiry: null,
-          passwordResetToken: null,
-          passwordResetTokenExpiry: null,
-
-          // Clear profile/health info.
-          height: null,
-          weight: null,
-          age: null,
-          gender: null,
-          experienceLevel: null,
-          goals: null,
-          medicalConditions: null,
-          availableEquipment: null,
-          timeAvailability: null,
-          preferredLocation: null,
-          weakAreas: null,
-          painAreas: null,
-          currentWeight: null,
-          targetWeight: null,
-        })
-        .where(eq(users.id, userId))
-    })
-
-    // Clear session cookie
-    const cookieStore = await cookies()
-    cookieStore.delete('session')
-    cookieStore.delete('refresh_token')
-    cookieStore.delete('csrf-token')
-
-    logger.info('User account deleted (soft)', { userId })
-
-    return NextResponse.json({
-      success: true,
-      message: 'Account deleted',
-    })
+    const response = NextResponse.json({ success: true, message: 'Account deleted' })
+    for (const name of ['session', 'refresh_token', 'csrf-token']) {
+      response.cookies.set(name, '', { path: '/', maxAge: 0 })
+    }
+    return response
   } catch (error) {
     logger.error('Account deletion failed', error as Error)
     return NextResponse.json({ error: 'Failed to delete account' }, { status: 500 })

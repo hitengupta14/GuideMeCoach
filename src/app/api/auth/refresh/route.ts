@@ -6,7 +6,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
-import { rotateRefreshToken } from '@/lib/refresh-token'
+import { clientReceivesTokensInBody, rotateRefreshToken } from '@/lib/refresh-token'
 import { logger } from '@/lib/logger'
 import { z } from 'zod'
 
@@ -75,8 +75,9 @@ export async function POST(request: NextRequest) {
       {
         success: true,
         data: {
-          accessToken: result.accessToken,
-          refreshToken: result.refreshToken,
+          ...(clientReceivesTokensInBody(request)
+            ? { accessToken: result.accessToken, refreshToken: result.refreshToken }
+            : {}),
           expiresAt: result.expiresAt.toISOString(),
         },
       },

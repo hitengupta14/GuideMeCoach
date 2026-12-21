@@ -71,14 +71,19 @@ export async function POST(request: NextRequest, { params }: { params: { userId:
       return NextResponse.json({ error: 'Already favorited' }, { status: 409 })
     }
 
+    // Two quick taps can both pass the check above; the unique rule keeps one.
     const newFavorite = await db
       .insert(favoriteExercises)
       .values({
         userId,
         exerciseId,
       })
+      .onConflictDoNothing()
       .returning()
 
+    if (newFavorite.length === 0) {
+      return NextResponse.json({ error: 'Already favorited' }, { status: 409 })
+    }
     return NextResponse.json(newFavorite[0], { status: 201 })
   } catch (error) {
     console.error('Error adding favorite:', error)

@@ -1,8 +1,8 @@
 import { db } from '@/db'
-import { users, adminActivityLogs } from '@/db/schema'
-import { eq } from 'drizzle-orm'
+import { adminActivityLogs } from '@/db/schema'
+import { eraseAccount, eraseAccountPermanently } from '@/lib/account-deletion'
 import { NextRequest, NextResponse } from 'next/server'
-import { requireAdmin } from '@/lib/admin-auth'
+import { assertCanActOn, requireAdmin } from '@/lib/admin-auth'
 
 export async function POST(
   request: NextRequest,
@@ -11,6 +11,8 @@ export async function POST(
   try {
     const admin = await requireAdmin(request, { permission: 'canManageUsers' })
     if (admin instanceof NextResponse) return admin
+    const denied = await assertCanActOn(admin, params.userId)
+    if (denied) return denied
     const { userId, adminRole } = admin
 
     const { reason = 'No reason provided', type = 'soft' } = await request.json()
@@ -29,29 +31,8 @@ export async function POST(
       return NextResponse.json({ error: 'Hard delete requires super_admin' }, { status: 403 })
     }
     
-    if (type === 'hard') {
-      // Hard delete - this will cascade delete all user data
-      // WARNING: This is permanent
-      await db
-        .delete(users)
-        .where(eq(users.id, params.userId))
-    } else {
-      // Soft delete - mark as deleted
-      await db
-        .update(users)
-        .set({
-          status: 'deleted',
-          deletedAt: new Date(),
-          deletedReason: reason,
-          updatedAt: new Date(),
-          // Clear sensitive data
-          email: `deleted_${params.userId}@deleted.local`,
-          passwordHash: null,
-          emailVerificationToken: null,
-          passwordResetToken: null,
-        })
-        .where(eq(users.id, params.userId))
-    }
+    const { storedVideoFiles } =
+      type === 'hard' ? await eraseAccountPermanently(params.userId) : await eraseAccount(params.userId, reason)
 
     // Log the action
     await db.insert(adminActivityLogs).values({
@@ -59,7 +40,7 @@ export async function POST(
       action: type === 'hard' ? 'user_hard_deleted' : 'user_soft_deleted',
       targetType: 'user',
       targetId: params.userId,
-      metadata: { reason, type },
+      metadata: { reason, type, storedVideoFiles },
     })
 
     return NextResponse.json(

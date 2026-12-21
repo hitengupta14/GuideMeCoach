@@ -8,16 +8,15 @@ import {
   integer,
   varchar,
   index,
+  boolean,
 } from 'drizzle-orm/pg-core';
 
-// Use a simple function for boolean column
-const pgBooleanCol = (name: string) => text(name);
 import { users } from './schema';
 
 // Videos table for form analysis
 export const videos = pgTable('videos', {
   id: uuid('id').defaultRandom().primaryKey(),
-  userId: uuid('user_id').notNull().references(() => users.id),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   exerciseId: text('exercise_id'),
   s3Key: text('s3_key').notNull(),
   status: varchar('status', { length: 20 }).default('processing').notNull(), // processing, completed, failed
@@ -32,44 +31,44 @@ export const videos = pgTable('videos', {
   }>(),
   formScore: decimal('form_score', { precision: 3, scale: 1 }),
   improvements: text('improvements').array(),
-  analyzedAt: timestamp('analyzed_at'),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  analyzedAt: timestamp('analyzed_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
 // Wearable connections table
 export const wearableConnections = pgTable('wearable_connections', {
   id: uuid('id').defaultRandom().primaryKey(),
-  userId: uuid('user_id').notNull().references(() => users.id),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   provider: varchar('provider', { length: 50 }).notNull(), // apple-health, fitbit, google-fit
   accessToken: text('access_token').notNull(),
   refreshToken: text('refresh_token'),
-  expiresAt: timestamp('expires_at'),
-  connectedAt: timestamp('connected_at').defaultNow().notNull(),
-  lastSyncedAt: timestamp('last_synced_at'),
-  isActive: pgBooleanCol('is_active').default('true').notNull(),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }),
+  connectedAt: timestamp('connected_at', { withTimezone: true }).defaultNow().notNull(),
+  lastSyncedAt: timestamp('last_synced_at', { withTimezone: true }),
+  isActive: boolean('is_active').default(true).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
 // Wearable data table
 export const wearableData = pgTable('wearable_data', {
   id: uuid('id').defaultRandom().primaryKey(),
-  userId: uuid('user_id').notNull().references(() => users.id),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   provider: varchar('provider', { length: 50 }).notNull(),
   metricType: varchar('metric_type', { length: 50 }).notNull(), // heart_rate, steps, calories, sleep, distance, etc
   value: decimal('value', { precision: 10, scale: 2 }),
   unit: varchar('unit', { length: 20 }),
   metadata: jsonb('metadata').$type<Record<string, any>>(),
-  recordedAt: timestamp('recorded_at').notNull(),
-  syncedAt: timestamp('synced_at').defaultNow().notNull(),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
+  recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull(),
+  syncedAt: timestamp('synced_at', { withTimezone: true }).defaultNow().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
 // Subscriptions table
 export const subscriptions = pgTable('subscriptions', {
   id: uuid('id').defaultRandom().primaryKey(),
-  userId: uuid('user_id').notNull().references(() => users.id),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   stripeSubscriptionId: text('stripe_subscription_id').unique(),
   stripeCustomerId: text('stripe_customer_id'),
   planType: varchar('plan_type', { length: 20 }).notNull(), // basic, pro, elite
@@ -77,21 +76,22 @@ export const subscriptions = pgTable('subscriptions', {
   price: decimal('price', { precision: 10, scale: 2 }),
   currency: varchar('currency', { length: 3 }).default('USD'),
   interval: varchar('interval', { length: 20 }).default('month'), // month, year
-  startsAt: timestamp('starts_at').notNull(),
-  endsAt: timestamp('ends_at'),
-  currentPeriodStart: timestamp('current_period_start'),
-  currentPeriodEnd: timestamp('current_period_end'),
-  cancelAt: timestamp('cancel_at'),
-  canceledAt: timestamp('canceled_at'),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+  endsAt: timestamp('ends_at', { withTimezone: true }),
+  currentPeriodStart: timestamp('current_period_start', { withTimezone: true }),
+  currentPeriodEnd: timestamp('current_period_end', { withTimezone: true }),
+  cancelAt: timestamp('cancel_at', { withTimezone: true }),
+  canceledAt: timestamp('canceled_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
 // Payment transactions table
 export const payments = pgTable('payments', {
   id: uuid('id').defaultRandom().primaryKey(),
-  userId: uuid('user_id').notNull().references(() => users.id),
-  subscriptionId: uuid('subscription_id').references(() => subscriptions.id),
+  // Payments are financial records and outlive a deleted account, without a user.
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+  subscriptionId: uuid('subscription_id').references(() => subscriptions.id, { onDelete: 'set null' }),
   provider: varchar('provider', { length: 20 }).default('razorpay').notNull(),
   razorpayPaymentId: text('razorpay_payment_id').unique(),
   razorpayOrderId: text('razorpay_order_id'),
@@ -105,8 +105,8 @@ export const payments = pgTable('payments', {
   detectedCountry: text('detected_country'),
   chargedCurrency: varchar('charged_currency', { length: 3 }),
   chargedAmount: decimal('charged_amount', { precision: 10, scale: 2 }),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
 // What we asked the customer to pay. Written when the order is created, so a later
@@ -124,8 +124,8 @@ export const paymentOrders = pgTable(
     status: varchar('status', { length: 20 }).default('created').notNull(), // created, paid
     razorpayPaymentId: text('razorpay_payment_id').unique(),
     metadata: jsonb('metadata').$type<Record<string, any>>().default({}).notNull(),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
-    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => ({
     statusCreatedIdx: index('payment_orders_status_created_idx').on(t.status, t.createdAt),
@@ -145,8 +145,8 @@ export const paymentWebhookEvents = pgTable(
     razorpayOrderId: text('razorpay_order_id'),
     razorpayPaymentId: text('razorpay_payment_id'),
     reason: text('reason'),
-    receivedAt: timestamp('received_at').defaultNow().notNull(),
-    processedAt: timestamp('processed_at'),
+    receivedAt: timestamp('received_at', { withTimezone: true }).defaultNow().notNull(),
+    processedAt: timestamp('processed_at', { withTimezone: true }),
   },
   (t) => ({
     statusIdx: index('payment_webhook_events_status_idx').on(t.status),
@@ -156,12 +156,12 @@ export const paymentWebhookEvents = pgTable(
 // Mobile app sessions (for tracking mobile usage)
 export const mobileSessions = pgTable('mobile_sessions', {
   id: uuid('id').defaultRandom().primaryKey(),
-  userId: uuid('user_id').notNull().references(() => users.id),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   deviceId: text('device_id').notNull(),
   deviceType: varchar('device_type', { length: 50 }), // ios, android
   appVersion: text('app_version'),
   osVersion: text('os_version'),
-  lastActiveAt: timestamp('last_active_at').defaultNow(),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  lastActiveAt: timestamp('last_active_at', { withTimezone: true }).defaultNow(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });

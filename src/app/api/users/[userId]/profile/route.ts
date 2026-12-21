@@ -1,3 +1,4 @@
+import { toSafeUser } from '@/lib/safe-user'
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/db'
 import { users } from '@/db/schema'
@@ -138,8 +139,7 @@ export async function PUT(request: NextRequest, { params }: { params: { userId: 
       return NextResponse.json({ error: 'User not found' }, { status: 404 })
     }
 
-    // Don't return password hash
-    const { passwordHash: _, ...userWithoutPassword } = updatedUser[0]
+    const userWithoutPassword = toSafeUser(updatedUser[0])
     logger.info('User profile updated', { userId: userId.substring(0, 8) + '***' })
     const response = NextResponse.json(userWithoutPassword)
     const completion = computeProfileCompletion(updatedUser[0])

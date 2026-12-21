@@ -55,6 +55,13 @@ async function fetchAllExercises() {
   return [...firstItems, ...rest]
 }
 
+// YouTube's privacy-enhanced player sets no tracking cookies until the video is played.
+// The site's content security policy allows frames from this domain only.
+function youtubeEmbedUrl(url: string): string | null {
+  const match = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})/)
+  return match ? `https://www.youtube-nocookie.com/embed/${match[1]}` : null
+}
+
 export default function ExerciseDetailClientPage({
   alternatives,
 }: {
@@ -261,12 +268,12 @@ export default function ExerciseDetailClientPage({
             {exercise.videos?.demoVideo && (
               <section className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm p-6">
                 <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">Video Demo</h2>
-                {exercise.videos.demoVideo.includes('youtube') ? (
+                {youtubeEmbedUrl(exercise.videos.demoVideo) ? (
                   <div className="aspect-video bg-gray-900 rounded-lg overflow-hidden">
                     <iframe
                       width="100%"
                       height="100%"
-                      src={exercise.videos.demoVideo.replace('watch?v=', 'embed/')}
+                      src={youtubeEmbedUrl(exercise.videos.demoVideo)!}
                       title={exercise.name}
                       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                       allowFullScreen

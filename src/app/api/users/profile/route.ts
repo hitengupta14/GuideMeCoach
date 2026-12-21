@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { userProfileSchema as profileUpdateSchema } from '@/lib/validations'
 import { verifySession } from '@/lib/auth-helpers'
 import { db } from '@/db'
 import { users } from '@/db/schema'
@@ -61,9 +62,19 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const body = await request.json()
+    const parsed = profileUpdateSchema.safeParse(await request.json().catch(() => null))
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          error: 'Validation failed',
+          issues: parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+        },
+        { status: 400 }
+      )
+    }
+    const body = parsed.data
 
-    // Allowed fields to update
+    // Only these fields can be changed here; anything else in the request is ignored.
     const allowedFields = [
       'name',
       'age',
@@ -75,7 +86,7 @@ export async function PUT(request: NextRequest) {
       'medicalConditions',
       'availableEquipment',
       'preferredLocation',
-    ]
+    ] as const
     const updates: Record<string, any> = {}
 
     for (const field of allowedFields) {
@@ -90,7 +101,7 @@ export async function PUT(request: NextRequest) {
     }
 
     // Handle dietary restrictions by adding them to medical conditions
-    if (body.dietaryRestrictions && Array.isArray(body.dietaryRestrictions)) {
+    if (body.dietaryRestrictions) {
       const existing = body.medicalConditions || updates.medicalConditions || []
       const newConditions = [
         ...existing.filter((c: string) => !['vegetarian', 'vegan', 'gluten-free', 'dairy-free', 'nut-free', 'low-carb'].some(d => 

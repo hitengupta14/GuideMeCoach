@@ -2,7 +2,7 @@ import { db } from '@/db'
 import { adminActivityLogs, entitlements, subscriptionHistory, users } from '@/db/schema'
 import { eq, sql } from 'drizzle-orm'
 import { NextRequest, NextResponse } from 'next/server'
-import { requireAdmin } from '@/lib/admin-auth'
+import { assertCanActOn, requireAdmin } from '@/lib/admin-auth'
 import { getPremiumStatus, isEntitlementsAvailable } from '@/lib/entitlements'
 import { withApiTelemetry } from '@/lib/api-telemetry'
 
@@ -13,6 +13,8 @@ async function cancelSubscription(
   try {
     const admin = await requireAdmin(request, { permission: 'canManageSubscriptions' })
     if (admin instanceof NextResponse) return admin
+    const denied = await assertCanActOn(admin, params.userId)
+    if (denied) return denied
     const { userId, email } = admin
 
     const { reason = 'Cancelled by admin', refund = false } = await request.json()

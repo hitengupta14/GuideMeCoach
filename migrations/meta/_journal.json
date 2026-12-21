@@ -22,6 +22,34 @@
       "when": 1797829031789,
       "tag": "0002_decimal_body_weight",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1797829617496,
+      "tag": "0003_account_deletion",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1797829807476,
+      "tag": "0004_timezones",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1797829893638,
+      "tag": "0005_unique_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1797830067250,
+      "tag": "0006_ai_cache_privacy",
+      "breakpoints": true
     }
   ]
 }

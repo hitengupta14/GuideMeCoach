@@ -1,13 +1,22 @@
 import { z } from 'zod'
 
 // Auth Schemas
+
+/** The one password rule for signup, reset and change. */
+export const passwordRule = z.string()
+  .min(8, 'Password must be at least 8 characters')
+  .max(200, 'Password is too long')
+  .regex(/[A-Z]/, 'Password must contain uppercase letter')
+  .regex(/[a-z]/, 'Password must contain lowercase letter')
+  .regex(/[0-9]/, 'Password must contain number')
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Current password is required'),
+  newPassword: passwordRule,
+})
 export const signupSchema = z.object({
   email: z.string().email('Invalid email address'),
-  password: z.string()
-    .min(8, 'Password must be at least 8 characters')
-    .regex(/[A-Z]/, 'Password must contain uppercase letter')
-    .regex(/[a-z]/, 'Password must contain lowercase letter')
-    .regex(/[0-9]/, 'Password must contain number'),
+  password: passwordRule,
   name: z.string().min(2, 'Name must be at least 2 characters').max(100)
 })
 
@@ -22,11 +31,7 @@ export const passwordResetSchema = z.object({
 
 export const newPasswordSchema = z.object({
   token: z.string().min(1, 'Invalid token'),
-  password: z.string()
-    .min(8, 'Password must be at least 8 characters')
-    .regex(/[A-Z]/, 'Password must contain uppercase letter')
-    .regex(/[a-z]/, 'Password must contain lowercase letter')
-    .regex(/[0-9]/, 'Password must contain number'),
+  password: passwordRule,
   confirmPassword: z.string()
 }).refine(data => data.password === data.confirmPassword, {
   message: 'Passwords do not match',
@@ -34,23 +39,47 @@ export const newPasswordSchema = z.object({
 })
 
 // User Profile Schemas
+
+/** A short list of short labels (goals, equipment, areas). */
+const labelList = z.array(z.string().trim().min(1).max(100)).max(30)
+
+/**
+ * Health conditions. Known ids are preferred, but typed descriptions ("slipped disc") are kept:
+ * they are what pauses generated plans for the person, so rejecting them would be less safe.
+ */
+export const conditionList = z.array(z.string().trim().min(1).max(100)).max(30)
+
+export const JOINTS = ['knee', 'lower_back', 'shoulder', 'elbow', 'wrist', 'hip', 'ankle', 'neck'] as const
+
+export const medicalHistorySchema = z.object({
+  medicalConditions: conditionList.optional(),
+  affectedJoints: z.array(z.enum(JOINTS)).max(JOINTS.length).optional(),
+  severity: z.enum(['mild', 'moderate', 'severe']).optional(),
+  excludeHighImpactActivities: z.boolean().optional(),
+  excludeHeavyLifting: z.boolean().optional(),
+  excludeOverheadMovements: z.boolean().optional(),
+  notes: z.string().max(1000).optional().nullable(),
+})
+
 export const userProfileSchema = z.object({
   name: z.string().min(2).max(100).optional().nullable(),
   height: z.number().min(100).max(300).optional().nullable(), // in cm
   weight: z.number().min(20).max(500).optional().nullable(), // in kg
-  age: z.number().min(13).max(120).optional().nullable(),
+  age: z.number().int().min(13).max(120).optional().nullable(),
   gender: z.enum(['male', 'female', 'other']).optional().nullable(),
   experienceLevel: z.enum(['beginner', 'intermediate', 'advanced']).optional().nullable(),
-  goals: z.array(z.string()).optional().nullable(),
-  medicalConditions: z.array(z.string()).optional().nullable(),
-  availableEquipment: z.array(z.string()).optional().nullable(),
-  timeAvailability: z.number().min(0).optional().nullable(), // minutes per session
+  goals: labelList.optional().nullable(),
+  medicalConditions: conditionList.optional().nullable(),
+  availableEquipment: labelList.optional().nullable(),
+  timeAvailability: z.number().int().min(5).max(300).optional().nullable(), // minutes per session
   preferredLocation: z.enum(['home', 'gym', 'both']).optional().nullable(),
-  weakAreas: z.array(z.string()).optional().nullable(),
-  painAreas: z.array(z.string()).optional().nullable(),
+  weakAreas: labelList.optional().nullable(),
+  painAreas: conditionList.optional().nullable(),
   currentWeight: z.number().min(20).max(500).optional().nullable(), // in kg
   targetWeight: z.number().min(20).max(500).optional().nullable(), // in kg
   bio: z.string().max(500).optional().nullable(),
+  // Diet choices, stored alongside conditions (see users/profile).
+  dietaryRestrictions: labelList.optional().nullable(),
 })
 
 // Workout Logging Schemas

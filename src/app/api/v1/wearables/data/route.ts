@@ -170,7 +170,7 @@ export async function GET(req: NextRequest) {
       .filter(Boolean)
 
     // Resolve lastSyncedAt from the latest active connection (if any).
-    const connWhere = [eq(wearableConnections.userId, userId), eq(wearableConnections.isActive, 'true')]
+    const connWhere = [eq(wearableConnections.userId, userId), eq(wearableConnections.isActive, true)]
     if (provider) connWhere.push(eq(wearableConnections.provider, provider))
 
     const latestConn = await db

@@ -7,7 +7,7 @@ import { signupSchema } from '@/lib/validations';
 import { authRateLimiter } from '@/lib/rate-limit';
 import { logger } from '@/lib/logger';
 import { hashPassword } from '@/lib/auth';
-import { sendEmail, getVerificationEmailHtml } from '@/lib/email';
+import { sendEmail, getAccountExistsEmailHtml, getVerificationEmailHtml } from '@/lib/email';
 import { getGlobalAppSettings } from '@/lib/app-settings';
 import { z } from 'zod';
 import crypto from 'crypto';
@@ -41,15 +41,20 @@ async function signup(req: NextRequest) {
       .from(users)
       .where(eq(users.email, email.toLowerCase()))
       .limit(1);
-    if (existingUser.length > 0) {
-      return NextResponse.json(
-        { success: false, error: 'User already exists' },
-        { status: 409 }
-      );
-    }
-
-    // Hash password
+    // Hash first, so an existing email takes as long to answer as a new one.
     const passwordHash = await hashPassword(password);
+
+    // Answer exactly as for a new account so signup cannot reveal who is registered; the owner
+    // gets an email instead.
+    if (existingUser.length > 0) {
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+      const { html, text } = getAccountExistsEmailHtml(appUrl);
+      await sendEmail({ to: existingUser[0].email, subject: 'You already have a GuideMeCoach account', html, text });
+      return NextResponse.json({
+        success: true,
+        data: { user: { email: email.toLowerCase(), name, emailVerified: false } },
+      });
+    }
 
     // Generate email verification token
     const verificationToken = crypto.randomBytes(32).toString('hex');
@@ -87,7 +92,6 @@ async function signup(req: NextRequest) {
       success: true,
       data: {
         user: {
-          id: createdUser.id,
           email: createdUser.email,
           name: createdUser.name,
           emailVerified: false,

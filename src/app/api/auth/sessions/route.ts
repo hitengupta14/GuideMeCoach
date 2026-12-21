@@ -12,6 +12,7 @@ import { verifySession } from '@/lib/auth-helpers'
 import { logger } from '@/lib/logger'
 import { db } from '@/db'
 import { refreshTokens } from '@/db/schema'
+import { refreshTokenMatches } from '@/lib/refresh-token'
 import { and, eq, gt, isNull } from 'drizzle-orm'
 
 export async function GET(request: NextRequest) {
@@ -34,7 +35,7 @@ export async function GET(request: NextRequest) {
           .where(
             and(
               eq(refreshTokens.userId, userId),
-              eq(refreshTokens.token, refreshCookie),
+              refreshTokenMatches(refreshCookie),
               isNull(refreshTokens.revokedAt),
               gt(refreshTokens.expiresAt, new Date())
             )

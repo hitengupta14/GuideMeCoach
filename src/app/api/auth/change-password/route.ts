@@ -2,96 +2,115 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/db'
 import { users } from '@/db/schema'
 import { eq } from 'drizzle-orm'
+import { z } from 'zod'
 import { verifyPassword, hashPassword } from '@/lib/auth'
 import { logger } from '@/lib/logger'
 import { verifySession } from '@/lib/auth-helpers'
+import { authRateLimiter } from '@/lib/rate-limit'
+import { changePasswordSchema } from '@/lib/validations'
+import {
+  clientReceivesTokensInBody,
+  createRefreshToken,
+  generateAccessToken,
+  revokeAllUserTokens,
+} from '@/lib/refresh-token'
 
+/**
+ * Changes the password, signs out every other device, and keeps this device signed in
+ * with new tokens.
+ */
 export async function POST(request: NextRequest) {
   try {
     const userId = await verifySession(request)
     if (!userId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const limit = await authRateLimiter(request)
+    if (!limit.allowed) {
       return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
+        { error: 'Too many attempts. Please try again later.' },
+        { status: 429, headers: { 'Retry-After': String(limit.retryAfter) } }
       )
     }
 
-    const body = await request.json()
-    const { currentPassword, newPassword } = body
-
-    // Validate input
-    if (!currentPassword || !newPassword) {
+    const parsed = changePasswordSchema.safeParse(await request.json().catch(() => null))
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: 'Current password and new password are required' },
+        { error: parsed.error.issues[0]?.message ?? 'Invalid input' },
         { status: 400 }
       )
     }
+    const { currentPassword, newPassword } = parsed.data
 
-    if (newPassword.length < 8) {
-      return NextResponse.json(
-        { error: 'New password must be at least 8 characters long' },
-        { status: 400 }
-      )
-    }
-
-    // Find user
-    const user = await db
-      .select()
+    const [foundUser] = await db
+      .select({ id: users.id, passwordHash: users.passwordHash })
       .from(users)
       .where(eq(users.id, userId))
       .limit(1)
 
-    if (user.length === 0) {
-      logger.warn('User not found for password change', { userId })
-      return NextResponse.json(
-        { error: 'User not found' },
-        { status: 404 }
-      )
+    if (!foundUser) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 })
     }
-
-    const foundUser = user[0]
-
-    // Verify current password
     if (!foundUser.passwordHash) {
-      logger.error('User has no password hash', new Error('Missing password hash'), { userId: foundUser.id })
       return NextResponse.json(
-        { error: 'User authentication not configured' },
+        { error: 'This account signs in with Google. Use "Forgot password" to set a password.' },
         { status: 400 }
       )
     }
-
-    const passwordValid = await verifyPassword(currentPassword, foundUser.passwordHash)
-    if (!passwordValid) {
+    if (!(await verifyPassword(currentPassword, foundUser.passwordHash))) {
       logger.warn('Invalid current password attempt', { userId })
-      return NextResponse.json(
-        { error: 'Current password is incorrect' },
-        { status: 401 }
-      )
+      return NextResponse.json({ error: 'Current password is incorrect' }, { status: 401 })
     }
 
-    // Hash new password
     const newPasswordHash = await hashPassword(newPassword)
+    await db.transaction(async (tx) => {
+      await tx
+        .update(users)
+        .set({ passwordHash: newPasswordHash, passwordResetToken: null, passwordResetTokenExpiry: null, updatedAt: new Date() })
+        .where(eq(users.id, foundUser.id))
+      await revokeAllUserTokens(foundUser.id, tx)
+    })
 
-    // Update password
-    await db
-      .update(users)
-      .set({ 
-        passwordHash: newPasswordHash,
-        updatedAt: new Date()
-      })
-      .where(eq(users.id, foundUser.id))
+    // Every other device is now signed out. Give this one fresh tokens.
+    const token = await generateAccessToken(foundUser.id)
+    const refreshToken = await createRefreshToken(
+      foundUser.id,
+      {
+        userAgent: request.headers.get('user-agent') || undefined,
+        platform: request.headers.get('x-platform') || undefined,
+        deviceName: request.headers.get('x-device-name') || undefined,
+        appVersion: request.headers.get('x-app-version') || undefined,
+      },
+      request.ip || request.headers.get('x-forwarded-for') || undefined
+    )
 
-    logger.info('Password changed successfully', { userId })
+    logger.info('Password changed; other sessions ended', { userId })
 
-    return NextResponse.json(
-      { message: 'Password changed successfully' },
+    const response = NextResponse.json(
+      {
+        message: 'Password changed. You have been signed out on your other devices.',
+        ...(clientReceivesTokensInBody(request)
+          ? { data: { token, refreshToken: refreshToken.token, refreshTokenExpiresAt: refreshToken.expiresAt.toISOString() } }
+          : {}),
+      },
       { status: 200 }
     )
+    const secure = process.env.NODE_ENV === 'production'
+    response.cookies.set('session', token, { httpOnly: true, secure, sameSite: 'lax', maxAge: 60 * 60, path: '/' })
+    response.cookies.set('refresh_token', refreshToken.token, {
+      httpOnly: true,
+      secure,
+      sameSite: 'lax',
+      maxAge: 30 * 24 * 60 * 60,
+      path: '/',
+    })
+    return response
   } catch (error) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ error: 'Invalid input' }, { status: 400 })
+    }
     logger.error('Change password error', error as Error)
-    return NextResponse.json(
-      { error: 'An error occurred while changing password' },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: 'An error occurred while changing password' }, { status: 500 })
   }
 }

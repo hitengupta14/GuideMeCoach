@@ -26,7 +26,7 @@ async function listConnections(req: NextRequest) {
         isActive: wearableConnections.isActive,
       })
       .from(wearableConnections)
-      .where(and(eq(wearableConnections.userId, userId), eq(wearableConnections.isActive, 'true')))
+      .where(and(eq(wearableConnections.userId, userId), eq(wearableConnections.isActive, true)))
       .orderBy(desc(wearableConnections.connectedAt))
 
     return NextResponse.json({

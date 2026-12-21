@@ -79,11 +79,41 @@ export async function getCachedAIResponse(
  * @param response - AI-generated response to cache
  * @param metadata - Additional metadata about the request
  */
-export async function cacheAIResponse(
+// Only these describe a cached answer without saying anything personal. Messages, conditions
+// and other free text are dropped, because the cache is kept for days and is not health data.
+// Keep in step with migrations/0006_ai_cache_privacy.sql.
+export const SAFE_CACHE_METADATA = [
+  'userId',
+  'goal',
+  'userGoal',
+  'experienceLevel',
+  'daysPerWeek',
+  'duration',
+  'preferredLocation',
+  'weeksBack',
+  'lastSessionAt',
+  'lastWorkoutAt',
+  'activityLevel',
+  'exerciseName',
+] as const
+
+export function cacheAIResponse(
   cacheKey: string,
   feature: string,
   response: any,
   metadata?: Record<string, any>
+): Promise<void> {
+  const safe = Object.fromEntries(
+    Object.entries(metadata ?? {}).filter(([key]) => (SAFE_CACHE_METADATA as readonly string[]).includes(key))
+  )
+  return storeAIResponse(cacheKey, feature, response, safe)
+}
+
+async function storeAIResponse(
+  cacheKey: string,
+  feature: string,
+  response: any,
+  metadata: Record<string, any>
 ): Promise<void> {
   try {
     // Insert or update cache entry

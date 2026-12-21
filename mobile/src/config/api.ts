@@ -42,6 +42,8 @@ export const config = {
   timeout: 60000, // 60 second timeout for mobile networks (increased from 30s)
   headers: {
     'Content-Type': 'application/json',
+    // Tells the server to return sign-in tokens in the response body (browsers get cookies only).
+    'X-Client': 'mobile',
   },
   maxRetries: 3, // Retry failed requests up to 3 times
   retryDelay: 1000, // Initial retry delay in ms
