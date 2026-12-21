@@ -48,7 +48,8 @@ export async function GET(req: NextRequest) {
     let previousDurationTotal = 0
 
     for (const s of sessions) {
-      const t = new Date(s.completedAt)
+      // The query only returns finished sessions (it filters on completed_at), so the time is set.
+      const t = new Date(s.completedAt!)
       if (t >= currentStart) {
         currentWorkouts += 1
         currentDurationTotal += clampNumber(Number(s.duration))

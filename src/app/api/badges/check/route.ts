@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/db'
 import { achievementBadges, userAchievements, workoutSessions, workoutLogs, users } from '@/db/schema'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { verifySession } from '@/lib/auth-helpers'
+import { isCompletedSession } from '@/lib/workout-sessions'
 
 // Get all available badges
 export async function GET(request: NextRequest) {
@@ -59,7 +60,7 @@ export async function POST(request: NextRequest) {
     const sessions = await db
       .select()
       .from(workoutSessions)
-      .where(eq(workoutSessions.userId, userId))
+      .where(and(eq(workoutSessions.userId, userId), isCompletedSession))
 
     const user = await db
       .select()

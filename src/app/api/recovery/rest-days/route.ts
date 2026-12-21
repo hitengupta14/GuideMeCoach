@@ -39,7 +39,8 @@ export async function GET(req: NextRequest) {
       const dateStr = checkDate.toISOString().split('T')[0]
 
       const hasWorkout = recentSessions.some(
-        s => new Date(s.completedAt).toISOString().split('T')[0] === dateStr
+        // The query only returns finished sessions (it filters on completed_at), so the time is set.
+        s => new Date(s.completedAt!).toISOString().split('T')[0] === dateStr
       )
 
       if (hasWorkout) {

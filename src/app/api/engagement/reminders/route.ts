@@ -4,6 +4,7 @@ import { notificationPreferences, workoutPlans, workoutSessions } from '@/db/sch
 import { verifySession } from '@/lib/auth-helpers'
 import { and, desc, eq, gte, sql } from 'drizzle-orm'
 import type { WeeklyPlan, WorkoutDay } from '@/lib/planner/types'
+import { isCompletedSession } from '@/lib/workout-sessions'
 
 export const dynamic = 'force-dynamic'
 
@@ -157,7 +158,7 @@ export async function GET(request: NextRequest) {
         const completedCount = await db
           .select({ count: sql<number>`count(*)` })
           .from(workoutSessions)
-          .where(and(eq(workoutSessions.userId, userId), eq(workoutSessions.planId, activePlan.id)))
+          .where(and(eq(workoutSessions.userId, userId), eq(workoutSessions.planId, activePlan.id), isCompletedSession))
           .then((rows) => Number(rows[0]?.count || 0))
 
         const dayIndex = completedCount % days.length
@@ -197,7 +198,8 @@ export async function GET(request: NextRequest) {
       .where(and(eq(workoutSessions.userId, userId), gte(workoutSessions.completedAt, lookback)))
       .orderBy(desc(workoutSessions.completedAt))
 
-    const daysSet = new Set(recent.map((r) => new Date(r.completedAt).toISOString().slice(0, 10)))
+    // The query only returns finished sessions (it filters on completed_at), so the time is set.
+    const daysSet = new Set(recent.map((r) => new Date(r.completedAt!).toISOString().slice(0, 10)))
     const startOfToday = new Date()
     startOfToday.setHours(0, 0, 0, 0)
 

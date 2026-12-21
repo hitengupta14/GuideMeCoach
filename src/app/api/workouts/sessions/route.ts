@@ -34,8 +34,10 @@ export async function POST(request: NextRequest) {
         userId: authUserId,
         dayName,
         planId: planId || undefined,
-        duration: 0, // Will be updated when session ends
-        completedAt: new Date(), // Session started now
+        duration: 0, // set when the session is finished
+        status: 'in_progress', // counts only once finished (WRK-02)
+        startedAt: new Date(),
+        completedAt: null,
       })
       .onConflictDoNothing({ target: workoutSessions.id })
       .returning()

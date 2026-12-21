@@ -5,6 +5,7 @@ import AnalyticsOverview from '@/components/admin/AnalyticsOverview'
 import WorkoutAnalytics from '@/components/admin/WorkoutAnalytics'
 import UserEngagementMetrics from '@/components/admin/UserEngagementMetrics'
 import { daysAgo } from '@/lib/dates'
+import { isCompletedSession } from '@/lib/workout-sessions'
 
 export default async function AnalyticsPage() {
   const thirtyDaysAgo = daysAgo(30)
@@ -49,10 +50,10 @@ export default async function AnalyticsPage() {
     db.select({ count: sql<number>`count(*)` }).from(users).where(eq(users.emailVerified, false)),
     
     // Workouts
-    db.select({ count: sql<number>`count(*)` }).from(workoutSessions),
+    db.select({ count: sql<number>`count(*)` }).from(workoutSessions).where(isCompletedSession),
     db.select({ count: sql<number>`count(*)` }).from(workoutSessions).where(gte(workoutSessions.completedAt, thirtyDaysAgo)),
     db.select({ count: sql<number>`count(*)` }).from(workoutSessions).where(gte(workoutSessions.completedAt, sevenDaysAgo)),
-    db.select({ avg: sql<number>`avg(${workoutSessions.duration})` }).from(workoutSessions),
+    db.select({ avg: sql<number>`avg(${workoutSessions.duration})` }).from(workoutSessions).where(isCompletedSession),
     
     // Plans
     db.select({ count: sql<number>`count(*)` }).from(workoutPlans),

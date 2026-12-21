@@ -88,7 +88,8 @@ async function getAdaptiveRecommendations(request: NextRequest) {
     const sevenDaysAgo = new Date()
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7)
 
-    const lastWeekSessions = recentWorkouts.filter((w) => w.completedAt >= sevenDaysAgo)
+    // The query only returns finished sessions (it filters on completed_at), so the time is set.
+    const lastWeekSessions = recentWorkouts.filter((w) => w.completedAt! >= sevenDaysAgo)
     const workoutsThisWeek = lastWeekSessions.length
     const restDaysInWeek = 7 - Math.min(workoutsThisWeek, 7)
     const energyLevels = lastWeekSessions.map((s) => (typeof s.energyLevel === 'number' ? s.energyLevel || 0 : 0)).filter((n) => n > 0)
@@ -115,7 +116,7 @@ async function getAdaptiveRecommendations(request: NextRequest) {
     const workoutData = recentWorkouts.map((w) => {
       const metrics = metricsMap.get(w.id)
       return {
-        date: w.completedAt.toISOString().split('T')[0],
+        date: w.completedAt!.toISOString().split('T')[0],
         exercises: metrics?.exerciseCount || 0,
         difficulty: difficultyToNumber((w.difficulty as unknown) as string | null),
         energyLevel: w.energyLevel || 5,
@@ -258,7 +259,7 @@ function calculateStreak(workouts: typeof workoutSessions.$inferSelect[]): numbe
   currentDate.setHours(0, 0, 0, 0)
 
   for (const workout of workouts) {
-    const workoutDate = new Date(workout.completedAt)
+    const workoutDate = new Date(workout.completedAt!)
     workoutDate.setHours(0, 0, 0, 0)
 
     const dayDiff = Math.floor((currentDate.getTime() - workoutDate.getTime()) / (1000 * 60 * 60 * 24))

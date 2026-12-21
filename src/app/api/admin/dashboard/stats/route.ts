@@ -4,6 +4,7 @@ import { aiUsageLogs, exercises, users, workoutSessions } from '@/db/schema'
 import { eq, gte, sql } from 'drizzle-orm'
 import { requireAdmin } from '@/lib/admin-auth'
 import { withApiTelemetry } from '@/lib/api-telemetry'
+import { isCompletedSession } from '@/lib/workout-sessions'
 
 export const GET = withApiTelemetry(
   async (request: NextRequest) => {
@@ -37,7 +38,7 @@ export const GET = withApiTelemetry(
         .select({ count: sql<number>`count(*)` })
         .from(users)
         .where(gte(users.createdAt, sevenDaysAgo)),
-      db.select({ count: sql<number>`count(*)` }).from(workoutSessions),
+      db.select({ count: sql<number>`count(*)` }).from(workoutSessions).where(isCompletedSession),
       db
         .select({ count: sql<number>`count(*)` })
         .from(workoutSessions)

@@ -3,6 +3,7 @@ import { achievementBadges, userAchievements, users, workoutSessions, workoutLog
 import { eq, and, desc, gte, count as dbCount } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { verifySession } from '@/lib/auth-helpers'
+import { isCompletedSession } from '@/lib/workout-sessions'
 
 export const dynamic = 'force-dynamic'
 
@@ -103,7 +104,7 @@ export async function GET(req: NextRequest) {
     const workoutCount = await db
       .select({ count: dbCount() })
       .from(workoutSessions)
-      .where(eq(workoutSessions.userId, userId))
+      .where(and(eq(workoutSessions.userId, userId), isCompletedSession))
       .then(res => res[0]?.count || 0)
 
     // Calculate achievements with progress

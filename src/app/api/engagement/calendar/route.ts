@@ -43,7 +43,8 @@ export async function GET(req: NextRequest) {
     // Group by date
     const calendarData: Record<string, any[]> = {}
     sessions.forEach(session => {
-      const date = new Date(session.completedAt).toISOString().split('T')[0]
+      // The query only returns finished sessions (it filters on completed_at), so the time is set.
+      const date = new Date(session.completedAt!).toISOString().split('T')[0]
       if (!calendarData[date]) {
         calendarData[date] = []
       }

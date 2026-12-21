@@ -36,7 +36,8 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
   }
 }
 
-// Update a workout session (duration, completion time)
+// Finish a workout session (WRK-02): this is the moment it starts to count.
+// Body: { duration?, completedAt? } finishes it. { status: 'abandoned' } discards it instead.
 export async function PUT(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   try {
@@ -46,19 +47,38 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
     }
 
     const { id } = params
-    const body = await request.json()
-    const { duration, completedAt } = body
+    const body = await request.json().catch(() => ({}))
+    const { duration, completedAt, status } = body as { duration?: unknown; completedAt?: unknown; status?: unknown }
 
     if (!id) {
       return NextResponse.json({ error: 'Session id is required' }, { status: 400 })
     }
+    if (status !== undefined && status !== 'completed' && status !== 'abandoned') {
+      return NextResponse.json({ error: 'status must be completed or abandoned' }, { status: 400 })
+    }
+    if (duration !== undefined && duration !== null && (typeof duration !== 'number' || !Number.isFinite(duration) || duration < 0 || duration > 24 * 60)) {
+      return NextResponse.json({ error: 'duration must be minutes between 0 and 1440' }, { status: 400 })
+    }
+    let finishedAt = new Date()
+    if (completedAt) {
+      finishedAt = new Date(completedAt as string)
+      // Offline finishes arrive later with their real time; reject nonsense and the future.
+      if (Number.isNaN(finishedAt.getTime()) || finishedAt.getTime() > Date.now() + 5 * 60_000) {
+        return NextResponse.json({ error: 'completedAt is not a valid time' }, { status: 400 })
+      }
+    }
 
     const updated = await db
       .update(workoutSessions)
-      .set({
-        duration: duration ?? undefined,
-        completedAt: completedAt ? new Date(completedAt) : new Date(),
-      })
+      .set(
+        status === 'abandoned'
+          ? { status: 'abandoned', completedAt: null }
+          : {
+              status: 'completed',
+              duration: typeof duration === 'number' ? Math.round(duration) : undefined,
+              completedAt: finishedAt,
+            }
+      )
       .where(and(eq(workoutSessions.id, id), eq(workoutSessions.userId, userId)))
       .returning()
 

@@ -34,18 +34,21 @@ export async function GET(req: NextRequest) {
     // Calculate streaks
     const sessionsByDate: Record<string, number> = {}
     sessions.forEach(session => {
-      const date = new Date(session.completedAt).toISOString().split('T')[0]
+      // The query only returns finished sessions (it filters on completed_at), so the time is set.
+      const date = new Date(session.completedAt!).toISOString().split('T')[0]
       sessionsByDate[date] = (sessionsByDate[date] || 0) + 1
     })
 
     // Calculate current streak
     let currentStreak = 0
+    // Days are UTC dates, the same as the keys above; mixing in the server's local midnight
+    // skipped today's workout on servers outside UTC. Per-person time zones come with WRK-05.
     const today = new Date()
-    today.setHours(0, 0, 0, 0)
+    today.setUTCHours(0, 0, 0, 0)
 
     for (let i = 0; i <= 365; i++) {
       const checkDate = new Date(today)
-      checkDate.setDate(checkDate.getDate() - i)
+      checkDate.setUTCDate(checkDate.getUTCDate() - i)
       const dateStr = checkDate.toISOString().split('T')[0]
 
       if (sessionsByDate[dateStr]) {

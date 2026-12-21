@@ -82,8 +82,9 @@ export async function POST(req: NextRequest) {
 
     if (type === 'all' || type === 'workouts') {
       exportData.workouts = sessions.map(session => ({
-        date: new Date(session.completedAt).toISOString().split('T')[0],
-        time: new Date(session.completedAt).toISOString().split('T')[1],
+        // The query only returns finished sessions (it filters on completed_at), so the time is set.
+        date: new Date(session.completedAt!).toISOString().split('T')[0],
+        time: new Date(session.completedAt!).toISOString().split('T')[1],
         name: session.dayName,
         duration: session.duration,
         energyLevel: session.energyLevel,

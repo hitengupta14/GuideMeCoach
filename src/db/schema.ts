@@ -405,7 +405,11 @@ export const workoutSessions = pgTable('workout_sessions', {
   energyLevel: integer('energy_level'), // 1-10 scale
   difficulty: text('difficulty'), // 'easy', 'moderate', 'hard'
   
-  completedAt: timestamp('completed_at', { withTimezone: true }).notNull(),
+  // A session counts (streaks, progress, plan completion) only once it is completed (WRK-02).
+  // 'in_progress' while the person trains; 'abandoned' for sessions opened but never finished.
+  status: text('status').$type<'in_progress' | 'completed' | 'abandoned'>().notNull().default('completed'),
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+  completedAt: timestamp('completed_at', { withTimezone: true }), // null until finished
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
 })
 

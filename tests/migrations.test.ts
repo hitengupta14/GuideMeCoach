@@ -118,6 +118,25 @@ test('duplicate rows are merged cautiously before unique rules are added', async
     await apply('0006_ai_cache_privacy.sql')
     const cached = await sql`select cache_key, metadata from ai_response_cache order by cache_key`
     assert.deepEqual(cached.map((r) => r.metadata), [{ experienceLevel: 'beginner' }, { goal: 'strength' }])
+
+    // WRK-02: sessions that were only opened stop counting; finished ones keep their time.
+    const [exercise] = await sql`insert into exercises (name, slug, category, difficulty, location, equipment, description, step_by_step) values ('Row', 'row', 'strength', 'beginner', 'both', '{none}', 'Test', '[]') returning id`
+    const [opened] = await sql`insert into workout_sessions (user_id, day_name, duration, completed_at, created_at) values (${user.id}, 'Opened', 0, '2026-03-01T10:00:00Z', '2026-03-01T10:00:00Z') returning id`
+    const [finished] = await sql`insert into workout_sessions (user_id, day_name, duration, completed_at, created_at) values (${user.id}, 'Finished', 40, '2026-03-02T11:00:00Z', '2026-03-02T10:20:00Z') returning id`
+    const [logged] = await sql`insert into workout_sessions (user_id, day_name, duration, completed_at, created_at) values (${user.id}, 'Logged only', 0, '2026-03-03T09:00:00Z', '2026-03-03T09:00:00Z') returning id`
+    await sql`insert into workout_sets (user_id, session_id, exercise_id, set_number, weight) values (${user.id}, ${logged.id}, ${exercise.id}, 1, 50)`
+    await apply('0007_session_status.sql')
+    const sessions = await sql`select id, status, completed_at, started_at from workout_sessions`
+    const byId = new Map(sessions.map((r) => [r.id, r]))
+    const row = (id: string) => byId.get(id)!
+    assert.equal(row(opened.id).status, 'abandoned')
+    assert.equal(row(opened.id).completed_at, null)
+    assert.equal(row(opened.id).started_at.toISOString(), '2026-03-01T10:00:00.000Z')
+    assert.equal(row(finished.id).status, 'completed')
+    assert.equal(row(finished.id).completed_at.toISOString(), '2026-03-02T11:00:00.000Z')
+    assert.equal(row(finished.id).started_at.toISOString(), '2026-03-02T10:20:00.000Z')
+    assert.equal(row(logged.id).status, 'completed')
+    await assert.rejects(sql`update workout_sessions set status = 'done' where id = ${finished.id}`)
   } finally {
     await sql.end()
     await admin.unsafe(`drop database if exists "${dupName}"`)

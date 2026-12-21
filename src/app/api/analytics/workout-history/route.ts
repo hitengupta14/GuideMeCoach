@@ -3,6 +3,7 @@ import { workoutSessions, workoutLogs, exercises, users } from '@/db/schema'
 import { eq, desc, and } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { verifySession } from '@/lib/auth-helpers'
+import { isCompletedSession } from '@/lib/workout-sessions'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,7 +30,7 @@ export async function GET(req: NextRequest) {
         notes: workoutSessions.notes,
       })
       .from(workoutSessions)
-      .where(eq(workoutSessions.userId, userId))
+      .where(and(eq(workoutSessions.userId, userId), isCompletedSession))
       .orderBy(desc(workoutSessions.completedAt))
       .limit(parseInt(limit as string))
       .offset(parseInt(offset as string))

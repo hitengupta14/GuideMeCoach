@@ -6,6 +6,7 @@ import UserGrowthChart from '@/components/admin/UserGrowthChart'
 import ActivityFeed from '@/components/admin/ActivityFeed'
 import SystemHealth from '@/components/admin/SystemHealth'
 import { daysAgo } from '@/lib/dates'
+import { isCompletedSession } from '@/lib/workout-sessions'
 
 export default async function AdminDashboard() {
   // Get key metrics
@@ -35,7 +36,7 @@ export default async function AdminDashboard() {
       .select({ count: sql<number>`count(*)` })
       .from(users)
       .where(gte(users.createdAt, sevenDaysAgo)),
-    db.select({ count: sql<number>`count(*)` }).from(workoutSessions),
+    db.select({ count: sql<number>`count(*)` }).from(workoutSessions).where(isCompletedSession),
     db
       .select({ count: sql<number>`count(*)` })
       .from(workoutSessions)

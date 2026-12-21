@@ -89,7 +89,8 @@ export async function GET(request: NextRequest) {
     for (const w of recentWorkouts) {
       const uid = w.userId
       if (!uid) continue
-      const t = new Date(w.completedAt)
+      // The query only returns finished sessions (it filters on completed_at), so the time is set.
+      const t = new Date(w.completedAt!)
       if (!lastWorkoutAt.has(uid)) lastWorkoutAt.set(uid, t)
       const day = t.toISOString().split('T')[0]
       const set = workoutDaysByUser.get(uid) || new Set<string>()

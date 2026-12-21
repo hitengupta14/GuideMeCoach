@@ -4,6 +4,7 @@ import { db } from '@/db'
 import { workoutPlans, workoutSessions } from '@/db/schema'
 import { verifySession } from '@/lib/auth-helpers'
 import type { WeeklyPlan, WorkoutDay } from '@/lib/planner/types'
+import { isCompletedSession } from '@/lib/workout-sessions'
 
 export const dynamic = 'force-dynamic'
 
@@ -92,7 +93,7 @@ export async function GET(request: NextRequest) {
     const completedCount = await db
       .select({ count: sql<number>`count(*)` })
       .from(workoutSessions)
-      .where(and(eq(workoutSessions.userId, userId), eq(workoutSessions.planId, activePlan.id)))
+      .where(and(eq(workoutSessions.userId, userId), eq(workoutSessions.planId, activePlan.id), isCompletedSession))
       .then((rows) => Number(rows[0]?.count || 0))
 
     const dayIndex = completedCount % days.length
