@@ -93,6 +93,19 @@ Use sentence case and lines of about 65 characters.
 
 Use lucide everywhere and remove heroicons gradually. Sizes 16, 20 and 24. An icon without text needs an accessible name. Never use emoji as interface icons.
 
+### The logo
+
+The mark is a marigold (`action-fill`) "G" drawn like the face of a weight plate. Its crossbar leads in to a dot at the centre, the coach guiding you to the goal. It sits on a dark canvas tile, so it looks the same in both themes. Next to the mark, the name "GuideMeCoach" is live text in the display face, not part of the image. The mark is decorative (`alt=""`) wherever the name is beside it.
+
+Every logo file is made by `node scripts/generate-brand-assets.mjs` from one drawing in that script. To change the logo, edit the drawing there and run the script again. Never edit the files it writes:
+
+- `public/brand/guidemecoach-mark.svg` and `.png`: the mark used in pages and in the Razorpay checkout.
+- `public/brand/guidemecoach-logo.svg`: the mark with the name, for use outside the app.
+- `src/app/favicon.ico`, `src/app/icon.svg`, `src/app/apple-icon.png`: browser and home-screen icons, which Next.js links from these file names.
+- `mobile/assets/icon.png`: the app-store icon, a full opaque square because the stores round the corners.
+- `mobile/assets/adaptive-icon.png`: the Android foreground. The app's `backgroundColor` in `mobile/app.json` is the same dark canvas.
+- `mobile/assets/brand-mark.png`: the mark shown in the app by `BrandMark`.
+
 ## 6. Motion
 
 - 120 ms for feedback, 200 ms for panels, 320 ms at most.

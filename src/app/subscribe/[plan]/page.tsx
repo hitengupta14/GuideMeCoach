@@ -120,13 +120,14 @@ export default function SubscribePage() {
           currency: data.data.currency,
           name: "GuideMeCoach",
           description: data.data.plan.name,
+          image: `${window.location.origin}/brand/guidemecoach-mark.png`,
           order_id: data.data.orderId,
           prefill: {
             name: data.data.userDetails.name,
             email: data.data.userDetails.email,
           },
           theme: {
-            color: "#3b82f6", // blue-600
+            color: "#FFB224", // brand marigold (action-fill token)
           },
           handler: async function (response: any) {
             // Payment successful - verify on backend

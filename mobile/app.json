@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "guidemecoach-mobile",
+    "name": "GuideMeCoach",
     "slug": "guidemecoach-mobile",
     "version": "1.0.0",
     "scheme": "guidemecoach",
@@ -13,7 +13,7 @@
       "package": "com.anonymous.guidemecoachmobile",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#F8FAFC"
+        "backgroundColor": "#0E1518"
       },
       "permissions": [
         "android.permission.CAMERA",

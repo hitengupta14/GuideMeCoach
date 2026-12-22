@@ -48,9 +48,7 @@ export const metadata: Metadata = {
     title: 'GuideMeCoach - Exercise Knowledge Platform',
     description: 'Comprehensive exercise library for Indian fitness enthusiasts',
   },
-  icons: {
-    icon: '/brand/guidemecoach-mark.svg',
-  },
+  // Icons come from the file conventions in this folder: favicon.ico, icon.svg and apple-icon.png.
   robots: {
     index: true,
     follow: true,

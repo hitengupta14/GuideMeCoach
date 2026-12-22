@@ -167,7 +167,7 @@ export default function CheckoutScreen() {
           contact: user?.phone || '',
           name: user?.name || '',
         },
-        theme: { color: '#667eea' },
+        theme: { color: '#FFB224' }, // brand marigold
       };
 
       // Lazy-load to avoid crashing Expo Go due to missing native module

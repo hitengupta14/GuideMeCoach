@@ -1,87 +1,19 @@
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
-import { useThemeStore } from '../store/theme';
+import { Image } from 'react-native';
 
 interface BrandMarkProps {
   size?: number;
 }
 
+// The GuideMeCoach mark. Made by scripts/generate-brand-assets.mjs, so it matches the web and store icons.
+// Decorative: screens show the name as text next to it.
 export function BrandMark({ size = 64 }: BrandMarkProps) {
-  const { colors } = useThemeStore();
-
-  const ringWidth = Math.max(4, Math.round(size * 0.1));
-  const lineHeight = Math.max(3, Math.round(size * 0.08));
-  const lineWidth = Math.round(size * 0.35);
-  const arrowSize = Math.round(size * 0.16);
-  const dotSize = Math.max(5, Math.round(size * 0.1));
-
   return (
-    <View style={[styles.container, { width: size, height: size }]}>
-      <View
-        style={[
-          styles.ring,
-          {
-            width: size,
-            height: size,
-            borderRadius: size / 2,
-            borderWidth: ringWidth,
-            borderColor: colors.primary,
-          },
-        ]}
-      />
-      <View
-        style={[
-          styles.line,
-          {
-            width: lineWidth,
-            height: lineHeight,
-            backgroundColor: colors.primary,
-            top: size / 2 - lineHeight / 2,
-            left: size / 2,
-            borderRadius: lineHeight / 2,
-          },
-        ]}
-      />
-      <View
-        style={[
-          styles.arrow,
-          {
-            top: size / 2 - arrowSize / 2,
-            left: size / 2 + lineWidth - 2,
-            borderTopWidth: arrowSize / 2,
-            borderBottomWidth: arrowSize / 2,
-            borderLeftWidth: arrowSize,
-            borderLeftColor: colors.secondary,
-          },
-        ]}
-      />
-      <View
-        style={[
-          styles.dot,
-          {
-            width: dotSize,
-            height: dotSize,
-            borderRadius: dotSize / 2,
-            backgroundColor: colors.text,
-            top: size / 2 - dotSize / 2,
-            left: size / 2 - dotSize / 2,
-          },
-        ]}
-      />
-    </View>
+    <Image
+      source={require('../../assets/brand-mark.png')}
+      style={{ width: size, height: size }}
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  container: { alignItems: 'center', justifyContent: 'center' },
-  ring: { position: 'absolute' },
-  line: { position: 'absolute' },
-  arrow: {
-    position: 'absolute',
-    width: 0,
-    height: 0,
-    borderTopColor: 'transparent',
-    borderBottomColor: 'transparent',
-  },
-  dot: { position: 'absolute' },
-});
