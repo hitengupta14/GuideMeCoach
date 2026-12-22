@@ -1,6 +1,6 @@
 import { TEST_DATABASE_URL } from './env'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { after, test } from 'node:test'
@@ -84,6 +84,50 @@ test('an existing database is adopted without losing data, and only on request',
     assert.equal(run().status, 0)
   } finally {
     await sql.end()
+  }
+})
+
+test('servers starting together migrate once, and a failed start leaves no lock behind', async () => {
+  const raceName = `${name}_race`
+  const raceUrl = new URL(url.href)
+  raceUrl.pathname = `/${raceName}`
+  await admin.unsafe(`drop database if exists "${raceName}"`)
+  await admin.unsafe(`create database "${raceName}"`)
+  const start = () =>
+    new Promise<{ status: number | null; out: string }>((resolve) => {
+      const child = spawn(process.execPath, ['--import', 'tsx', path.join(root, 'scripts/migrate.ts')], {
+        env: { ...process.env, DATABASE_URL: raceUrl.href },
+      })
+      let out = ''
+      child.stdout.on('data', (d) => (out += d))
+      child.stderr.on('data', (d) => (out += d))
+      child.on('close', (status) => resolve({ status, out }))
+    })
+  const sql = postgres(raceUrl.href, { max: 1, onnotice: () => {} })
+  try {
+    const runs = await Promise.all([start(), start(), start()])
+    for (const r of runs) assert.equal(r.status, 0, r.out)
+    // Exactly one run applied the migrations; the others waited, then found nothing to do.
+    assert.equal(runs.filter((r) => /Applied \d+ migration/.test(r.out)).length, 1)
+    const journal = JSON.parse(readFileSync(path.join(root, 'migrations/meta/_journal.json'), 'utf8'))
+    const [history] = await sql`select count(*)::int as n from drizzle.__drizzle_migrations`
+    assert.equal(history.n, journal.entries.length)
+
+    // A refused start (tables but no history) rolls back and releases its lock with its transaction.
+    await sql`drop schema drizzle cascade`
+    const refused = await start()
+    assert.notEqual(refused.status, 0)
+    assert.match(refused.out, /--adopt/)
+    const [held] = await sql`select count(*)::int as n from pg_locks where locktype = 'advisory' and objid = 721904221`
+    assert.equal(held.n, 0)
+    assert.equal(
+      (await sql`select to_regclass('drizzle.__drizzle_migrations') is null as gone`)[0].gone,
+      true,
+      'a refused start must not leave a half-made history table'
+    )
+  } finally {
+    await sql.end()
+    await admin.unsafe(`drop database if exists "${raceName}"`)
   }
 })
 

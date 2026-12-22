@@ -41,6 +41,8 @@ What changes for people:
 
 The server runs pending migrations during startup before it serves requests. A startup migration failure stops that server instance and prints the migration error, so fix the database or environment and restart it.
 
+The whole run is one transaction holding a transaction-level advisory lock, so it is safe behind a transaction pooler (Supabase's port 6543) and when several instances start at once: one migrates, the others wait and then find nothing to do. If a migration fails, nothing from that run is kept. If the lock or a table stays busy for 60 seconds, the start fails with a lock timeout instead of hanging; restart once the other instance has finished.
+
 A database built with `drizzle-kit push` has tables but no migration history. For one of those:
 
 1. Back it up.

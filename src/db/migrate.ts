@@ -4,48 +4,88 @@ import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import postgres from 'postgres'
-import { drizzle } from 'drizzle-orm/postgres-js'
-import { migrate } from 'drizzle-orm/postgres-js/migrator'
+import { readMigrationFiles } from 'drizzle-orm/migrator'
 
 const folder = path.resolve(process.cwd(), 'migrations')
+const LOCK_ID = 721904221
 
 type Snapshot = { tables: Record<string, { name: string; columns: Record<string, { name: string }> }> }
 
+/**
+ * Everything runs in one transaction that holds a transaction-level advisory lock.
+ *
+ * A session lock (pg_advisory_lock) is not safe behind a transaction pooler such as Supabase's
+ * on port 6543: each statement may go to a different server connection, so the unlock can miss
+ * the connection that holds the lock, and the next start waits on it until the statement
+ * timeout. A transaction stays on one connection, and its lock is released when it ends, even
+ * if this process dies. If a migration fails, the whole run rolls back and nothing is recorded.
+ *
+ * It applies and records migrations exactly as drizzle's migrator does (same files, hashes and
+ * history table), so either can be used on the same database.
+ */
 export async function migrateDatabase({ adopt = false }: { adopt?: boolean } = {}) {
   const url = process.env.DATABASE_URL
   if (!url) throw new Error('DATABASE_URL is required.')
 
-  const sql = postgres(url, { max: 1, onnotice: () => {} })
-  let locked = false
+  // prepare: false because transaction poolers do not keep prepared statements between transactions.
+  const sql = postgres(url, { max: 1, prepare: false, onnotice: () => {} })
   try {
-    // Serialize startup across multiple server instances sharing this database.
-    await sql`select pg_advisory_lock(721904221)`
-    locked = true
-    const [{ hasUsers, hasHistory }] = await sql<{ hasUsers: boolean; hasHistory: boolean }[]>`
-      select to_regclass('public.users') is not null as "hasUsers",
-             to_regclass('drizzle.__drizzle_migrations') is not null as "hasHistory"`
-    const applied = hasHistory
-      ? Number((await sql`select count(*) as n from drizzle.__drizzle_migrations`)[0].n)
-      : 0
+    const applied = await sql.begin(async (transaction) => {
+      // postgres.js typings drop the tagged-template signature from TransactionSql; it is still callable.
+      const tx = transaction as unknown as postgres.Sql
+      // Give up with an error, instead of hanging, if another instance holds the lock or a table is busy.
+      await tx`set local lock_timeout = '60s'`
+      // Serialize startup across multiple server instances sharing this database.
+      await tx`select pg_advisory_xact_lock(${LOCK_ID})`
 
-    if (hasUsers && applied === 0) {
-      if (!adopt) {
-        throw new Error(
-          'This database already has tables but no migration history. Back it up, then run: npm run db:migrate -- --adopt'
-        )
+      const [{ hasUsers, hasHistory }] = await tx<{ hasUsers: boolean; hasHistory: boolean }[]>`
+        select to_regclass('public.users') is not null as "hasUsers",
+               to_regclass('drizzle.__drizzle_migrations') is not null as "hasHistory"`
+      const recorded = hasHistory
+        ? Number((await tx`select count(*) as n from drizzle.__drizzle_migrations`)[0].n)
+        : 0
+
+      if (hasUsers && recorded === 0) {
+        if (!adopt) {
+          throw new Error(
+            'This database already has tables but no migration history. Back it up, then run: npm run db:migrate -- --adopt'
+          )
+        }
+        await adoptBaseline(tx)
       }
-      await adoptBaseline(sql)
-    }
 
-    await migrate(drizzle(sql), { migrationsFolder: folder })
-    console.log('Migrations are up to date.')
+      return applyPending(tx)
+    })
+    console.log(
+      applied.length > 0
+        ? `Applied ${applied.length} migration(s): ${applied.join(', ')}. Migrations are up to date.`
+        : 'Migrations are up to date.'
+    )
   } finally {
-    try {
-      if (locked) await sql`select pg_advisory_unlock(721904221)`
-    } finally {
-      await sql.end()
-    }
+    await sql.end()
   }
+}
+
+/** The same steps as drizzle's PgDialect.migrate, inside the caller's transaction. Returns the tags applied. */
+async function applyPending(tx: postgres.Sql) {
+  const journal = JSON.parse(fs.readFileSync(path.join(folder, 'meta/_journal.json'), 'utf8')) as {
+    entries: { tag: string; when: number }[]
+  }
+  const migrations = readMigrationFiles({ migrationsFolder: folder })
+
+  await tx`create schema if not exists drizzle`
+  await tx`create table if not exists drizzle.__drizzle_migrations (id serial primary key, hash text not null, created_at bigint)`
+  const [last] = await tx<{ created_at: string }[]>`
+    select created_at from drizzle.__drizzle_migrations order by created_at desc limit 1`
+
+  const applied: string[] = []
+  for (const [index, migration] of migrations.entries()) {
+    if (last && Number(last.created_at) >= migration.folderMillis) continue
+    for (const statement of migration.sql) await tx.unsafe(statement)
+    await tx`insert into drizzle.__drizzle_migrations (hash, created_at) values (${migration.hash}, ${migration.folderMillis})`
+    applied.push(journal.entries[index].tag)
+  }
+  return applied
 }
 
 async function adoptBaseline(sql: postgres.Sql) {
@@ -94,14 +134,11 @@ async function adoptBaseline(sql: postgres.Sql) {
     return found
   })
 
-  await sql.begin(async (transaction) => {
-    // postgres.js typings drop the tagged-template signature from TransactionSql; it is still callable.
-    const tx = transaction as unknown as postgres.Sql
-    for (const statement of creates) await tx.unsafe(statement)
-    await tx`create schema if not exists drizzle`
-    await tx`create table if not exists drizzle.__drizzle_migrations (id serial primary key, hash text not null, created_at bigint)`
-    await tx`insert into drizzle.__drizzle_migrations (hash, created_at) values (${hash}, ${baseline.when})`
-  })
+  // Already inside the caller's transaction: if anything later fails, none of this is kept.
+  for (const statement of creates) await sql.unsafe(statement)
+  await sql`create schema if not exists drizzle`
+  await sql`create table if not exists drizzle.__drizzle_migrations (id serial primary key, hash text not null, created_at bigint)`
+  await sql`insert into drizzle.__drizzle_migrations (hash, created_at) values (${hash}, ${baseline.when})`
   if (absentTables.length > 0) console.log(`Created missing baseline tables: ${absentTables.join(', ')}.`)
   console.log('Existing database matches the baseline; recorded it as applied.')
 }
