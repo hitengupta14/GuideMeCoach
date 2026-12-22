@@ -39,12 +39,12 @@ What changes for people:
 
 ## Bringing an existing database up to date
 
-The code needs every migration in `migrations/`. When the server starts it checks this and prints `DATABASE IS BEHIND THE CODE` with the pending list. Until they are applied, Today, workout logging, checkout and the weekly check-in fail with server errors.
+The server runs pending migrations during startup before it serves requests. A startup migration failure stops that server instance and prints the migration error, so fix the database or environment and restart it.
 
 A database built with `drizzle-kit push` has tables but no migration history. For one of those:
 
 1. Back it up.
-2. Run `npm run db:migrate -- --adopt` with `DATABASE_URL` pointing at it.
+2. Run `npm run db:migrate -- --adopt` once with `DATABASE_URL` pointing at it. Automatic startup migration cannot safely assume an untracked database matches the baseline.
    - It first checks every existing table against the baseline, and changes nothing if one has missing columns.
    - It creates any baseline table that is entirely absent. Databases built by `push` never got `weekly_checkins`.
    - It then applies 0001 to 0008 in order.

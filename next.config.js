@@ -14,6 +14,9 @@ const nextConfig = {
       },
     ],
   },
+  outputFileTracingIncludes: {
+    '/*': ['./migrations/**/*'],
+  },
   // UX-05: the five destinations replace these pages. Temporary (307) so the paths stay free
   // to reuse. /dashboard's panels now live on Coach → Insights (/ai-insights); /ai-features
   // described the same plan that /pricing sells.

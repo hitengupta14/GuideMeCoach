@@ -3,8 +3,8 @@ import type { Instrumentation } from 'next'
 export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
     await import('../sentry.server.config')
-    // Not awaited: the check only logs, and must never delay start-up.
-    void import('./lib/schema-check').then((m) => m.warnIfDatabaseIsBehind())
+    const { migrateDatabase } = await import('./db/migrate')
+    await migrateDatabase()
   }
 }
 
