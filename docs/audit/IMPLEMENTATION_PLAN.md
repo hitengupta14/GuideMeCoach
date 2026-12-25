@@ -541,6 +541,44 @@ Also required: restore drill, rollback drill, load test, device testing, screen-
 
 **Exit:** the checklist is signed off, with no open P0 and no unaccepted P1.
 
+### Stage 9 status (25 December 2026, done in code; committed locally, not deployed)
+
+Exit result: **not yet signed off.** No P0 is open, and every P1 is fixed in code. Sign-off still needs the owner steps and two open checks (device testing and screen-reader testing) in [RELEASE_CHECKLIST.md](../RELEASE_CHECKLIST.md).
+
+Done:
+
+- **PAY-11 no buying on iPhone.** On iOS the app shows Premium status only: no prices, buy buttons or links to buy. Pricing and Checkout are replaced by a short explanation, even when opened from a link. Android keeps Razorpay. The rule is `CAN_BUY_IN_APP` in `mobile/src/lib/purchase.ts`; the unused `SubscriptionScreen` is removed.
+- **MOB-01 store identity.** Name GuideMeCoach; bundle id and package `com.guidemecoach.app`; link scheme `guidemecoach`. Set in `app.json`, the iOS project and Info.plist, and the Android Gradle files and sources. `eas.json` submits Android to the internal track as a draft.
+- **MOB-02 wearables hidden.** Off unless `ENABLE_WEARABLES` is exactly `"true"` (`src/lib/wearables.ts`). The connect, connection list, data and sync routes return 404 `WEARABLES_UNAVAILABLE`; the web pages return 404; the phone screen says it is unavailable and the menu item is gone. Disconnect still works, and stored data is kept. Production has no connections or readings.
+- **MOB-03 phone lint and admin.** The phone has its own ESLint setup that skips the native folders; lint has 0 errors. Store builds leave the 17 admin screens out (`EXPO_PUBLIC_INCLUDE_ADMIN=0` in the production profile; `mobile/src/navigation/adminScreens.ts`).
+- **Account deletion on the phone.** Settings → Delete account, using the same server route as the website (required by Apple 5.1.1(v)).
+- **Privacy policy and terms** on web and phone now describe what the app actually collects, the providers it uses (including OpenAI receiving health inputs), deletion, prepaid passes, refunds and the AI's limits. The note that counsel should review them is kept.
+- **Drills and load test as scripts:** `npm run drill:restore` (local databases only), `npm run check:load`, `npm run check:large-account`.
+- **Release documents:** [RELEASE_CHECKLIST.md](../RELEASE_CHECKLIST.md), [store privacy forms](../release/STORE_PRIVACY_FORMS.md), [alerts and owners](../release/ALERTS.md) and the [support guide](../release/SUPPORT_GUIDE.md).
+
+Checked:
+
+- 196 of 196 tests, including iPhone purchase rules (5), wearables gating (on and off), the release build settings (4) and the phone's Bearer requests passing the CSRF check.
+- Web and phone type checks and lint (no errors), and a production build. In that build `/privacy` and `/terms` load and `/wearables/fitbit` and the wearables API return 404.
+- Restore drill on the 25 December backup: 45 tables and 2,284 rows in 0.3 s, matching the manifest.
+- Rollback drill: migrations 0009–0013 applied and undone; structure and rows matched a fresh restore.
+- Load test: 50 signed-in visitors for 60 s on a local production build: 226 requests a second, p95 361 ms, no errors; the exercise search rate limit held.
+- An Android export with admin left out: 20 fewer modules, 160 KB smaller, and no admin text in the bundle.
+- In the browser after the policy changes: Privacy, Terms and Settings have no axe findings, and the nine core pages still paint in under 0.9 s with layout shift 0.000 on the phone profile.
+
+Not checked:
+
+- Real iPhones and Android phones, and the phone builds on them.
+- VoiceOver and TalkBack.
+- The policies by a lawyer.
+- Load on production. The load test runs only against a local database, so it measures the app, not Supabase or Vercel.
+
+Known gaps:
+
+- The Razorpay SDK is still linked in the iOS build, unused. Removing it needs `pod install` and a build on a Mac.
+- Google sign-in and push notifications on the phone need new OAuth clients and `eas credentials` for the new id.
+- Alerts: five of the alerts listed in [ALERTS.md](../release/ALERTS.md) are not set up, and no owners are named.
+
 ## Tests to build
 
 | Layer | Covers |

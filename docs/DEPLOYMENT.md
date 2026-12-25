@@ -126,9 +126,34 @@ Behaviour that changed:
 - `GET /api/admin/subscriptions` takes `q`, `page` and `pageSize`, and adds `data.pagination`.
 - The root layout reads the session cookie, so pages are rendered per request. Expect one small account query on each full page load.
 
+## Stage 9 (no migration)
+
+The checklist for this release is [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
+
+Website:
+
+- **Wearables are off unless `ENABLE_WEARABLES` is exactly `"true"`.** Check Vercel: the old `.env.example` said `"true"`, so remove the value or set it to `"false"`. While off, the connect, connection list, data and sync routes return 404 with code `WEARABLES_UNAVAILABLE`, and `/wearables/*` pages return 404. Disconnect still works. Stored data is not touched.
+- The privacy policy and terms were rewritten. Have them reviewed before the stores link to them.
+
+Phone app:
+
+- **New identity: `com.guidemecoach.app`**, name GuideMeCoach, link scheme `guidemecoach`. A build with this id installs as a new app, not an update of builds made with the old placeholder id. Before the first store build:
+  1. Register the id in App Store Connect and Play Console, and add the App Store Connect app id to `eas.json` → `submit.production.ios`.
+  2. Make Google OAuth clients for the new id (Android needs the signing certificate's SHA-1) and set `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` and `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` for the build.
+  3. Run `eas credentials` so EAS sets up push notifications for the new id.
+- **`EXPO_PUBLIC_INCLUDE_ADMIN`.** The production profile sets it to `"0"`, which leaves the admin screens out of the bundle. Any other value, or none, keeps them (development and preview). It is read at build time: a local export needs `--clear` after changing it.
+- **The iPhone app sells nothing.** It shows Premium status only; people buy on the website or on Android.
+- Settings → Delete account calls `POST /api/account/delete`, the same route the website uses.
+
+Scripts:
+
+- `npm run drill:restore -- <backup folder> <local Postgres URL>` restores a backup into a local database, checks every row count against the manifest, then applies and undoes migrations 0009–0013 and compares the structure. It refuses any host that is not local.
+- `npm run check:load -- <server URL> [visitors] [seconds]` adds test people to the database in `DATABASE_URL`, which must be on this machine, then runs signed-in visitors against the server for a fixed time. Run it against a local production build; the numbers are for comparing releases, not a production capacity figure.
+- `npm run check:large-account` times the main APIs for a large account on a local copy.
+
 ## Account deletion
 
-Deleting an account (by the person, or by an admin) removes workouts, plans, pain, soreness, measurements, medical history, chat, AI usage, favourites, achievements, wearable data, videos, push tokens and sessions, and anonymises the user row. These are kept:
+Deleting an account (by the person on the website or phone, or by an admin) removes workouts, plans, pain, soreness, measurements, medical history, chat, AI usage, favourites, achievements, wearable data, videos, push tokens and sessions, and anonymises the user row. These are kept:
 
 - `payments`, `payment_orders` and `subscription_history`: financial records. After a permanent delete by an admin, payments and payment orders stay with no user attached.
 - `admin_activity_logs`: the record of staff actions.
