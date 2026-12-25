@@ -579,7 +579,6 @@ export const appSettings = pgTable('app_settings', {
   key: text('key').primaryKey(), // e.g., 'global'
   value: jsonb('value').$type<{
     maintenanceMode: boolean
-    apiRateLimit: number
     maxUploadSize: number
     enableRegistration: boolean
     enableSocialAuth: boolean

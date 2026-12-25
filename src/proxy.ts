@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { jwtVerify } from 'jose'
+import { isAdminUser, isOpenDuringMaintenance, maintenanceOn } from '@/lib/maintenance'
 
 const publicPaths = [
   '/',
@@ -17,6 +18,7 @@ const publicPaths = [
   '/body-map',
   '/wearables',
   '/unsubscribe',
+  '/maintenance',
 ]
 
 const profileGateAllowedPaths = [
@@ -26,6 +28,7 @@ const profileGateAllowedPaths = [
   '/terms',
   '/medical-disclaimer',
   '/unsubscribe',
+  '/maintenance',
 ]
 
 function isPublicPathname(pathname: string): boolean {
@@ -42,19 +45,21 @@ function isProfileGateAllowed(pathname: string): boolean {
   })
 }
 
-async function hasValidSession(request: NextRequest): Promise<boolean> {
-  const token = request.cookies.get('session')?.value
-  if (!token) return false
+/** The signed-in person's id from the session cookie or a Bearer token, if it verifies. */
+async function sessionUserId(token: string | undefined): Promise<string | null> {
+  if (!token) return null
 
   const jwtSecret = process.env.JWT_SECRET
   if (!jwtSecret) {
     // Fail closed if misconfigured.
-    return false
+    return null
   }
 
   const secretKey = new TextEncoder().encode(jwtSecret)
   const verified = await jwtVerify(token, secretKey).catch(() => null)
-  return Boolean(verified)
+  if (!verified) return null
+  const userId = (verified.payload as { userId?: unknown }).userId
+  return typeof userId === 'string' ? userId : ''
 }
 
 export async function proxy(request: NextRequest) {
@@ -75,10 +80,29 @@ export async function proxy(request: NextRequest) {
 
   const isPublicPath = isPublicPathname(pathname)
   
-  const sessionValid = await hasValidSession(request)
+  const cookieUserId = await sessionUserId(request.cookies.get('session')?.value)
+  const sessionValid = cookieUserId !== null
   const hasRefreshToken = Boolean(request.cookies.get('refresh_token')?.value)
   const profileComplete = request.cookies.get('profile_complete')?.value === '1'
   const canBypassProfileGate = isProfileGateAllowed(pathname)
+
+  // Maintenance mode (ADM-02): everyone but admins sees the maintenance page, and the API
+  // answers 503, except for sign-in, webhooks, jobs and the other paths that must keep working.
+  if (!isOpenDuringMaintenance(pathname) && (await maintenanceOn())) {
+    const bearer = request.headers.get('authorization')?.match(/^Bearer (.+)$/)?.[1]
+    const userId = cookieUserId || (await sessionUserId(bearer))
+    if (!(userId && (await isAdminUser(userId)))) {
+      const res = isApiRoute
+        ? NextResponse.json(
+            { success: false, error: 'GuideMeCoach is down for maintenance. Try again shortly.', code: 'MAINTENANCE' },
+            { status: 503 }
+          )
+        : NextResponse.rewrite(new URL('/maintenance', request.url))
+      res.headers.set('Retry-After', '300')
+      res.headers.set('x-request-id', requestId)
+      return res
+    }
+  }
 
   // Redirect to login if accessing protected route without session
   // If the access token is expired but a refresh token exists, let the request through

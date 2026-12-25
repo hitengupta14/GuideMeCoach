@@ -7,7 +7,6 @@ import { z } from 'zod'
 
 export const DEFAULT_APP_SETTINGS = {
   maintenanceMode: false,
-  apiRateLimit: 1000,
   maxUploadSize: 100,
   enableRegistration: true,
   enableSocialAuth: true,
@@ -16,14 +15,15 @@ export const DEFAULT_APP_SETTINGS = {
 const settingsPartialSchema = z
   .object({
     maintenanceMode: z.boolean().optional(),
-    apiRateLimit: z.coerce.number().int().min(1).max(100_000).optional(),
     maxUploadSize: z.coerce.number().int().min(1).max(2_048).optional(),
     enableRegistration: z.boolean().optional(),
     enableSocialAuth: z.boolean().optional(),
   })
   .passthrough()
 
-export const appSettingsValueSchema = settingsPartialSchema.transform((value) => ({
+// apiRateLimit was a setting nothing read (rate limits are set per route in lib/rate-limit.ts);
+// it is dropped from stored values as they are read and saved (ADM-02).
+export const appSettingsValueSchema = settingsPartialSchema.transform(({ apiRateLimit: _unused, ...value }) => ({
   ...DEFAULT_APP_SETTINGS,
   ...value,
 }))

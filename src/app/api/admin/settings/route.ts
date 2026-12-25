@@ -8,7 +8,6 @@ import { appSettingsValueSchema, getGlobalAppSettings } from '@/lib/app-settings
 const settingsUpdateSchema = z
   .object({
     maintenanceMode: z.boolean().optional(),
-    apiRateLimit: z.coerce.number().int().min(1).max(100_000).optional(),
     maxUploadSize: z.coerce.number().int().min(1).max(2_048).optional(),
     enableRegistration: z.boolean().optional(),
     enableSocialAuth: z.boolean().optional(),

@@ -1,83 +1,71 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { Button, ErrorState, Field, Notice, PageHeader, Panel, Skeleton, Switch, TextInput, useConfirm } from '@/components/ui'
 import { csrfFetch } from '@/lib/csrf-client'
 
 type Settings = {
   maintenanceMode: boolean
-  apiRateLimit: number
   maxUploadSize: number
   enableRegistration: boolean
   enableSocialAuth: boolean
 }
 
-const DEFAULT_SETTINGS: Settings = {
-  maintenanceMode: false,
-  apiRateLimit: 1000,
-  maxUploadSize: 100,
-  enableRegistration: true,
-  enableSocialAuth: true,
-}
-
+/**
+ * App-wide settings. Each one here changes what the app does (ADM-02): maintenance mode is
+ * enforced by the proxy, registration and Google sign-in by the auth routes, and the upload
+ * size by the video upload route. Rate limits are set per route in code, not here.
+ */
 export default function SettingsPage() {
-  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
-  const [loading, setLoading] = useState(true)
+  const confirm = useConfirm()
+  const [settings, setSettings] = useState<Settings | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [result, setResult] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null)
 
-  const [saved, setSaved] = useState(false)
+  const load = async () => {
+    setLoadError(null)
+    try {
+      const res = await fetch('/api/admin/settings', { credentials: 'include' })
+      const data = await res.json().catch(() => null)
+      if (!res.ok) throw new Error(data?.error || 'Could not load settings')
+      setSettings(data.settings as Settings)
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : 'Could not load settings')
+    }
+  }
 
   useEffect(() => {
-    void (async () => {
-      try {
-        setLoading(true)
-        setError(null)
-        const res = await fetch('/api/admin/settings', { credentials: 'include' })
-        const data = await res.json().catch(() => null)
-        if (!res.ok) {
-          throw new Error(data?.error || 'Failed to load settings')
-        }
-        setSettings((data?.settings as Settings) || DEFAULT_SETTINGS)
-      } catch (e) {
-        setError(e instanceof Error ? e.message : 'Failed to load settings')
-      } finally {
-        setLoading(false)
-      }
-    })()
+    void load()
   }, [])
 
-  const handleToggle = (key: keyof Settings) => {
-    setSettings(prev => ({
-      ...prev,
-      [key]: !prev[key]
-    }))
-  }
+  const set = <K extends keyof Settings>(key: K, value: Settings[K]) => setSettings((prev) => (prev ? { ...prev, [key]: value } : prev))
 
-  const handleChange = (key: keyof Settings, value: Settings[keyof Settings]) => {
-    setSettings(prev => ({
-      ...prev,
-      [key]: value
-    }))
-  }
-
-  const handleSave = async () => {
+  const save = async () => {
+    if (!settings) return
+    if (settings.maintenanceMode) {
+      const ok = await confirm({
+        title: 'Turn on maintenance mode?',
+        body: 'Within 30 seconds everyone except admins sees a maintenance page, and the apps cannot save anything. Sign-in, payments and scheduled jobs keep working.',
+        confirmLabel: 'Save and turn on',
+        danger: true,
+      })
+      if (!ok) return
+    }
+    setSaving(true)
+    setResult(null)
     try {
-      setSaving(true)
-      setError(null)
       const res = await csrfFetch('/api/admin/settings', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(settings),
       })
       const data = await res.json().catch(() => null)
-      if (!res.ok) {
-        throw new Error(data?.error || 'Failed to save settings')
-      }
-      setSettings((data?.settings as Settings) || settings)
-      setSaved(true)
-      setTimeout(() => setSaved(false), 3000)
+      if (!res.ok) throw new Error(data?.error || 'Could not save settings')
+      setSettings(data.settings as Settings)
+      setResult({ tone: 'success', text: 'Settings saved. Changes reach every server within 30 seconds.' })
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to save settings')
+      setResult({ tone: 'danger', text: e instanceof Error ? e.message : 'Could not save settings' })
     } finally {
       setSaving(false)
     }
@@ -85,167 +73,64 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-6 max-w-2xl">
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-          Settings
-        </h1>
-        <p className="text-gray-600 dark:text-gray-400 mt-2">
-          Manage application settings and configuration.
-        </p>
-      </div>
+      <PageHeader title="Settings" description="Settings that apply to everyone using GuideMeCoach." />
 
-      {error && (
-        <div className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 px-4 py-3 rounded-lg">
-          {error}
-        </div>
+      {result && (
+        <Notice tone={result.tone} live>
+          {result.text}
+        </Notice>
       )}
 
-      {saved && (
-        <div className="bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 text-green-700 dark:text-green-300 px-4 py-3 rounded-lg">
-           Settings saved successfully!
-        </div>
-      )}
-
-      {loading ? (
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
-          <div className="animate-pulse space-y-4">
-            <div className="h-5 bg-gray-200 dark:bg-gray-700 rounded w-1/3" />
-            <div className="h-10 bg-gray-200 dark:bg-gray-700 rounded" />
-            <div className="h-10 bg-gray-200 dark:bg-gray-700 rounded" />
-          </div>
-        </div>
+      {loadError ? (
+        <ErrorState title="Could not load settings" onRetry={load}>
+          {loadError}
+        </ErrorState>
+      ) : !settings ? (
+        <Skeleton className="h-64" />
       ) : (
-        <div className="space-y-6">
-        {/* System Settings */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
-          <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">
-            System Settings
-          </h2>
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="font-medium text-gray-900 dark:text-white">
-                  Maintenance Mode
-                </p>
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  Disable all user access during maintenance
-                </p>
-              </div>
-              <button
-                onClick={() => handleToggle('maintenanceMode')}
-                className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-                  settings.maintenanceMode
-                    ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300'
-                    : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300'
-                }`}
-              >
-                {settings.maintenanceMode ? 'ON' : 'OFF'}
-              </button>
-            </div>
-
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="font-medium text-gray-900 dark:text-white">
-                  Enable User Registration
-                </p>
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  Allow new users to sign up
-                </p>
-              </div>
-              <button
-                onClick={() => handleToggle('enableRegistration')}
-                className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-                  settings.enableRegistration
-                    ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
-                    : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300'
-                }`}
-              >
-                {settings.enableRegistration ? 'ON' : 'OFF'}
-              </button>
-            </div>
-
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="font-medium text-gray-900 dark:text-white">
-                  Enable Social Auth
-                </p>
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  Allow Google, GitHub login
-                </p>
-              </div>
-              <button
-                onClick={() => handleToggle('enableSocialAuth')}
-                className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-                  settings.enableSocialAuth
-                    ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
-                    : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300'
-                }`}
-              >
-                {settings.enableSocialAuth ? 'ON' : 'OFF'}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* API Settings */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
-          <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">
-            API Settings
-          </h2>
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                Rate Limit (requests/hour)
-              </label>
-              <input
-                type="number"
-                min={1}
-                value={settings.apiRateLimit}
-                onChange={(e) =>
-                  handleChange(
-                    'apiRateLimit',
-                    Math.max(1, Number.parseInt(e.target.value, 10) || 1)
-                  )
-                }
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white"
+        <>
+          {settings.maintenanceMode && <Notice tone="caution">Maintenance mode is on. Only admins can use the app.</Notice>}
+          <Panel title="Access">
+            <div className="divide-y divide-line">
+              <Switch
+                label="Maintenance mode"
+                description="Everyone except admins sees a maintenance page, and the apps cannot save anything."
+                checked={settings.maintenanceMode}
+                onChange={(on) => set('maintenanceMode', on)}
               />
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                Maximum API requests per hour per user
-              </p>
+              <Switch
+                label="New accounts"
+                description="Let people create an account."
+                checked={settings.enableRegistration}
+                onChange={(on) => set('enableRegistration', on)}
+              />
+              <Switch
+                label="Sign in with Google"
+                description="Let people sign in and sign up with Google."
+                checked={settings.enableSocialAuth}
+                onChange={(on) => set('enableSocialAuth', on)}
+              />
             </div>
+          </Panel>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                Max Upload Size (MB)
-              </label>
-              <input
+          <Panel title="Uploads">
+            <Field label="Largest exercise video" hint="In megabytes, from 1 to 2048.">
+              <TextInput
                 type="number"
+                inputMode="numeric"
+                unit="MB"
                 min={1}
+                max={2048}
                 value={settings.maxUploadSize}
-                onChange={(e) =>
-                  handleChange(
-                    'maxUploadSize',
-                    Math.max(1, Number.parseInt(e.target.value, 10) || 1)
-                  )
-                }
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white"
+                onChange={(e) => set('maxUploadSize', Math.min(2048, Math.max(1, Number.parseInt(e.target.value, 10) || 1)))}
               />
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                Maximum file upload size in megabytes
-              </p>
-            </div>
-          </div>
-        </div>
+            </Field>
+          </Panel>
 
-        {/* Save Button */}
-        <button
-          onClick={handleSave}
-          disabled={saving}
-          className="w-full px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-semibold"
-        >
-          {saving ? 'Saving…' : 'Save Settings'}
-        </button>
-      </div>
+          <Button onClick={save} loading={saving} size="lg">
+            Save settings
+          </Button>
+        </>
       )}
     </div>
   )
