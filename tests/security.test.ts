@@ -223,7 +223,7 @@ async function personWithEverything() {
   await db.insert(userMedicalHistory).values({ userId: person.id, conditionType: 'injury', conditionName: 'knee' } as any)
   await db.insert(chatConversations).values({ userId: person.id, topic: 'general', title: 'Hi' } as any)
   await db.insert(videos).values({ userId: person.id, exerciseId: exercise.id, s3Key: 'k', fileName: 'f', fileSize: 1, mimeType: 'video/mp4' } as any)
-  await db.insert(payments).values({ userId: person.id, amount: '299', status: 'succeeded' })
+  await db.insert(payments).values({ userId: person.id, amount: '29900', amountMinor: 29900, status: 'succeeded' })
   await createRefreshToken(person.id)
   return person
 }

@@ -97,14 +97,21 @@ export const payments = pgTable('payments', {
   razorpayPaymentId: text('razorpay_payment_id').unique(),
   razorpayOrderId: text('razorpay_order_id'),
   stripePaymentIntentId: text('stripe_payment_intent_id').unique(),
+  // Legacy: paise written as a decimal. Read amountMinor instead (PAY-10).
   amount: decimal('amount', { precision: 10, scale: 2 }).notNull(),
   currency: varchar('currency', { length: 3 }).default('USD'),
-  status: varchar('status', { length: 20 }).notNull(), // succeeded, failed, pending
+  // What was charged, in minor units of `currency` (paise or cents), and how much of it has been
+  // refunded (PAY-06, PAY-10).
+  amountMinor: integer('amount_minor').notNull(),
+  refundedMinor: integer('refunded_minor').default(0).notNull(),
+  // succeeded, partially_refunded, refunded, disputed, dispute_lost, failed
+  status: varchar('status', { length: 20 }).notNull(),
   description: text('description'),
   metadata: jsonb('metadata').$type<Record<string, any>>(),
   // Pricing audit fields
   detectedCountry: text('detected_country'),
   chargedCurrency: varchar('charged_currency', { length: 3 }),
+  // Legacy: major units. Read amountMinor instead.
   chargedAmount: decimal('charged_amount', { precision: 10, scale: 2 }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
@@ -152,6 +159,30 @@ export const paymentWebhookEvents = pgTable(
   },
   (t) => ({
     statusIdx: index('payment_webhook_events_status_idx').on(t.status),
+  })
+);
+
+// Refunds and disputes on a payment, one row per Razorpay refund or dispute id (PAY-06). Razorpay
+// repeats events, so the id makes each one count once.
+export const paymentAdjustments = pgTable(
+  'payment_adjustments',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    paymentId: uuid('payment_id').references(() => payments.id, { onDelete: 'set null' }),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    kind: varchar('kind', { length: 10 }).notNull(), // refund, dispute
+    razorpayId: text('razorpay_id').notNull().unique(),
+    amountMinor: integer('amount_minor').notNull(),
+    currency: varchar('currency', { length: 3 }).notNull(),
+    // refund: pending, processed, failed. dispute: open, won, lost, closed.
+    status: varchar('status', { length: 20 }).notNull(),
+    reason: text('reason'),
+    requestedBy: text('requested_by'), // admin email for refunds started in admin
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => ({
+    paymentIdx: index('payment_adjustments_payment_idx').on(t.paymentId),
   })
 );
 

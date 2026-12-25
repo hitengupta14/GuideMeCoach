@@ -38,6 +38,11 @@ export type PaymentGateway = {
     notes?: Record<string, unknown> | null
   }>
   fetchOrderPayments(id: string): Promise<RazorpayPayment[]>
+  /** Starts a refund; Razorpay confirms it later with a refund.processed event. */
+  refundPayment(
+    id: string,
+    input: { amount: number; notes?: Record<string, string> }
+  ): Promise<{ id: string; amount: number | string; currency: string; status?: string }>
 }
 
 export const razorpayGateway: PaymentGateway = {
@@ -45,6 +50,7 @@ export const razorpayGateway: PaymentGateway = {
   fetchOrder: async (id) => (await getRazorpayInstance().orders.fetch(id)) as any,
   fetchOrderPayments: async (id) =>
     ((await getRazorpayInstance().orders.fetchPayments(id)) as any).items ?? [],
+  refundPayment: async (id, input) => (await getRazorpayInstance().payments.refund(id, input as any)) as any,
 }
 
 export type ActivationResult =
@@ -203,6 +209,11 @@ export async function activatePayment(
       .set({ status: 'paid', razorpayPaymentId: paymentId, updatedAt: now })
       .where(eq(paymentOrders.id, order.id))
 
+    const currentEnd = user.isPremium ? user.subscriptionEndsAt : null
+    const isExtension = Boolean(currentEnd && currentEnd > now)
+    const grantedFrom = isExtension ? (currentEnd as Date) : now
+    const endsAt = addPlanDuration(grantedFrom, planType)
+
     const inserted = await tx
       .insert(payments)
       .values({
@@ -211,10 +222,12 @@ export async function activatePayment(
         razorpayPaymentId: paymentId,
         razorpayOrderId: orderId,
         amount: String(order.amountMinor),
+        amountMinor: order.amountMinor,
         currency: order.currency,
         status: 'succeeded',
         description: `Razorpay payment (${planType})`,
-        metadata: details,
+        // The time this payment bought, so a refund can take back exactly that (PAY-06).
+        metadata: { ...details, grantedFrom: grantedFrom.toISOString(), grantedTo: endsAt.toISOString() },
         detectedCountry: country,
         chargedCurrency: order.currency,
         chargedAmount: (order.amountMinor / 100).toFixed(2),
@@ -223,10 +236,6 @@ export async function activatePayment(
       .returning({ id: payments.id })
     // Already granted by the version of the webhook that predates `payment_orders`.
     if (inserted.length === 0) return { outcome: 'already_applied' as const, userId }
-
-    const currentEnd = user.isPremium ? user.subscriptionEndsAt : null
-    const isExtension = Boolean(currentEnd && currentEnd > now)
-    const endsAt = addPlanDuration(isExtension ? (currentEnd as Date) : now, planType)
 
     if (entitlementsAvailable) {
       const metadata = {

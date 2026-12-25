@@ -15,7 +15,7 @@ const PRICE: Record<PlanType, number> = { premium: 29900, 'premium-yearly': 2499
 const unreachable = async (): Promise<never> => {
   throw new Error('network down')
 }
-const offline = { fetchPayment: unreachable, fetchOrder: unreachable, fetchOrderPayments: unreachable }
+const offline = { fetchPayment: unreachable, fetchOrder: unreachable, fetchOrderPayments: unreachable, refundPayment: unreachable }
 
 afterEach(() => mock.restoreAll())
 after(() => client.end())

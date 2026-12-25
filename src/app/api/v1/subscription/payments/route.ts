@@ -23,6 +23,9 @@ export const GET = withApiTelemetry(
           id: payments.id,
           provider: payments.provider,
           status: payments.status,
+          // Minor units (paise or cents) of `currency`; `amount` is the legacy decimal copy.
+          amountMinor: payments.amountMinor,
+          refundedMinor: payments.refundedMinor,
           amount: payments.amount,
           currency: payments.currency,
           chargedAmount: payments.chargedAmount,

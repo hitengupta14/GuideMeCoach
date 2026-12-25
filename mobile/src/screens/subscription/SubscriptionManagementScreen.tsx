@@ -32,6 +32,33 @@ function formatPlan(planType: unknown): string {
   return 'Free';
 }
 
+const ACTION_LABELS: Record<string, string> = {
+  purchased: 'Bought',
+  renewed: 'Extended',
+  refunded: 'Refunded',
+  dispute_lost: 'Reversed after a dispute',
+  admin_granted: 'Given by support',
+  cancelled: 'Ended by support',
+};
+
+function actionLabel(action: unknown): string {
+  const a = String(action || '');
+  return ACTION_LABELS[a] ?? (a ? a.replace(/_/g, ' ') : 'Change');
+}
+
+const PAYMENT_STATUS_LABELS: Record<string, string> = {
+  succeeded: 'Paid',
+  partially_refunded: 'Partly refunded',
+  refunded: 'Refunded',
+  disputed: 'Under dispute',
+  dispute_lost: 'Reversed',
+  failed: 'Failed, not charged',
+};
+
+function paymentStatusLabel(status: unknown): string {
+  return PAYMENT_STATUS_LABELS[String(status || '')] ?? String(status || 'Paid');
+}
+
 function toDate(input: unknown): Date | null {
   if (!input) return null;
   if (input instanceof Date) return input;
@@ -57,8 +84,8 @@ function formatMoney(amountCents: unknown, currency: unknown): string {
     return new Intl.NumberFormat(undefined, {
       style: 'currency',
       currency: curr,
-      maximumFractionDigits: curr === 'INR' ? 0 : 2,
-      minimumFractionDigits: curr === 'INR' ? 0 : 2,
+      maximumFractionDigits: 2,
+      minimumFractionDigits: Number.isInteger(amount / 100) ? 0 : 2,
     }).format(amount / 100);
   } catch {
     return `${curr} ${(amount / 100).toFixed(curr === 'INR' ? 0 : 2)}`;
@@ -103,12 +130,12 @@ export default function SubscriptionManagementScreen({ navigation }: any) {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScreenHeader title="Subscription" subtitle="Manage billing and access." onBackPress={() => navigation.goBack()} />
+      <ScreenHeader title="Premium" subtitle="Your pass and payments." onBackPress={() => navigation.goBack()} />
 
       {statusQuery.isLoading ? (
-        <LoadingView message="Loading subscription…" />
+        <LoadingView message="Loading Premium…" />
       ) : statusQuery.error ? (
-        <ErrorView message="Failed to load subscription." />
+        <ErrorView message="Your Premium details did not load. Pull down to try again." />
       ) : (
         <ScrollView
           style={{ flex: 1 }}
@@ -161,7 +188,7 @@ export default function SubscriptionManagementScreen({ navigation }: any) {
             >
               <MaterialCommunityIcons name="tag-outline" size={18} color={colors.textInverse} />
               <Text style={[typography.label1, { color: colors.textInverse }]}>
-                {isPremium ? 'Change plan' : 'Upgrade'}
+                {isPremium ? 'Extend Premium' : 'Get Premium'}
               </Text>
             </TouchableOpacity>
 
@@ -182,7 +209,7 @@ export default function SubscriptionManagementScreen({ navigation }: any) {
           ) : historyQuery.error ? (
             <ErrorView message="Failed to load billing history." />
           ) : history.length === 0 ? (
-            <EmptyView title="No billing history yet" subtitle="Your subscription events will appear here." />
+            <EmptyView title="No billing history yet" subtitle="Passes you buy appear here." />
           ) : (
             history.slice(0, 25).map((row: any) => (
               <View
@@ -197,7 +224,7 @@ export default function SubscriptionManagementScreen({ navigation }: any) {
                     {(row?.planName || planLabel) as string}
                   </Text>
                   <Text style={[typography.body3, { color: colors.textSecondary }]} numberOfLines={2}>
-                    {String(row?.action || 'event')} • {formatDate(row?.createdAt)}
+                    {actionLabel(row?.action)} • {formatDate(row?.createdAt)}
                   </Text>
                 </View>
                 <Text style={[typography.label2, { color: colors.text }]}>
@@ -207,14 +234,14 @@ export default function SubscriptionManagementScreen({ navigation }: any) {
             ))
           )}
 
-          <Text style={[typography.heading3, { color: colors.text, marginTop: spacing.lg, marginBottom: spacing.md }]}>Invoices</Text>
+          <Text style={[typography.heading3, { color: colors.text, marginTop: spacing.lg, marginBottom: spacing.md }]}>Receipts</Text>
 
           {paymentsQuery.isLoading ? (
-            <LoadingView message="Loading invoices…" />
+            <LoadingView message="Loading receipts…" />
           ) : paymentsQuery.error ? (
-            <ErrorView message="Failed to load invoices." />
+            <ErrorView message="Receipts did not load. Pull down to try again." />
           ) : payments.length === 0 ? (
-            <EmptyView title="No invoices yet" subtitle="Invoices appear after a successful payment." />
+            <EmptyView title="No receipts yet" subtitle="A receipt appears after each payment." />
           ) : (
             payments.slice(0, 25).map((row: any) => (
               <View
@@ -226,10 +253,10 @@ export default function SubscriptionManagementScreen({ navigation }: any) {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={[typography.label1, { color: colors.text }]} numberOfLines={1}>
-                    {String(row?.provider || 'Payment')}
+                    {formatMoney(row?.amountMinor, row?.currency)}
                   </Text>
                   <Text style={[typography.body3, { color: colors.textSecondary }]} numberOfLines={2}>
-                    {String(row?.status || 'paid')} • {formatDate(row?.createdAt)}
+                    {paymentStatusLabel(row?.status)} • {formatDate(row?.createdAt)}
                   </Text>
                 </View>
                 <TouchableOpacity
@@ -237,13 +264,13 @@ export default function SubscriptionManagementScreen({ navigation }: any) {
                   onPress={async () => {
                     const paymentId = String(row?.id || '');
                     if (!paymentId) {
-                      Alert.alert('Error', 'Invoice not available.');
+                      Alert.alert('Receipt not available', 'Try again later.');
                       return;
                     }
 
                     try {
                       const url = `${apiClient.baseURL}/v1/subscription/invoices/${encodeURIComponent(paymentId)}`;
-                      const fileUri = `${FileSystem.documentDirectory}guidemecoach-invoice-${paymentId}.pdf`;
+                      const fileUri = `${FileSystem.documentDirectory}guidemecoach-receipt-${paymentId}.pdf`;
                       const { uri } = await FileSystem.downloadAsync(url, fileUri, {
                         headers: {
                           ...(config.headers as any),
@@ -257,7 +284,7 @@ export default function SubscriptionManagementScreen({ navigation }: any) {
                         await Linking.openURL(uri);
                       }
                     } catch {
-                      Alert.alert('Error', 'Failed to open invoice PDF.');
+                      Alert.alert('Receipt did not open', 'Check your connection and try again.');
                     }
                   }}
                   style={[styles.invoiceBtn, { backgroundColor: `${colors.primary}14` }]}

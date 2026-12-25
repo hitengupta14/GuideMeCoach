@@ -7,6 +7,7 @@ import { verifyWebhookSignature } from '@/lib/razorpay'
 import { logger } from '@/lib/logger'
 import { withApiTelemetry } from '@/lib/api-telemetry'
 import { activatePayment, razorpayGateway, type RazorpayPayment } from '@/lib/payments'
+import { applyDisputeEvent, applyRefundEvent, isDisputeEvent, recordFailedPayment } from '@/lib/payment-adjustments'
 
 /**
  * Razorpay Webhook Handler
@@ -15,7 +16,8 @@ import { activatePayment, razorpayGateway, type RazorpayPayment } from '@/lib/pa
  * 
  * Configure webhook URL in Razorpay Dashboard:
  * URL: https://yourdomain.com/api/webhooks/razorpay
- * Events: payment.captured, order.paid, payment.authorized, payment.failed
+ * Events: payment.captured, order.paid, payment.authorized, payment.failed,
+ *         refund.created, refund.processed, refund.failed, payment.dispute.* (PAY-06)
  */
 export const dynamic = 'force-dynamic'
 
@@ -44,6 +46,8 @@ export const POST = withApiTelemetry(
     const event = JSON.parse(body)
     const eventType = String(event.event)
     const payment = event.payload?.payment?.entity as RazorpayPayment | undefined
+    const relatedPaymentId: string | undefined =
+      payment?.id ?? event.payload?.refund?.entity?.payment_id ?? event.payload?.dispute?.entity?.payment_id
     // Razorpay repeats the same id when it retries a delivery.
     const eventId =
       req.headers.get('x-razorpay-event-id') || createHash('sha256').update(body).digest('hex')
@@ -56,7 +60,7 @@ export const POST = withApiTelemetry(
         eventType,
         attempts: 1,
         razorpayOrderId: payment?.order_id,
-        razorpayPaymentId: payment?.id,
+        razorpayPaymentId: relatedPaymentId,
       })
       .onConflictDoUpdate({
         target: paymentWebhookEvents.eventId,
@@ -122,12 +126,16 @@ async function handleEvent(
       return applyPayment(payment)
 
     case 'payment.failed':
-      return {
-        status: 'ignored',
-        reason: payload?.payment?.entity?.error_description || 'Payment failed',
-      }
+      if (!payment) return { status: 'rejected', reason: 'Event has no payment' }
+      return recordFailedPayment(payment)
+
+    case 'refund.created':
+    case 'refund.processed':
+    case 'refund.failed':
+      return applyRefundEvent(eventType, payload?.refund?.entity ?? {})
 
     default:
+      if (isDisputeEvent(eventType)) return applyDisputeEvent(eventType, payload?.dispute?.entity ?? {})
       return { status: 'ignored', reason: 'Event type is not used' }
   }
 }

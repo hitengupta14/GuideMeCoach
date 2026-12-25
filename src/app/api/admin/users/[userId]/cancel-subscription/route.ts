@@ -18,7 +18,8 @@ async function cancelSubscription(
     if (denied) return denied
     const { userId, email } = admin
 
-    const { reason = 'Cancelled by admin', refund = false } = await request.json()
+    // Ends access now. Refunds are separate: POST /api/admin/payments/:id/refund (PAY-06).
+    const { reason = 'Cancelled by admin' } = await request.json().catch(() => ({}))
 
     // Get user to verify they have an active subscription
     const user = await db
@@ -99,7 +100,7 @@ async function cancelSubscription(
         action: 'subscription_cancelled',
         targetType: 'subscription',
         targetId: params.userId,
-        metadata: { reason, refund, userEmail: user.email },
+        metadata: { reason, userEmail: user.email },
       })
     })
 

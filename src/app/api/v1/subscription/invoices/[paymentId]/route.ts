@@ -5,6 +5,7 @@ import { payments } from '@/db/schema-mobile'
 import { and, eq } from 'drizzle-orm'
 import { verifySession } from '@/lib/auth-helpers'
 import { withApiTelemetry } from '@/lib/api-telemetry'
+import { PLAN_DETAILS } from '@/lib/plans'
 
 function asciiSafe(value: string) {
   return value.replace(/[^\x20-\x7E]/g, '?')
@@ -83,36 +84,25 @@ function buildSimplePdf(lines: string[]): Buffer {
   return Buffer.concat(chunks)
 }
 
-function toFiniteNumber(value: unknown): number | null {
-  const n = typeof value === 'number' ? value : Number(value)
-  return Number.isFinite(n) ? n : null
+/**
+ * "INR 2,499.00" or "USD 49.00". The PDF uses the built-in Helvetica font, which has no rupee
+ * sign (it used to print "?"), so receipts use the ISO currency code, which is unambiguous.
+ */
+function formatAmount(amountMinor: number, currency: string) {
+  const major = (amountMinor / 100).toLocaleString(currency === 'INR' ? 'en-IN' : 'en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+  return `${currency} ${major}`
 }
 
-function normalizeMajorAmount(value: unknown): number | null {
-  const n = toFiniteNumber(value)
-  if (n === null) return null
-
-  // payments.amount is currently written from Razorpay webhooks in paise.
-  // chargedAmount is stored as a major-unit decimal. Use a conservative threshold
-  // to avoid misinterpreting small major-unit values.
-  if (n >= 10_000) return n / 100
-  return n
-}
-
-function formatMoney(amount: unknown, currency: unknown) {
-  const curr = typeof currency === 'string' && currency.length > 0 ? currency : 'INR'
-  const n = normalizeMajorAmount(amount)
-  if (n === null || !Number.isFinite(n)) return `${curr} —`
-  try {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: curr,
-      maximumFractionDigits: curr === 'INR' ? 2 : 2,
-      minimumFractionDigits: curr === 'INR' ? 2 : 2,
-    }).format(n as number)
-  } catch {
-    return `${curr} ${(n as number).toFixed(2)}`
-  }
+const STATUS_WORDS: Record<string, string> = {
+  succeeded: 'Paid',
+  partially_refunded: 'Paid, partly refunded',
+  refunded: 'Refunded',
+  disputed: 'Paid, under dispute',
+  dispute_lost: 'Reversed after a dispute',
+  failed: 'Failed (not charged)',
 }
 
 export const GET = withApiTelemetry(
@@ -139,34 +129,36 @@ export const GET = withApiTelemetry(
       .where(eq(users.id, userId))
       .limit(1)
 
-    const now = new Date()
-    const created = payment.createdAt ? new Date(payment.createdAt as any) : now
-    const chargedAmount = payment.chargedAmount ?? payment.amount
+    const created = payment.createdAt ? new Date(payment.createdAt as any) : new Date()
+    const currency = payment.currency || 'INR'
+    const meta: any = payment.metadata || {}
+    const planType = meta?.planType === 'premium-yearly' ? 'premium-yearly' : meta?.planType === 'premium' ? 'premium' : null
+    // Names in scripts the PDF font cannot draw are left out rather than printed as "?".
+    const name = user?.name && /^[\x20-\x7E]+$/.test(user.name) ? user.name : null
 
-    const chargedCurrency = payment.chargedCurrency || payment.currency || 'INR'
-
-    const meta: any = (payment as any).metadata || {}
-    const planType = typeof meta?.planType === 'string' ? meta.planType : null
-    const tier = typeof meta?.tier === 'string' ? meta.tier : null
-
+    // Not a tax invoice: the business is not registered for GST, so no tax is charged or shown (PAY-10).
     const lines: string[] = []
-    lines.push('GuideMeCoach Invoice')
-    lines.push(`Invoice: ${payment.id}`)
-    lines.push(`Date: ${created.toLocaleString()}`)
-    lines.push(`Billed to: ${user?.name || '—'} <${user?.email || '—'}>`)
+    lines.push('GuideMeCoach - Payment receipt')
+    lines.push(`Receipt: ${payment.razorpayPaymentId ?? payment.id}`)
+    lines.push(`Date: ${created.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })}`)
+    lines.push(`Paid by: ${name ? `${name} <${user?.email ?? ''}>` : user?.email ?? ''}`)
     lines.push('')
-    lines.push(`Amount: ${formatMoney(chargedAmount, chargedCurrency)}`)
-    if (planType) lines.push(`Plan: ${planType}`)
-    if (tier) lines.push(`Tier: ${tier}`)
-    if (payment.provider) lines.push(`Provider: ${payment.provider}`)
-    if (payment.razorpayPaymentId) lines.push(`Razorpay Payment: ${payment.razorpayPaymentId}`)
-    if (payment.razorpayOrderId) lines.push(`Razorpay Order: ${payment.razorpayOrderId}`)
-    if (payment.status) lines.push(`Status: ${payment.status}`)
-    if (payment.description) lines.push(`Description: ${payment.description}`)
+    lines.push(`Item: ${planType ? PLAN_DETAILS[planType].name : 'GuideMeCoach Premium'} (prepaid pass; does not renew)`)
+    if (meta?.grantedFrom && meta?.grantedTo) {
+      const d = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })
+      lines.push(`Premium from ${d(meta.grantedFrom)} to ${d(meta.grantedTo)}`)
+    }
+    lines.push(`Amount: ${formatAmount(payment.amountMinor, currency)}`)
+    if (payment.refundedMinor > 0) lines.push(`Refunded: ${formatAmount(payment.refundedMinor, currency)}`)
+    lines.push(`Status: ${STATUS_WORDS[payment.status] ?? payment.status}`)
+    lines.push('')
+    lines.push('Paid through Razorpay.')
+    if (payment.razorpayOrderId) lines.push(`Razorpay order: ${payment.razorpayOrderId}`)
+    lines.push('Questions: support@guidemecoach.com')
 
     const pdf = buildSimplePdf(lines)
     const pdfBody = new Uint8Array(pdf).buffer
-    const filename = `guidemecoach-invoice-${payment.id}.pdf`
+    const filename = `guidemecoach-receipt-${payment.id}.pdf`
 
     return new NextResponse(pdfBody, {
       headers: {
@@ -176,5 +168,5 @@ export const GET = withApiTelemetry(
       },
     })
   },
-  { name: 'v1.subscription.invoice.pdf' }
+  { name: 'v1.subscription.receipt.pdf' }
 )
