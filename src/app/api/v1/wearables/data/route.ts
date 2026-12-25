@@ -3,6 +3,7 @@ import { verifySession } from '@/lib/auth-helpers'
 import { db } from '@/db'
 import { wearableConnections, wearableData } from '@/db/schema-mobile'
 import { and, asc, desc, eq, gte } from 'drizzle-orm'
+import { wearablesEnabled, wearablesUnavailable } from '@/lib/wearables'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,10 +30,7 @@ function dayIso(date: Date): string {
 
 export async function GET(req: NextRequest) {
   try {
-    // Hide wearables in production only if explicitly disabled.
-    if (process.env.NODE_ENV === 'production' && process.env.ENABLE_WEARABLES === 'false') {
-      return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
-    }
+    if (!wearablesEnabled()) return wearablesUnavailable()
 
     const userId = await verifySession(req)
     if (!userId) {

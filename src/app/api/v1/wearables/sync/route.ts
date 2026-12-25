@@ -6,6 +6,7 @@ import { verifySession } from '@/lib/auth-helpers'
 import { withApiTelemetry } from '@/lib/api-telemetry'
 import { decryptOptional, decryptSecret, encryptOptional, encryptSecret } from '@/lib/secret-crypto'
 import { createRateLimiter } from '@/lib/rate-limit'
+import { wearablesEnabled, wearablesUnavailable } from '@/lib/wearables'
 
 const wearablesSyncRateLimiter = createRateLimiter(60 * 1000, 10, async (request) => {
   const userId = await verifySession(request as any).catch(() => null)
@@ -303,9 +304,7 @@ function extractGoogleMetrics(data: any): WearableMetricRow[] {
 
 async function syncWearables(req: NextRequest) {
   try {
-    if (process.env.NODE_ENV === 'production' && process.env.ENABLE_WEARABLES === 'false') {
-      return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
-    }
+    if (!wearablesEnabled()) return wearablesUnavailable()
 
     const rate = await wearablesSyncRateLimiter(req)
     if (!rate.allowed) {

@@ -4,12 +4,11 @@ import { wearableConnections } from '@/db/schema-mobile'
 import { and, desc, eq } from 'drizzle-orm'
 import { verifySession } from '@/lib/auth-helpers'
 import { withApiTelemetry } from '@/lib/api-telemetry'
+import { wearablesEnabled, wearablesUnavailable } from '@/lib/wearables'
 
 async function listConnections(req: NextRequest) {
   try {
-    if (process.env.NODE_ENV === 'production' && process.env.ENABLE_WEARABLES === 'false') {
-      return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
-    }
+    if (!wearablesEnabled()) return wearablesUnavailable()
 
     const userId = await verifySession(req)
     if (!userId) {

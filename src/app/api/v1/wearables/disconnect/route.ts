@@ -37,10 +37,7 @@ async function revokeGoogleToken(token: string) {
 }
 
 async function disconnectWearable(req: NextRequest) {
-  if (process.env.NODE_ENV === 'production' && process.env.ENABLE_WEARABLES === 'false') {
-    return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
-  }
-
+  // Works while wearables are hidden, so anyone who connected before can revoke access (MOB-02).
   const rate = await disconnectRateLimiter(req)
   if (!rate.allowed) {
     return NextResponse.json(

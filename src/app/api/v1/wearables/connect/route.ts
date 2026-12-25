@@ -6,15 +6,13 @@ import { and, eq } from 'drizzle-orm'
 import crypto, { randomUUID } from 'crypto'
 import { encryptOptional, encryptSecret } from '@/lib/secret-crypto'
 import { createRateLimiter } from '@/lib/rate-limit'
+import { wearablesEnabled, wearablesUnavailable } from '@/lib/wearables'
 
 const wearablesConnectRateLimiter = createRateLimiter(60 * 1000, 30)
 
 export async function POST(req: NextRequest) {
   try {
-    // Hide wearables in production only if explicitly disabled.
-    if (process.env.NODE_ENV === 'production' && process.env.ENABLE_WEARABLES === 'false') {
-      return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
-    }
+    if (!wearablesEnabled()) return wearablesUnavailable()
 
     const rate = await wearablesConnectRateLimiter(req)
     if (!rate.allowed) {

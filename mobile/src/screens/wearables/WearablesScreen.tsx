@@ -16,10 +16,27 @@ import { LoadingView, ErrorView, EmptyView } from '../../components/State';
 import { useThemeStore } from '../../store/theme';
 import ScreenHeader from '../../components/ScreenHeader';
 import { spacing } from '../../theme/spacing';
+import { WEARABLES_ENABLED } from '../../lib/features';
 
 WebBrowser.maybeCompleteAuthSession();
 
+/** Hidden for now (MOB-02): an old link lands on a plain message. */
 export default function WearablesScreen() {
+  return WEARABLES_ENABLED ? <WearablesScreenContent /> : <WearablesUnavailable />;
+}
+
+function WearablesUnavailable() {
+  const { colors } = useThemeStore();
+  const navigation = useNavigation<any>();
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <ScreenHeader title="Wearables" onBackPress={() => navigation.goBack()} />
+      <EmptyView title="Wearable connections are not available yet." subtitle="Workouts, progress and recovery all work without one." />
+    </View>
+  );
+}
+
+function WearablesScreenContent() {
   const navigation = useNavigation<any>();
   const { colors } = useThemeStore();
   const [busyProvider, setBusyProvider] = useState<string | null>(null);

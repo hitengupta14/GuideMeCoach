@@ -6,6 +6,7 @@ import ScreenHeader from '../../components/ScreenHeader';
 import { spacing, typography, borderRadius, shadows } from '../../theme/spacing';
 import { useAuthStore } from '../../store/auth';
 import { CAN_BUY_IN_APP } from '../../lib/purchase';
+import { WEARABLES_ENABLED } from '../../lib/features';
 
 const baseSections = [
   {
@@ -22,7 +23,7 @@ const baseSections = [
     title: 'Health',
     items: [
       { title: 'Nutrition Guidance', icon: 'food-apple', route: 'Nutrition' },
-      { title: 'Wearables', icon: 'watch-variant', route: 'Wearables' },
+      ...(WEARABLES_ENABLED ? [{ title: 'Wearables', icon: 'watch-variant', route: 'Wearables' } as const] : []),
       { title: 'Recovery', icon: 'heart-pulse', route: 'Recovery' },
     ],
   },
