@@ -166,6 +166,7 @@ export const exerciseMuscles = pgTable('exercise_muscles', {
   muscleGroupId: uuid('muscle_group_id').references(() => muscleGroups.id, { onDelete: 'cascade' }).notNull(),
   role: text('role').notNull(), // 'primary', 'secondary', 'stabilizer'
 }, (table) => ({
+    exerciseMusclesMuscleGroupIdx: index('exercise_muscles_muscle_group_idx').on(table.muscleGroupId),
   oneRolePerMuscle: uniqueIndex('exercise_muscles_exercise_muscle_unique').on(table.exerciseId, table.muscleGroupId),
 }))
 
@@ -256,7 +257,9 @@ export const users = pgTable('users', {
   
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
-})
+}, (table) => ({
+    usersCreatedIdx: index('users_created_idx').on(table.createdAt),
+}))
 
 // Feature entitlements (canonical access control flags)
 export const entitlements = pgTable(
@@ -303,7 +306,9 @@ export const subscriptionHistory = pgTable('subscription_history', {
   
   notes: text('notes'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
-})
+}, (table) => ({
+    subscriptionHistoryUserCreatedIdx: index('subscription_history_user_created_idx').on(table.userId, table.createdAt),
+}))
 
 // AI Response Cache
 export const aiResponseCache = pgTable('ai_response_cache', {
@@ -328,7 +333,9 @@ export const refreshTokens = pgTable('refresh_tokens', {
   replacedBy: uuid('replaced_by').references((): any => (refreshTokens as any).id, { onDelete: 'set null' }),
   deviceInfo: jsonb('device_info').$type<Record<string, any>>(),
   ipAddress: text('ip_address'),
-})
+}, (table) => ({
+    refreshTokensUserIdx: index('refresh_tokens_user_idx').on(table.userId),
+}))
 
 // Favorite Exercises (User's saved exercises)
 export const favoriteExercises = pgTable('favorite_exercises', {
@@ -395,7 +402,9 @@ export const workoutPlans = pgTable('workout_plans', {
   isActive: boolean('is_active').default(true),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
-})
+}, (table) => ({
+    workoutPlansUserIdx: index('workout_plans_user_idx').on(table.userId),
+}))
 
 // Workout Sessions (Each workout session)
 export const workoutSessions = pgTable('workout_sessions', {
@@ -416,7 +425,11 @@ export const workoutSessions = pgTable('workout_sessions', {
   startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
   completedAt: timestamp('completed_at', { withTimezone: true }), // null until finished
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
-})
+}, (table) => ({
+    workoutSessionsUserCompletedIdx: index('workout_sessions_user_completed_idx').on(table.userId, table.completedAt),
+    workoutSessionsUserCreatedIdx: index('workout_sessions_user_created_idx').on(table.userId, table.createdAt),
+    workoutSessionsPlanIdx: index('workout_sessions_plan_idx').on(table.planId),
+}))
 
 // Weekly Check-ins (retention + adaptive adjustments history)
 export const weeklyCheckins = pgTable(
@@ -496,6 +509,7 @@ export const workoutLogs = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
   },
   (t) => ({
+    workoutLogsUserExerciseIdx: index('workout_logs_user_exercise_idx').on(t.userId, t.exerciseId),
     // One log per exercise per session (idempotent writes).
     sessionExerciseUnique: uniqueIndex('workout_logs_session_exercise_unique').on(
       t.sessionId,
@@ -528,6 +542,8 @@ export const workoutSets = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
   },
   (t) => ({
+    workoutSetsUserExerciseIdx: index('workout_sets_user_exercise_idx').on(t.userId, t.exerciseId),
+    workoutSetsUserCreatedIdx: index('workout_sets_user_created_idx').on(t.userId, t.createdAt),
     uniqueSetPerExercise: uniqueIndex('workout_sets_session_exercise_set_unique').on(
       t.sessionId,
       t.exerciseId,
@@ -547,7 +563,9 @@ export const chatConversations = pgTable('chat_conversations', {
   
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
-})
+}, (table) => ({
+    chatConversationsUserUpdatedIdx: index('chat_conversations_user_updated_idx').on(table.userId, table.updatedAt),
+}))
 
 // Chat Messages
 export const chatMessages = pgTable('chat_messages', {
@@ -559,7 +577,10 @@ export const chatMessages = pgTable('chat_messages', {
   content: text('content').notNull(),
   
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
-})
+}, (table) => ({
+    chatMessagesConversationCreatedIdx: index('chat_messages_conversation_created_idx').on(table.conversationId, table.createdAt),
+    chatMessagesUserIdx: index('chat_messages_user_idx').on(table.userId),
+}))
 
 // Admin Activity Logs
 export const adminActivityLogs = pgTable('admin_activity_logs', {
@@ -572,7 +593,10 @@ export const adminActivityLogs = pgTable('admin_activity_logs', {
   metadata: jsonb('metadata').$type<Record<string, any>>(), // Any extra data about the action
   
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
-})
+}, (table) => ({
+    adminActivityLogsCreatedIdx: index('admin_activity_logs_created_idx').on(table.createdAt),
+    adminActivityLogsAdminIdx: index('admin_activity_logs_admin_idx').on(table.adminId),
+}))
 
 // Global app settings (single row keyed by "global")
 export const appSettings = pgTable('app_settings', {
@@ -628,6 +652,7 @@ export const emailCampaignRecipients = pgTable('email_campaign_recipients', {
   sentAt: timestamp('sent_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => ({
+    emailCampaignRecipientsUserIdx: index('email_campaign_recipients_user_idx').on(table.userId),
   oncePerCampaign: uniqueIndex('email_campaign_recipients_once').on(table.campaignId, table.userId),
   byStatus: index('email_campaign_recipients_status_idx').on(table.campaignId, table.status),
 }))
@@ -675,7 +700,10 @@ export const aiUsageLogs = pgTable('ai_usage_logs', {
   errorMessage: text('error_message'),
   
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
-})
+}, (table) => ({
+    aiUsageLogsUserCreatedIdx: index('ai_usage_logs_user_created_idx').on(table.userId, table.createdAt),
+    aiUsageLogsCreatedIdx: index('ai_usage_logs_created_idx').on(table.createdAt),
+}))
 
 // AI Usage Quotas (Phase 1 - Critical)
 export const aiUsageQuotas = pgTable('ai_usage_quotas', {
@@ -782,7 +810,10 @@ export const painEntries = pgTable('pain_entries', {
   notes: text('notes'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
-})
+}, (table) => ({
+    painEntriesUserRecordedIdx: index('pain_entries_user_recorded_idx').on(table.userId, table.recordedAt),
+    painEntriesSessionIdx: index('pain_entries_session_idx').on(table.sessionId),
+}))
 
 // Recovery: Daily Soreness Check-ins
 export const sorenessEntries = pgTable('soreness_entries', {
@@ -793,7 +824,9 @@ export const sorenessEntries = pgTable('soreness_entries', {
   notes: text('notes'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
-})
+}, (table) => ({
+    sorenessEntriesUserRecordedIdx: index('soreness_entries_user_recorded_idx').on(table.userId, table.recordedAt),
+}))
 
 // Progress: Measurements history (e.g., weight over time)
 export const measurementEntries = pgTable('measurement_entries', {
@@ -805,7 +838,9 @@ export const measurementEntries = pgTable('measurement_entries', {
   notes: text('notes'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
-})
+}, (table) => ({
+    measurementEntriesUserRecordedIdx: index('measurement_entries_user_recorded_idx').on(table.userId, table.recordedAt),
+}))
 
 // Export types
 export type Exercise = typeof exercises.$inferSelect

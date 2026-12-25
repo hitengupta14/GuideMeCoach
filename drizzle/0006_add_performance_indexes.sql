@@ -1,3 +1,4 @@
+-- Superseded: never applied by the current runner (migrations/). Indexes now live in src/db/schema.ts and migrations/0013_stage8_indexes.sql (DB-06).
 -- Add performance indexes for frequently queried fields
 
 -- User subscription queries

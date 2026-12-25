@@ -115,7 +115,10 @@ export const payments = pgTable('payments', {
   chargedAmount: decimal('charged_amount', { precision: 10, scale: 2 }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
-});
+}, (table) => ({
+    paymentsUserIdx: index('payments_user_idx').on(table.userId),
+    paymentsCreatedIdx: index('payments_created_idx').on(table.createdAt),
+}));
 
 // What we asked the customer to pay. Written when the order is created, so a later
 // payment is checked against our own record instead of data sent with the event.
@@ -137,6 +140,7 @@ export const paymentOrders = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => ({
+    paymentOrdersUserIdx: index('payment_orders_user_idx').on(t.userId),
     statusCreatedIdx: index('payment_orders_status_created_idx').on(t.status, t.createdAt),
   })
 );
@@ -182,6 +186,8 @@ export const paymentAdjustments = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => ({
+    paymentAdjustmentsUserIdx: index('payment_adjustments_user_idx').on(t.userId),
+    paymentAdjustmentsUpdatedIdx: index('payment_adjustments_updated_idx').on(t.updatedAt),
     paymentIdx: index('payment_adjustments_payment_idx').on(t.paymentId),
   })
 );

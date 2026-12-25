@@ -92,6 +92,13 @@
       "when": 1798205472021,
       "tag": "0012_stage7_campaign_queue",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "5",
+      "when": 1798208403578,
+      "tag": "0013_stage8_indexes",
+      "breakpoints": true
     }
   ]
 }

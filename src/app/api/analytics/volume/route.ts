@@ -1,6 +1,6 @@
 import { db } from '@/db'
 import { exerciseMuscles, muscleGroups, workoutSets } from '@/db/schema'
-import { and, eq, gte } from 'drizzle-orm'
+import { and, eq, gte, inArray } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { verifySession } from '@/lib/auth-helpers'
 import { addDays, dayKey, setVolume, weekStartKey } from '@/lib/metrics/training'
@@ -36,14 +36,19 @@ export async function GET(req: NextRequest) {
         )
       )
 
-    // Map exerciseId -> muscle groups
-    const mappings = await db
-      .select({
-        exerciseId: exerciseMuscles.exerciseId,
-        muscle: muscleGroups.displayName,
-      })
-      .from(exerciseMuscles)
-      .innerJoin(muscleGroups, eq(exerciseMuscles.muscleGroupId, muscleGroups.id))
+    // Map exerciseId -> muscle groups, only for the exercises in these sets (PERF-01: this used
+    // to load every link in the catalogue on each call).
+    const exerciseIds = [...new Set(setRows.map((s) => s.exerciseId))]
+    const mappings = exerciseIds.length
+      ? await db
+          .select({
+            exerciseId: exerciseMuscles.exerciseId,
+            muscle: muscleGroups.displayName,
+          })
+          .from(exerciseMuscles)
+          .innerJoin(muscleGroups, eq(exerciseMuscles.muscleGroupId, muscleGroups.id))
+          .where(inArray(exerciseMuscles.exerciseId, exerciseIds))
+      : []
 
     const muscleByExercise = new Map<string, string[]>()
     for (const row of mappings) {
