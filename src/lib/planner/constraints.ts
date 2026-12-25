@@ -1,4 +1,5 @@
 import type { WeeklyPlan, WorkoutDay, SelectedExercise, UserPreferences } from './types'
+import { FOCUS_REGIONS, MAX_COMPOUND_PER_DAY, MAX_EXERCISES_PER_DAY } from './generator'
 
 interface ConstraintOptions {
   maxExercisesPerSession?: number // default: 6
@@ -18,7 +19,8 @@ function estimateDayDurationMinutes(day: WorkoutDay): number {
 }
 
 function isCompound(exercise: SelectedExercise): boolean {
-  // Treat exercises targeting multiple muscles as compound
+  // The generator knows from the movement pattern; for older plans, several target muscles is the hint.
+  if (typeof exercise.compound === 'boolean') return exercise.compound
   const targets = exercise.targetMuscles || []
   return targets.length > 1
 }
@@ -58,39 +60,29 @@ function limitDuration(day: WorkoutDay, maxMinutes: number): WorkoutDay {
   return trimmed
 }
 
+const regionMuscles = (focus: string[]) => new Set(focus.flatMap((f) => FOCUS_REGIONS[f] ?? [f]))
+
 function enforceMuscleRest(weekDays: WorkoutDay[]): WorkoutDay[] {
-  // Enforce: avoid training the same focus muscle on consecutive days
-  const result: WorkoutDay[] = []
-  let lastFocusMuscles = new Set<string>()
-
-  for (const day of weekDays) {
-    const currentFocus = new Set(day.focusMuscles)
-    const overlap = [...currentFocus].filter((m) => lastFocusMuscles.has(m))
-
-    if (overlap.length > 0) {
-      // Remove exercises that target overlapped muscles to respect rest window
-      const filteredExercises = day.exercises.filter((ex) => {
-        const targets = new Set(ex.targetMuscles || [])
-        return [...targets].every((m) => !lastFocusMuscles.has(m))
-      })
-
-      result.push({ ...day, exercises: filteredExercises })
-    } else {
-      result.push(day)
+  // Avoid training the same muscles on back-to-back days (day numbers one apart). Focus regions
+  // ("back") are expanded to muscles ("lats", ...) so they compare with the exercises' targets.
+  return weekDays.map((day) => {
+    const yesterday = weekDays.find((d) => d.dayNumber === day.dayNumber - 1)
+    if (!yesterday) return day
+    const tired = regionMuscles(yesterday.focusMuscles)
+    const overlap = [...regionMuscles(day.focusMuscles)].some((m) => tired.has(m))
+    if (!overlap) return day
+    return {
+      ...day,
+      exercises: day.exercises.filter((ex) => (ex.targetMuscles || []).every((m) => !tired.has(m))),
     }
-
-    // Update last focus muscles for next iteration
-    lastFocusMuscles = new Set(day.focusMuscles)
-  }
-
-  return result
+  })
 }
 
 export function applyHardConstraints(plan: WeeklyPlan, preferences: UserPreferences, opts?: ConstraintOptions): WeeklyPlan {
   const options: Required<ConstraintOptions> = {
-    maxExercisesPerSession: opts?.maxExercisesPerSession ?? 6,
+    maxExercisesPerSession: opts?.maxExercisesPerSession ?? MAX_EXERCISES_PER_DAY,
     maxDurationMinutes: Math.min(opts?.maxDurationMinutes ?? 60, preferences.timeAvailability || 60),
-    maxCompoundPerDay: opts?.maxCompoundPerDay ?? 2,
+    maxCompoundPerDay: opts?.maxCompoundPerDay ?? MAX_COMPOUND_PER_DAY,
   }
 
   const adjustedWeeks = plan.weeks.map((week) => {

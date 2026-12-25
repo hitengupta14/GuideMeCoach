@@ -146,7 +146,8 @@ export function filterByGoal(exercises: Exercise[], goal: string): Exercise[] {
 export function filterExercisesForUser(
   exercises: Exercise[],
   preferences: UserPreferences,
-  exerciseMuscles?: ExerciseMuscleRelation[]
+  _exerciseMuscles?: ExerciseMuscleRelation[],
+  options: { limit?: number } = {}
 ): { filtered: Exercise[]; excludedCount: number } {
   let filtered = [...exercises]
   const excluded = new Set<string>()
@@ -207,7 +208,8 @@ export function filterExercisesForUser(
   }
 
   return {
-    filtered: filtered.slice(0, 100), // Limit to 100 exercises for practical reasons
+    // Lists for people are capped; the plan generator asks for every eligible exercise (AI-03).
+    filtered: filtered.slice(0, options.limit ?? 100),
     excludedCount: excluded.size,
   }
 }

@@ -1,4 +1,4 @@
-import { BODY_PART_SPLITS, GOAL_CONFIGURATIONS, EXPERIENCE_LEVEL_CONFIG } from './config'
+import { BODY_PART_SPLITS, EXPERIENCE_LEVEL_CONFIG } from './config'
 import { scoreExerciseForUser, getGoalConfig } from './filters'
 import type { UserPreferences, SelectedExercise, WeeklyPlan, WorkoutDay } from './types'
 
@@ -24,166 +24,186 @@ interface Exercise {
   } | null
 }
 
-interface ExerciseMuscleRelation {
+export interface ExerciseMuscleRelation {
   exerciseId: string
   muscleGroupId: string
   role: 'primary' | 'secondary' | 'stabilizer'
+  /** The muscle group's stable `name` (e.g. "lats"), never its display name. */
   muscleName: string
 }
 
 /**
- * Group exercises by muscle for selection
+ * The split templates name broad regions ("back", "legs"); exercises are tagged with specific
+ * muscles ("lats", "quads"). This map joins the two on the muscle groups' stable names (AI-03:
+ * the old code matched display names such as "Chest" against "chest" and found nothing).
  */
-function groupExercisesByMuscle(
-  exercises: Exercise[],
-  exerciseMuscles: ExerciseMuscleRelation[]
-): Map<string, Map<string, Exercise[]>> {
-  const grouped = new Map<string, Map<string, Exercise[]>>()
+export const FOCUS_REGIONS: Record<string, string[]> = {
+  chest: ['chest', 'upper_chest', 'mid_chest', 'lower_chest'],
+  back: ['lats', 'upper_back', 'lower_back'],
+  shoulders: ['front_delts', 'side_delts', 'rear_delts'],
+  arms: ['biceps', 'triceps', 'forearms'],
+  biceps: ['biceps'],
+  triceps: ['triceps'],
+  core: ['abs', 'upper_abs', 'lower_abs', 'obliques'],
+  quads: ['quads'],
+  hamstrings: ['hamstrings'],
+  glutes: ['glutes'],
+  calves: ['calves', 'gastrocnemius_medial', 'gastrocnemius_lateral', 'soleus'],
+  legs: ['quads', 'hamstrings', 'glutes', 'calves'],
+}
 
-  exercises.forEach((exercise) => {
-    const muscles = exerciseMuscles.filter((em) => em.exerciseId === exercise.id)
+/** Fewest exercises a training day may have; fewer means the catalogue cannot support this plan. */
+export const MIN_EXERCISES_PER_DAY = 3
+/** The session limits applyHardConstraints enforces; the generator picks within them. */
+export const MAX_EXERCISES_PER_DAY = 6
+export const MAX_COMPOUND_PER_DAY = 2
 
-    muscles.forEach((em) => {
-      if (!grouped.has(em.muscleName)) {
-        grouped.set(em.muscleName, new Map())
-      }
+export class PlanBuildError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'PlanBuildError'
+  }
+}
 
-      const roleMap = grouped.get(em.muscleName)!
-      if (!roleMap.has(em.role)) {
-        roleMap.set(em.role, [])
-      }
+type SplitKey = keyof typeof BODY_PART_SPLITS
 
-      roleMap.get(em.role)!.push(exercise)
-    })
-  })
+/**
+ * Chooses the split from the days the person asked for. Beginners are kept to at most four
+ * days, which is the most a full-body or upper/lower routine for a beginner needs.
+ */
+export function chooseSplit(preferences: Pick<UserPreferences, 'daysPerWeek' | 'experienceLevel'>): {
+  key: SplitKey
+  days: (typeof BODY_PART_SPLITS)[SplitKey]['days']
+} {
+  const asked = Math.max(1, Math.min(6, Math.round(preferences.daysPerWeek || 3)))
+  const days = preferences.experienceLevel === 'beginner' ? Math.min(asked, 4) : asked
+  const key: SplitKey = days >= 5 ? 'five_day' : days === 4 ? 'four_day' : 'three_day'
+  // Fewer than three days: the first days of the full-body split.
+  return { key, days: BODY_PART_SPLITS[key].days.slice(0, days) }
+}
 
-  return grouped
+function isCompoundExercise(exercise: Exercise): boolean {
+  const patterns = exercise.movementPattern || []
+  return !patterns.includes('isolation') && patterns.some((p) => ['push', 'pull', 'squat', 'hinge', 'carry'].includes(p))
 }
 
 /**
- * Select best exercise for a muscle based on score
- */
-function selectBestExercisesForMuscle(
-  exercises: Exercise[],
-  muscleName: string,
-  preferences: UserPreferences,
-  count: number = 2
-): Exercise[] {
-  const scored = exercises
-    .map((exercise) => ({
-      exercise,
-      score: scoreExerciseForUser(exercise, preferences),
-    }))
-    .sort((a, b) => b.score - a.score)
-
-  return scored.slice(0, count).map((s) => s.exercise)
-}
-
-/**
- * Generate a weekly workout plan
+ * Generate one week of training: for every focus region of every day, the best-scoring safe
+ * exercises whose main muscle is in that region, without repeating an exercise within a day and
+ * preferring ones not used earlier in the week. Throws PlanBuildError instead of returning a day
+ * with too few exercises.
  */
 export function generateWeeklyPlan(
   filteredExercises: Exercise[],
   exerciseMuscles: ExerciseMuscleRelation[],
-  preferences: UserPreferences,
-  durationWeeks: number = 4
+  preferences: UserPreferences
 ): WeeklyPlan {
-  // Determine split type based on daysPerWeek from user preferences
-  let splitType = 'three_day'
-  if (preferences.daysPerWeek >= 5 && preferences.experienceLevel === 'advanced') {
-    splitType = 'five_day'
-  } else if (preferences.daysPerWeek >= 4 && preferences.experienceLevel !== 'beginner') {
-    splitType = 'four_day'
-  } else if (preferences.daysPerWeek >= 3) {
-    splitType = 'three_day'
-  }
-
-  const split = BODY_PART_SPLITS[splitType as keyof typeof BODY_PART_SPLITS]
-  const groupedExercises = groupExercisesByMuscle(filteredExercises, exerciseMuscles)
+  const { days: splitDays } = chooseSplit(preferences)
   const goalConfig = getGoalConfig(preferences.goals[0] || 'muscle_gain')
+  const [minSets, maxSets] = goalConfig.setsRange.split('-').map((n) => parseInt(n, 10))
+  // The goal's middle set count, never more than the person's level allows (beginners: 3).
+  const levelMax = EXPERIENCE_LEVEL_CONFIG[preferences.experienceLevel]?.maxSetsPerExercise ?? 3
+  const sets = Math.min(Math.round((minSets + maxSets) / 2), levelMax)
+  // Training days are built from strength exercises. Mobility drills join only for goals about
+  // movement quality; they are holds and flows, not sets of reps.
+  const categories = new Set(
+    preferences.goals.some((g) => ['posture', 'rehab', 'flexibility'].includes(g)) ? ['strength', 'mobility'] : ['strength']
+  )
+  filteredExercises = filteredExercises.filter((e) => categories.has(e.category))
 
-  const weeks: WeeklyPlan['weeks'] = []
-
-  for (let weekNumber = 1; weekNumber <= durationWeeks; weekNumber++) {
-    const days: WorkoutDay[] = []
-
-    split.days.forEach((splitDay) => {
-      const selectedExercises: SelectedExercise[] = []
-      const focusMuscles: string[] = []
-
-      // For each focus muscle in this day
-      splitDay.focusMuscles.forEach((muscleName) => {
-        focusMuscles.push(muscleName)
-
-        const muscleExercises = groupedExercises.get(muscleName)
-        if (!muscleExercises) return
-
-        // Prefer primary exercises first
-        let exercisesToSelect = muscleExercises.get('primary') || []
-
-        if (exercisesToSelect.length === 0) {
-          exercisesToSelect = muscleExercises.get('secondary') || []
-        }
-
-        if (exercisesToSelect.length === 0) {
-          exercisesToSelect = muscleExercises.get('stabilizer') || []
-        }
-
-        // Select best exercises
-        const selected = selectBestExercisesForMuscle(
-          exercisesToSelect,
-          muscleName,
-          preferences,
-          splitDay.exercisesPerMuscle
-        )
-
-        // Convert to SelectedExercise format
-        selected.forEach((exercise, index) => {
-          // Vary intensity throughout week for progression
-          const intensityMultiplier = 1 + (weekNumber - 1) * 0.05
-
-          const sets = Math.round(
-            (parseInt(goalConfig.setsRange.split('-')[0]) +
-              parseInt(goalConfig.setsRange.split('-')[1])) /
-              2 * intensityMultiplier
-          )
-
-          // Get muscles for this exercise
-          const muscles = exerciseMuscles
-            .filter((em) => em.exerciseId === exercise.id)
-            .map((em) => em.muscleName)
-
-          selectedExercises.push({
-            exerciseId: exercise.id,
-            exerciseName: exercise.name,
-            targetMuscles: muscles,
-            sets,
-            reps: goalConfig.repsRange,
-            restSeconds: goalConfig.restSeconds,
-            notes: `Week ${weekNumber} - ${index + 1}${['st', 'nd', 'rd'][index] || 'th'} exercise for ${muscleName}`,
-          })
-        })
-      })
-
-      days.push({
-        dayNumber: splitDay.dayNumber,
-        dayName: splitDay.dayName,
-        exercises: selectedExercises,
-        focusMuscles,
-      })
-    })
-
-    weeks.push({
-      weekNumber,
-      days,
-    })
+  const musclesByExercise = new Map<string, ExerciseMuscleRelation[]>()
+  for (const em of exerciseMuscles) {
+    const list = musclesByExercise.get(em.exerciseId) ?? []
+    list.push(em)
+    musclesByExercise.set(em.exerciseId, list)
   }
+  const scores = new Map(filteredExercises.map((e) => [e.id, scoreExerciseForUser(e, preferences)]))
+  const usedThisWeek = new Set<string>()
 
-  return { weeks }
+  const days: WorkoutDay[] = splitDays.map((splitDay) => {
+    const chosen: Exercise[] = []
+    const usedToday = new Set<string>()
+    let compoundToday = 0
+
+    const pick = (region: string): Exercise | undefined => {
+      const muscles = new Set(FOCUS_REGIONS[region] ?? [region])
+      const allowCompound = compoundToday < MAX_COMPOUND_PER_DAY
+      const byRole = (role: ExerciseMuscleRelation['role']) =>
+        filteredExercises.filter(
+          (e) =>
+            !usedToday.has(e.id) &&
+            (allowCompound || !isCompoundExercise(e)) &&
+            (scores.get(e.id) ?? 0) > 0 &&
+            (musclesByExercise.get(e.id) ?? []).some((m) => m.role === role && muscles.has(m.muscleName))
+        )
+      let candidates = byRole('primary')
+      if (candidates.length === 0) candidates = byRole('secondary')
+      return candidates.sort(
+        (a, b) =>
+          Number(usedThisWeek.has(a.id)) - Number(usedThisWeek.has(b.id)) ||
+          (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0) ||
+          // Compound lifts first within equal scores; then name, so the plan is reproducible.
+          Number(isCompoundExercise(b)) - Number(isCompoundExercise(a)) ||
+          a.name.localeCompare(b.name)
+      )[0]
+    }
+
+    // Regions take turns, so every region gets its first exercise before any gets a second, and
+    // the session never goes past the exercise and compound-lift limits.
+    for (let round = 0; round < splitDay.exercisesPerMuscle; round++) {
+      for (const region of splitDay.focusMuscles) {
+        if (chosen.length >= MAX_EXERCISES_PER_DAY) break
+        const exercise = pick(region)
+        if (!exercise) continue
+        chosen.push(exercise)
+        usedToday.add(exercise.id)
+        usedThisWeek.add(exercise.id)
+        if (isCompoundExercise(exercise)) compoundToday++
+      }
+    }
+
+    // Compound lifts lead the session, while the person is fresh.
+    chosen.sort((a, b) => Number(isCompoundExercise(b)) - Number(isCompoundExercise(a)))
+
+    const exercises: SelectedExercise[] = chosen.map((exercise) => ({
+      exerciseId: exercise.id,
+      exerciseName: exercise.name,
+      targetMuscles: (musclesByExercise.get(exercise.id) ?? [])
+        .filter((m) => m.role !== 'stabilizer')
+        .map((m) => m.muscleName),
+      sets,
+      reps: goalConfig.repsRange,
+      restSeconds: goalConfig.restSeconds,
+      compound: isCompoundExercise(exercise),
+    }))
+
+    return {
+      dayNumber: splitDay.dayNumber,
+      dayName: splitDay.dayName,
+      exercises,
+      focusMuscles: [...splitDay.focusMuscles],
+    }
+  })
+
+  return { weeks: [{ weekNumber: 1, days }] }
+}
+
+/** Throws PlanBuildError if any day has fewer than MIN_EXERCISES_PER_DAY exercises. */
+export function assertPlanIsUsable(plan: WeeklyPlan) {
+  for (const week of plan.weeks) {
+    for (const day of week.days) {
+      if (day.exercises.length < MIN_EXERCISES_PER_DAY) {
+        throw new PlanBuildError(
+          `Not enough suitable exercises for "${day.dayName}" with this equipment, location and session length.`
+        )
+      }
+    }
+  }
 }
 
 /**
- * Generate a plan with progressive overload
+ * Generate a plan with progressive overload, computed in code: weeks 1-3 add reps, 4-6 add a
+ * set, 7-9 are heavier (fewer reps, extra set), and the last weeks are a lighter deload.
  */
 export function generateProgressivePlan(
   filteredExercises: Exercise[],
@@ -191,153 +211,46 @@ export function generateProgressivePlan(
   preferences: UserPreferences,
   durationWeeks: number = 12
 ): WeeklyPlan {
-  const basePlan = generateWeeklyPlan(filteredExercises, exerciseMuscles, preferences, 1)
+  const baseWeek = generateWeeklyPlan(filteredExercises, exerciseMuscles, preferences).weeks[0]
+  return { weeks: progressWeeks(baseWeek.days, durationWeeks) }
+}
 
+export function progressWeeks(baseDays: WorkoutDay[], durationWeeks: number): WeeklyPlan['weeks'] {
   const weeks: WeeklyPlan['weeks'] = []
-  const baseWeek = basePlan.weeks[0]
+  const deloadFrom = durationWeeks >= 10 ? durationWeeks - 2 : Number.POSITIVE_INFINITY
 
   for (let weekNumber = 1; weekNumber <= durationWeeks; weekNumber++) {
-    const days: WorkoutDay[] = []
-
-    baseWeek.days.forEach((baseDay) => {
-      const exercises: SelectedExercise[] = baseDay.exercises.map((ex) => {
-        // Progressive overload pattern:
-        // Weeks 1-3: Increase reps
-        // Weeks 4-6: Increase sets/weight
-        // Weeks 7-9: Decrease reps, increase weight
-        // Weeks 10-12: Peak/deload
-
+    const days: WorkoutDay[] = baseDays.map((baseDay) => ({
+      ...baseDay,
+      exercises: baseDay.exercises.map((ex) => {
+        const [repsStart, repsEnd] = ex.reps.split('-').map((n) => parseInt(n, 10))
         let sets = ex.sets
         let reps = ex.reps
         let restSeconds = ex.restSeconds
+        let note = 'Build the base: same weight, add a rep when every set feels steady.'
 
-        if (weekNumber <= 3) {
-          // Ramp up reps
-          const increase = Math.floor((weekNumber - 1) * 1.5)
-          reps = `${parseInt(reps.split('-')[0]) + increase}-${parseInt(reps.split('-')[1]) + increase}`
-        } else if (weekNumber <= 6) {
-          // Increase sets
-          sets = Math.min(ex.sets + 1, 5)
-        } else if (weekNumber <= 9) {
-          // Heavy phase: decrease reps, increase sets
-          sets = Math.min(ex.sets + 1, 5)
-          const repsStart = parseInt(reps.split('-')[0])
-          const repsEnd = parseInt(reps.split('-')[1])
-          reps = `${Math.max(6, repsStart - 2)}-${Math.max(8, repsEnd - 2)}`
-        } else {
-          // Deload: reduce volume by 40%
+        if (weekNumber > deloadFrom) {
           sets = Math.max(2, Math.floor(ex.sets * 0.6))
           restSeconds = Math.floor(ex.restSeconds * 1.5)
-        }
-
-        return {
-          ...ex,
-          sets,
-          reps,
-          restSeconds,
-          notes: `Week ${weekNumber} - ${ex.notes}`,
-        }
-      })
-
-      days.push({
-        ...baseDay,
-        exercises,
-      })
-    })
-
-    weeks.push({
-      weekNumber,
-      days,
-    })
-  }
-
-  return { weeks }
-}
-
-/**
- * Adjust plan based on pain/injury concerns
- */
-export function adjustPlanForInjury(
-  plan: WeeklyPlan,
-  preferences: UserPreferences,
-  replacementExercises: Map<string, string> // exerciseId -> replacementId
-): WeeklyPlan {
-  const adjustedWeeks = plan.weeks.map((week) => ({
-    ...week,
-    days: week.days.map((day) => ({
-      ...day,
-      exercises: day.exercises.map((ex) => {
-        const replacement = replacementExercises.get(ex.exerciseId)
-        if (replacement) {
-          return {
-            ...ex,
-            exerciseId: replacement,
-            notes: `${ex.notes} (adjusted for pain management)`,
-            sets: Math.max(1, Math.floor(ex.sets * 0.8)),
-            restSeconds: ex.restSeconds + 30,
+          note = 'Lighter week: fewer sets so your body can recover.'
+        } else if (weekNumber <= 3) {
+          const increase = Math.floor((weekNumber - 1) * 1.5)
+          if (Number.isFinite(repsStart) && Number.isFinite(repsEnd)) reps = `${repsStart + increase}-${repsEnd + increase}`
+        } else if (weekNumber <= 6) {
+          sets = Math.min(ex.sets + 1, 5)
+          note = 'One more set this block. Keep the same form.'
+        } else {
+          sets = Math.min(ex.sets + 1, 5)
+          if (Number.isFinite(repsStart) && Number.isFinite(repsEnd)) {
+            reps = `${Math.max(6, repsStart - 2)}-${Math.max(8, repsEnd - 2)}`
           }
+          note = 'Heavier block: fewer reps, a little more weight if form stays solid.'
         }
-        return ex
+
+        return { ...ex, sets, reps, restSeconds, notes: `Week ${weekNumber}: ${note}` }
       }),
-    })),
-  }))
-
-  return { weeks: adjustedWeeks }
-}
-
-/**
- * Create a home-based variant of a plan
- */
-export function convertToHomeVariant(
-  plan: WeeklyPlan,
-  filteredExercises: Exercise[],
-  exerciseMuscles: ExerciseMuscleRelation[],
-  preferences: UserPreferences
-): WeeklyPlan {
-  const homeExercises = filteredExercises.filter((ex) => ex.location === 'home' || ex.location === 'both')
-  const groupedExercises = new Map<string, Exercise[]>()
-
-  // Group home exercises by muscle
-  homeExercises.forEach((exercise) => {
-    exerciseMuscles
-      .filter((em) => em.exerciseId === exercise.id)
-      .forEach((em) => {
-        if (!groupedExercises.has(em.muscleName)) {
-          groupedExercises.set(em.muscleName, [])
-        }
-        groupedExercises.get(em.muscleName)!.push(exercise)
-      })
-  })
-
-  const adjustedWeeks = plan.weeks.map((week) => ({
-    ...week,
-    days: week.days.map((day) => ({
-      ...day,
-      exercises: day.exercises.map((ex) => {
-        // Find best home alternative for this exercise
-        const muscleExercises = groupedExercises.get(day.focusMuscles[0])
-        if (!muscleExercises || muscleExercises.length === 0) {
-          return ex
-        }
-
-        const homeAlternative = muscleExercises[Math.floor(Math.random() * muscleExercises.length)]
-        return {
-          ...ex,
-          exerciseId: homeAlternative.id,
-          notes: `${ex.notes} (home variant)`,
-        }
-      }),
-    })),
-  }))
-
-  return { weeks: adjustedWeeks }
-}
-
-/**
- * Estimate weekly frequency based on preferences
- */
-export function estimateWorkoutFrequency(preferences: UserPreferences): number {
-  if (preferences.experienceLevel === 'beginner') return 3
-  if (preferences.experienceLevel === 'intermediate') return 4
-  return 5
+    }))
+    weeks.push({ weekNumber, days })
+  }
+  return weeks
 }

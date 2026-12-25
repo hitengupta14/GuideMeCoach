@@ -32,6 +32,7 @@ export interface SelectedExercise {
   restSeconds: number
   notes?: string
   targetMuscles?: string[] // Optional: populated when needed for display
+  compound?: boolean // A multi-joint lift (squat, hinge, push, pull, carry); set by the generator
 }
 
 export interface WorkoutDay {

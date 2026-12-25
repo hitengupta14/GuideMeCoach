@@ -4,6 +4,7 @@ import './env'
 import './ai-env'
 import { createUser, noContext, request } from './helpers'
 import { fakeModel, startFakeModel, stopFakeModel } from './fake-model'
+import { seedCatalog } from './seed-catalog'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { and, eq } from 'drizzle-orm'
@@ -141,7 +142,7 @@ test('form consultation accepts only user and coach turns', async () => {
   assert.equal(await used(userId, 'chat'), 0)
 })
 
-test("when plan generation fails, nobody receives another person's cached plan, and it is free", async () => {
+test("when plan generation fails, the person gets their own standard plan, free, never someone else's", async () => {
   // Someone else's plan for the same goal and level sits in the cache.
   const other = await premiumUser()
   await cacheAIResponse(hashAIRequest('planner', { userId: other.userId, v: 2 }), 'planner', { planName: "Other person's plan", days: [] }, {
@@ -149,14 +150,27 @@ test("when plan generation fails, nobody receives another person's cached plan, 
     experienceLevel: 'beginner',
     daysPerWeek: 3,
   })
-
-  const { userId } = await premiumUser()
-  fakeModel.reply = { kind: 'error', status: 400 }
   const body = { goal: 'muscle_gain', experienceLevel: 'beginner', daysPerWeek: 3, duration: 45, availableEquipment: ['none'], preferredLocation: 'home', medicalConditions: ['none'] }
+  fakeModel.reply = { kind: 'error', status: 400 }
+
+  // With no exercise library to build from, it is an honest failure.
+  const { userId } = await premiumUser()
   const res = await aiGenerate(await request('/api/planner/ai-generate', { userId, body }), noContext)
   assert.equal(res.status, 503)
-  const json = await res.json()
-  assert.ok(!JSON.stringify(json).includes("Other person's plan"))
+  assert.ok(!JSON.stringify(await res.json()).includes("Other person's plan"))
   assert.equal((await db.select().from(workoutPlans).where(eq(workoutPlans.userId, userId))).length, 0)
+  assert.equal(await used(userId, 'planner'), 0)
+
+  // With the library, the person's own standard plan is built and saved, and no credit is used.
+  await seedCatalog()
+  const fallback = await aiGenerate(await request('/api/planner/ai-generate', { userId, body }), noContext)
+  assert.equal(fallback.status, 201)
+  const json = await fallback.json()
+  assert.equal(json.fallback, 'standard')
+  assert.ok(!JSON.stringify(json).includes("Other person's plan"))
+  assert.match(json.plan.name, /^Standard plan/)
+  const days = json.plan.planData.weeks[0].days
+  assert.equal(days.length, 3)
+  for (const day of days) assert.ok(day.exercises.length >= 3, day.dayName)
   assert.equal(await used(userId, 'planner'), 0)
 })

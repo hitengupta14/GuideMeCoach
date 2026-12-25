@@ -6,6 +6,7 @@ import { logger } from '@/lib/logger'
 import { generateWorkoutPlan, generateWorkoutPlanTemplate, getOpenAIModel, isOpenAIConfigured } from '@/lib/ai'
 import { aiRateLimiter } from '@/lib/rate-limit'
 import { checkQuota, logAIUsage, releaseQuota, reserveQuota } from '@/lib/ai-quota'
+import { buildStandardPlan } from '@/lib/planner/standard-plan'
 import { verifySession } from '@/lib/auth-helpers'
 import { hashAIRequest, getCachedAIResponse, cacheAIResponse } from '@/lib/ai-cache'
 import { getPremiumStatus } from '@/lib/entitlements'
@@ -905,6 +906,55 @@ async function generatePlan(request: NextRequest) {
           success: false,
           errorMessage: info.message?.slice(0, 500) || aiError,
         }).catch(() => {})
+
+        // Build this person's standard plan from the library instead (AI-03, AI-05). It is free and
+        // labelled as not AI-made.
+        try {
+          const standard = await buildStandardPlan(
+            {
+              goals: [goal],
+              experienceLevel,
+              daysPerWeek,
+              availableEquipment,
+              preferredLocation,
+              timeAvailability: duration || 60,
+              medicalConditions: activeMedical,
+              age: user.age ?? 0,
+              weight: requestWeight ?? user.weight ?? 0,
+              height: user.height ?? 0,
+              gender: (user.gender as 'male' | 'female' | 'other') || 'other',
+              weakAreas: [],
+              painAreas: [],
+            },
+            1
+          )
+          const [savedPlan] = await db
+            .insert(workoutPlans)
+            .values({
+              userId,
+              name: `Standard plan: ${String(goal).replace(/_/g, ' ')}, ${standard.weeks[0].days.length} days a week`,
+              description: 'Built from the exercise library because the AI planner was unavailable. No AI credit was used.',
+              durationWeeks: 4,
+              planData: standard as any,
+              isActive: false,
+              updatedAt: new Date(),
+            })
+            .returning()
+          return NextResponse.json(
+            {
+              plan: savedPlan,
+              fallback: 'standard',
+              message: 'The AI planner is unavailable right now, so we built a standard plan from the exercise library. No AI credit was used.',
+              quota: { ...quota, used: Math.max(0, quota.used - 1), remaining: quota.remaining + 1 },
+            },
+            { status: 201 }
+          )
+        } catch (standardError) {
+          logger.warn('Standard plan fallback could not be built', {
+            userId,
+            error: standardError instanceof Error ? standardError.message : String(standardError),
+          })
+        }
 
         const retryAfter =
           typeof generationError?.headers?.get === 'function'

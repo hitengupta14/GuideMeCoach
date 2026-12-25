@@ -98,7 +98,10 @@ test('a diet choice does not pause plans', async () => {
   const { id: userId } = await createUser({ medicalConditions: ['vegetarian', 'none'] })
   await grant(userId)
   const res = await aiGenerate(await request('/api/planner/ai-generate', { userId, body: planRequest }), noContext)
-  assert.equal(res.status, 503) // gets past the safety check; AI is not configured in tests
+  // Gets past the safety check: AI is not reachable in tests, so the answer is the standard
+  // plan (201) when the exercise library is loaded, or 503 when it is empty.
+  assert.ok([201, 503].includes(res.status), String(res.status))
+  assert.notEqual((await res.json()).code, 'MEDICAL_REVIEW_REQUIRED')
 })
 
 test('planner endpoints need a login and respect saved conditions', async () => {
