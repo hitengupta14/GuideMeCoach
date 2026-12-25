@@ -6,10 +6,18 @@ import { Toaster } from 'react-hot-toast'
 import { ThemeProvider } from '@/components/ThemeProvider'
 import { ErrorReporting } from '@/components/ErrorReporting'
 import { PlanProvider } from '@/context/PlanContext'
-import { ConfirmProvider } from '@/components/ui/Dialog'
+import { ConfirmProvider } from '@/components/ui/Confirm'
 
-export function Providers({ children }: { children: React.ReactNode }) {
-  const [queryClient] = useState(() => new QueryClient({
+export function Providers({
+  children,
+  initialQueries = [],
+}: {
+  children: React.ReactNode
+  /** Answers the server already has, such as the session (lib/session-user.ts). */
+  initialQueries?: [queryKey: readonly unknown[], data: unknown][]
+}) {
+  const [queryClient] = useState(() => {
+    const client = new QueryClient({
     defaultOptions: {
       queries: {
         staleTime: 5 * 60 * 1000,        // 5 minutes (was 1 min) - balance freshness with performance
@@ -20,7 +28,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
         retry: 1,                        // Retry failed requests once
       },
     },
-  }))
+    })
+    // The same cache entries the hooks fill, so the first page needs no request for them.
+    for (const [key, data] of initialQueries) client.setQueryData(key, data)
+    return client
+  })
 
   return (
     <ThemeProvider>

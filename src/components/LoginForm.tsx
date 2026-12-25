@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import { useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import Image from 'next/image'
 import { csrfFetch } from '@/lib/csrf-client'
@@ -43,6 +44,7 @@ export default function LoginForm() {
   const [banner, setBanner] = useState<{ title: string; body: string } | null>(null)
   const [redirectPath, setRedirectPath] = useState('/today')
   const router = useRouter()
+  const queryClient = useQueryClient()
 
   useEffect(() => {
     // Check for registered param
@@ -118,6 +120,8 @@ export default function LoginForm() {
         finalRedirect = '/today'
       }
 
+      // Cached answers belong to whoever was here before, often "signed out" (lib/session-user.ts).
+      await queryClient.resetQueries()
       router.push(finalRedirect)
     } catch (err) {
       setError('Network error. Please try again.')

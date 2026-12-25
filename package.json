@@ -22,7 +22,9 @@
     "db:studio": "drizzle-kit studio",
     "db:seed": "node --import tsx src/db/seed.ts",
     "db:add-videos": "node --import tsx src/db/add-videos-to-seed.ts",
-    "admin:make": "node --import tsx scripts/make-admin.ts"
+    "admin:make": "node --import tsx scripts/make-admin.ts",
+    "check:bundle": "node scripts/bundle-budget.mjs",
+    "check:large-account": "node scripts/perf-large-account.mjs"
   },
   "dependencies": {
     "@headlessui/react": "^2.2.9",

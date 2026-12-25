@@ -9,6 +9,7 @@ import { BottomNav } from '@/components/nav/BottomNav'
 import TimezoneSync from '@/components/TimezoneSync'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { THEME_BOOT_SCRIPT } from '@/components/ThemeProvider'
+import { initialQueries } from '@/lib/session-user'
 
 // Headings and numbers. Served from our own domain by next/font, so no third-party request.
 const display = Archivo({ subsets: ['latin'], variable: '--font-display', display: 'swap' })
@@ -63,11 +64,13 @@ export const metadata: Metadata = {
   },
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
+  // Known on the server, so signed-in parts of the page render with it (PERF-04).
+  const known = await initialQueries()
   return (
     <html lang="en" suppressHydrationWarning className={`${display.variable} ${body.variable}`}>
       <head>
@@ -82,10 +85,10 @@ export default function RootLayout({
           Skip to content
         </a>
         <ErrorBoundary>
-          <Providers>
+          <Providers initialQueries={known}>
             <div className="min-h-screen flex flex-col">
               <HeaderWrapper />
-              <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
+              <main id="main" tabIndex={-1} className="min-h-[calc(100svh-4rem)] flex-1 focus:outline-none">
                 {children}
               </main>
               <FooterWrapper />

@@ -1,11 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { eq } from 'drizzle-orm'
-import { db } from '@/db'
-import { users } from '@/db/schema'
 import { verifySession } from '@/lib/auth-helpers'
-import { decidePricing } from '@/lib/pricing'
 import { detectCountryFromRequest } from '@/lib/request-country'
-import { isPricingTier, planOffers, REFUND_POLICY } from '@/lib/plans'
+import { plansFor } from '@/lib/plan-offers'
 import { withApiTelemetry } from '@/lib/api-telemetry'
 
 export const dynamic = 'force-dynamic'
@@ -19,24 +15,8 @@ export const dynamic = 'force-dynamic'
 export const GET = withApiTelemetry(
   async (req: NextRequest) => {
     const userId = await verifySession(req).catch(() => null)
-    let lockedTier = null
-    if (userId) {
-      const [user] = await db.select({ pricingTier: users.pricingTier }).from(users).where(eq(users.id, userId)).limit(1)
-      lockedTier = isPricingTier(user?.pricingTier) ? user.pricingTier : null
-    }
-    const decision = decidePricing({ planType: 'premium', billingCountry: detectCountryFromRequest(req), lockedTier })
     return NextResponse.json(
-      {
-        success: true,
-        data: {
-          tier: decision.tier,
-          currency: decision.currency,
-          reason: decision.reason,
-          renews: false,
-          refundPolicy: REFUND_POLICY,
-          plans: planOffers(decision.tier),
-        },
-      },
+      { success: true, data: await plansFor(userId, detectCountryFromRequest(req)) },
       { headers: { 'Cache-Control': 'private, no-store' } }
     )
   },
