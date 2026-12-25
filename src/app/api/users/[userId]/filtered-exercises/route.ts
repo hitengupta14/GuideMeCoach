@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/db'
-import { exercises, jointInvolvement, userMedicalHistory } from '@/db/schema'
+import { exercises, userMedicalHistory } from '@/db/schema'
+import { exercisesLoadingJoints } from '@/lib/exercise-joints'
 import { eq, inArray } from 'drizzle-orm'
 import { verifySession } from '@/lib/auth-helpers'
 
@@ -47,15 +48,7 @@ export async function GET(req: NextRequest, props: { params: Promise<{ userId: s
     let problematicExerciseIds: string[] = []
 
     if (affectedJoints.length > 0) {
-      const jointInvolvements = await db
-        .select()
-        .from(jointInvolvement)
-        .where(inArray(jointInvolvement.joint, affectedJoints as any[]))
-
-      // Exclude high involvement exercises
-      const excludedIds = jointInvolvements
-        .filter(j => j.involvementLevel === 'high')
-        .map(j => j.exerciseId)
+      const excludedIds = await exercisesLoadingJoints(affectedJoints as string[])
 
       problematicExerciseIds = [...new Set(excludedIds)]
     }

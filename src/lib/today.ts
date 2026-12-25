@@ -5,7 +5,7 @@ import { db } from '@/db'
 import { painEntries, workoutPlans, workoutSessions } from '@/db/schema'
 import { readPainCheckins } from '@/lib/recovery/assess'
 import type { WeeklyPlan, WorkoutDay } from '@/lib/planner/types'
-import { getOpenWorkout, isCompletedSession } from '@/lib/workout-sessions'
+import { RESUME_WITHIN_MS, getOpenWorkout, isCompletedSession } from '@/lib/workout-sessions'
 
 function normalizePlanData(input: unknown): WeeklyPlan | null {
   if (!input || typeof input !== 'object') return null
@@ -75,12 +75,14 @@ async function careAdviceFor(userId: string): Promise<string | null> {
 
 export async function todayFor(userId: string) {
   // A workout opened and not yet finished or discarded, shown first on Today.
-  const openWorkout = await getOpenWorkout(userId)
-  const careAdvice = await careAdviceFor(userId)
-
-  const activePlan = await db.query.workoutPlans.findFirst({
-    where: and(eq(workoutPlans.userId, userId), eq(workoutPlans.isActive, true)),
-  })
+  // Independent reads, in parallel: each is a round trip to the database.
+  const [openWorkout, careAdvice, activePlan] = await Promise.all([
+    getOpenWorkout(userId),
+    careAdviceFor(userId),
+    db.query.workoutPlans.findFirst({
+      where: and(eq(workoutPlans.userId, userId), eq(workoutPlans.isActive, true)),
+    }),
+  ])
 
   if (!activePlan) {
     return {
@@ -116,6 +118,12 @@ export async function todayFor(userId: string) {
 
   const dayIndex = completedCount % days.length
   const next = days[dayIndex]
+  if (openWorkout) {
+    openWorkout.resumesNext =
+      openWorkout.planId === activePlan.id &&
+      openWorkout.dayName === next.day.dayName &&
+      Date.parse(openWorkout.startedAt) > Date.now() - RESUME_WITHIN_MS
+  }
 
   return {
     hasActivePlan: true,

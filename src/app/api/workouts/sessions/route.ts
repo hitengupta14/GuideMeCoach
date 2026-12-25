@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/db'
 import { workoutSessions } from '@/db/schema'
-import { and, desc, eq } from 'drizzle-orm'
+import { and, desc, eq, gte, isNull } from 'drizzle-orm'
 import { verifySession } from '@/lib/auth-helpers'
+import { RESUME_WITHIN_MS } from '@/lib/workout-sessions'
 import { MAX_PAGE_SIZE, afterCursor, decodeCursor, encodeCursor, pageOf, pageSize } from '@/lib/pagination'
 
-// Start a new workout session
+// Start a workout session, or carry on the unfinished one for the same plan day
 export async function POST(request: NextRequest) {
   try {
     const authUserId = await verifySession(request)
@@ -26,6 +27,28 @@ export async function POST(request: NextRequest) {
     const providedId = typeof id === 'string' && id.length > 0 ? id : undefined
     if (providedId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(providedId)) {
       return NextResponse.json({ error: 'Invalid session id' }, { status: 400 })
+    }
+
+    // Opening the same plan day again soon after carries on the unfinished workout instead of
+    // starting a second one; its saved sets come back in the logger. An explicit id (offline
+    // start) is always honoured.
+    if (!providedId) {
+      const since = new Date(Date.now() - RESUME_WITHIN_MS)
+      const [open] = await db
+        .select()
+        .from(workoutSessions)
+        .where(
+          and(
+            eq(workoutSessions.userId, authUserId),
+            eq(workoutSessions.status, 'in_progress'),
+            eq(workoutSessions.dayName, dayName),
+            planId ? eq(workoutSessions.planId, planId) : isNull(workoutSessions.planId),
+            gte(workoutSessions.startedAt, since)
+          )
+        )
+        .orderBy(desc(workoutSessions.startedAt))
+        .limit(1)
+      if (open) return NextResponse.json({ ...open, resumed: true }, { status: 200 })
     }
 
     const inserted = await db

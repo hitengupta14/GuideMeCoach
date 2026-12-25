@@ -16,13 +16,19 @@ export type OpenWorkout = {
   setsLogged: number
   /** When the last set was logged: the honest end time if the person counts it as done. */
   lastSetAt: string | null
+  planId: string | null
+  /** True when starting today's plan day carries this workout on (same day, recent enough). */
+  resumesNext?: boolean
 }
+
+/** How long after starting an unfinished workout opening the same plan day carries it on. */
+export const RESUME_WITHIN_MS = 12 * 60 * 60 * 1000
 
 /** The latest workout this week that was opened and neither finished nor discarded. */
 export async function getOpenWorkout(userId: string): Promise<OpenWorkout | null> {
   const weekAgo = new Date(Date.now() - 7 * 86_400_000)
   const [open] = await db
-    .select({ id: workoutSessions.id, dayName: workoutSessions.dayName, startedAt: workoutSessions.startedAt })
+    .select({ id: workoutSessions.id, dayName: workoutSessions.dayName, startedAt: workoutSessions.startedAt, planId: workoutSessions.planId })
     .from(workoutSessions)
     .where(
       and(
@@ -46,5 +52,6 @@ export async function getOpenWorkout(userId: string): Promise<OpenWorkout | null
     startedAt: open.startedAt.toISOString(),
     setsLogged: Number(sets?.count || 0),
     lastSetAt: sets?.last ? new Date(sets.last).toISOString() : null,
+    planId: open.planId,
   }
 }

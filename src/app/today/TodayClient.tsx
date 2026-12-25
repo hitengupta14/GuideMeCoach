@@ -95,7 +95,7 @@ export default function TodayClient() {
 
   return (
     <div className="mx-auto max-w-reading space-y-6 px-4 py-8">
-      <PageHeader title="Today" description={firstName ? `Welcome back, ${firstName}.` : undefined} />
+      <PageHeader title="Today" description={firstName ? `Hi ${firstName}.` : undefined} />
 
       {today.isError || !data ? (
         <ErrorState onRetry={() => today.refetch()} retrying={today.isFetching}>
@@ -116,7 +116,7 @@ export default function TodayClient() {
             </Notice>
           )}
 
-          {data.openWorkout && <OpenWorkoutPanel workout={data.openWorkout} />}
+          {data.openWorkout && <OpenWorkoutPanel workout={data.openWorkout} onResume={data.openWorkout.resumesNext ? start : undefined} />}
 
           {!data.hasActivePlan ? (
             <EmptyState
@@ -138,7 +138,7 @@ export default function TodayClient() {
               pick another plan.
             </Notice>
           ) : (
-            <NextWorkout data={data} onStart={start} />
+            <NextWorkout data={data} onStart={start} resumes={Boolean(data.openWorkout?.resumesNext)} />
           )}
         </>
       )}
@@ -146,7 +146,7 @@ export default function TodayClient() {
   )
 }
 
-function NextWorkout({ data, onStart }: { data: TodayResponse; onStart: () => void }) {
+function NextWorkout({ data, onStart, resumes }: { data: TodayResponse; onStart: () => void; resumes: boolean }) {
   const next = data.nextWorkout!
   const empty = next.exercises.length === 0
   return (
@@ -165,7 +165,7 @@ function NextWorkout({ data, onStart }: { data: TodayResponse; onStart: () => vo
         onClick={onStart}
         icon={<Play className="h-5 w-5" aria-hidden="true" />}
       >
-        Start workout
+        {resumes ? 'Carry on workout' : 'Start workout'}
       </Button>
 
       {empty ? (
@@ -199,7 +199,7 @@ function NextWorkout({ data, onStart }: { data: TodayResponse; onStart: () => vo
   )
 }
 
-function OpenWorkoutPanel({ workout }: { workout: OpenWorkout }) {
+function OpenWorkoutPanel({ workout, onResume }: { workout: OpenWorkout; onResume?: () => void }) {
   const queryClient = useQueryClient()
   const confirm = useConfirm()
 
@@ -246,6 +246,7 @@ function OpenWorkoutPanel({ workout }: { workout: OpenWorkout }) {
           : 'No sets logged.'}
       </p>
       <div className="mt-4 flex flex-wrap gap-3">
+        {onResume && <Button onClick={onResume}>Carry on</Button>}
         {workout.setsLogged > 0 && (
           <Button
             variant="secondary"

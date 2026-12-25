@@ -57,6 +57,8 @@ export default function WorkoutLogger({ planExercises, dayName, planId, onDiscar
   const [discarding, setDiscarding] = useState(false)
   const [sessionId, setSessionId] = useState<string | null>(null)
   const [sessionError, setSessionError] = useState<string | null>(null)
+  // Sets brought back when an unfinished workout is carried on, for the note at the top.
+  const [resumedSets, setResumedSets] = useState(0)
   const [currentExerciseIndex, setCurrentExerciseIndex] = useState(0)
   const [sessionStartTime] = useState(() => new Date())
   // Elapsed time on screen; ticks so it stays current while the user is between sets.
@@ -311,7 +313,44 @@ export default function WorkoutLogger({ planExercises, dayName, planId, onDiscar
   }, [planExercises])
 
   useEffect(() => {
-    // Start a new session
+    // Puts the sets already saved in a carried-on workout back into the form.
+    const restoreSavedSets = async (id: string) => {
+      const res = await fetch(`/api/workouts/sets?sessionId=${encodeURIComponent(id)}`, { credentials: 'include' }).catch(() => null)
+      const rows: Array<{ exerciseId: string; isWarmup: boolean; setNumber: number; completedReps: number | null; weight: number | null; rpe: number | null; notes: string | null }> =
+        res?.ok ? await res.json().catch(() => []) : []
+      const working = rows.filter((r) => !r.isWarmup)
+      if (working.length === 0) return
+      setExerciseSets((prev) => {
+        const next = prev.map((sets, exIndex) => {
+          const exerciseId = planExercises[exIndex]?.exerciseId
+          const saved = working.filter((r) => r.exerciseId === exerciseId)
+          if (saved.length === 0) return sets
+          const copy = [...sets]
+          for (const r of saved) {
+            const i = r.setNumber - 1
+            while (copy.length <= i) copy.push({ setNumber: copy.length + 1, isWarmup: false, reps: '', weight: '', rpe: '', notes: '', saved: false, pending: false, saving: false })
+            copy[i] = {
+              ...copy[i],
+              reps: r.completedReps != null ? String(r.completedReps) : '',
+              weight: r.weight != null ? String(r.weight) : '',
+              rpe: r.rpe != null ? String(r.rpe) : '',
+              notes: r.notes ?? '',
+              saved: true,
+            }
+          }
+          return copy
+        })
+        return next
+      })
+      setResumedSets(working.length)
+      // Carry on at the first exercise that still has sets to do.
+      const firstOpen = planExercises.findIndex(
+        (ex) => working.filter((r) => r.exerciseId === ex.exerciseId).length < Math.max(1, ex.sets)
+      )
+      if (firstOpen > 0) setCurrentExerciseIndex(firstOpen)
+    }
+
+    // Start a session, or carry on today's unfinished one for this day
     const startSession = async () => {
       const body = {
         dayName: dayName || 'Workout',
@@ -347,6 +386,7 @@ export default function WorkoutLogger({ planExercises, dayName, planId, onDiscar
         }
         setSessionError(null)
         setSessionId(data.id)
+        if (data.resumed) await restoreSavedSets(data.id)
       } catch (error) {
         // If we can’t reach the server, allow the workout to proceed and sync later.
         console.warn('Error starting session (falling back to offline mode):', error)
@@ -355,7 +395,7 @@ export default function WorkoutLogger({ planExercises, dayName, planId, onDiscar
     }
 
     startSession()
-  }, [dayName, planId, enqueueRequest])
+  }, [dayName, planId, enqueueRequest, planExercises])
 
   // Offline/online tracking + best-effort background sync
   useEffect(() => {
@@ -973,6 +1013,12 @@ export default function WorkoutLogger({ planExercises, dayName, planId, onDiscar
       {finishingWorkout && (
         <Notice tone="info" live title="Finishing your workout">
           Saving everything before showing your summary.
+        </Notice>
+      )}
+
+      {resumedSets > 0 && (
+        <Notice tone="info" live>
+          Carrying on your unfinished workout: {resumedSets} {resumedSets === 1 ? 'set is' : 'sets are'} already saved.
         </Notice>
       )}
 

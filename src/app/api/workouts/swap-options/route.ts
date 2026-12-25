@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/db'
-import { exerciseAlternatives, exercises, jointInvolvement, painEntries, users, userMedicalHistory } from '@/db/schema'
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { exerciseAlternatives, exercises, painEntries, users, userMedicalHistory } from '@/db/schema'
+import { desc, eq, inArray, sql } from 'drizzle-orm'
+import { exercisesLoadingJoints } from '@/lib/exercise-joints'
 import { verifySession } from '@/lib/auth-helpers'
 
 export const dynamic = 'force-dynamic'
@@ -41,6 +42,54 @@ function normalizeEquipment(values: unknown): string[] {
 
   raw.forEach(mapOne)
   return Array.from(out)
+}
+
+const LEVEL: Record<string, number> = { beginner: 0, intermediate: 1, advanced: 2 }
+
+async function similarExercises(exerciseId: string) {
+  const ranked = await db.execute<{ id: string }>(sql`
+    with base as (
+      select id, movement_pattern, difficulty from exercises where id = ${exerciseId}
+    ), base_muscles as (
+      select muscle_group_id from exercise_muscles where exercise_id = ${exerciseId} and role = 'primary'
+    )
+    select e.id
+    from exercises e
+    join base on e.id <> base.id and e.movement_pattern && base.movement_pattern
+    join exercise_muscles m on m.exercise_id = e.id and m.role = 'primary'
+      and m.muscle_group_id in (select muscle_group_id from base_muscles)
+    where e.review_status = 'approved'
+    group by e.id, e.difficulty, base.difficulty, e.name
+    order by count(*) desc,
+      abs(array_position(array['beginner','intermediate','advanced'], e.difficulty::text)
+        - array_position(array['beginner','intermediate','advanced'], base.difficulty::text)),
+      e.name
+    limit 24
+  `)
+  const ids = Array.from(ranked as unknown as Array<{ id: string }>, (r) => r.id)
+  if (ids.length === 0) return []
+  const [base] = await db.select({ difficulty: exercises.difficulty, equipment: exercises.equipment }).from(exercises).where(eq(exercises.id, exerciseId)).limit(1)
+  const rows = await db
+    .select({
+      alternativeId: exercises.id,
+      name: exercises.name,
+      slug: exercises.slug,
+      category: exercises.category,
+      difficulty: exercises.difficulty,
+      equipment: exercises.equipment,
+      location: exercises.location,
+    })
+    .from(exercises)
+    .where(inArray(exercises.id, ids))
+  const order = new Map(ids.map((id, i) => [id, i]))
+  return rows
+    .sort((a, b) => order.get(a.alternativeId)! - order.get(b.alternativeId)!)
+    .map((r) => {
+      const free = (r.equipment as string[]).includes('none') && !(base?.equipment as string[] | undefined)?.includes('none')
+      const step = (LEVEL[r.difficulty] ?? 1) - (LEVEL[base?.difficulty ?? 'intermediate'] ?? 1)
+      const type = free ? 'equipment_free' : step < 0 ? 'easier' : step > 0 ? 'harder' : 'same_level'
+      return { type, ...r }
+    })
 }
 
 export async function GET(request: NextRequest) {
@@ -105,6 +154,10 @@ export async function GET(request: NextRequest) {
       .innerJoin(exercises, eq(exerciseAlternatives.alternativeId, exercises.id))
       .where(eq(exerciseAlternatives.exerciseId, exerciseId))
 
+    // With no hand-picked alternatives, offer exercises with the same movement pattern that work
+    // the same primary muscles, closest in difficulty first.
+    if (alternatives.length === 0) alternatives.push(...(await similarExercises(exerciseId)))
+
     let filtered = alternatives
 
     // Location filter (if user has a preference)
@@ -123,21 +176,9 @@ export async function GET(request: NextRequest) {
       })
     }
 
-    // Joint safety filter (exclude "high involvement" exercises for affected joints)
+    // Joint safety: leave out exercises that load an affected or painful joint heavily.
     if (affectedJoints.length > 0 && filtered.length > 0) {
-      const altIds = filtered.map((a) => a.alternativeId)
-      const highRisk = await db
-        .select({ exerciseId: jointInvolvement.exerciseId })
-        .from(jointInvolvement)
-        .where(
-          and(
-            inArray(jointInvolvement.exerciseId, altIds),
-            inArray(jointInvolvement.joint, affectedJoints as any[]),
-            eq(jointInvolvement.involvementLevel, 'high')
-          )
-        )
-
-      const excludeIds = new Set(highRisk.map((r) => r.exerciseId))
+      const excludeIds = await exercisesLoadingJoints(affectedJoints)
       filtered = filtered.filter((a) => !excludeIds.has(a.alternativeId))
     }
 
@@ -162,7 +203,7 @@ export async function GET(request: NextRequest) {
     }
 
     return NextResponse.json({
-      options: filtered,
+      options: filtered.slice(0, 8),
       meta: {
         total: alternatives.length,
         returned: filtered.length,

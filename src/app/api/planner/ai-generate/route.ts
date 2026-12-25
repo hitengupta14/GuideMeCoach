@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/db'
-import { exercises, users, workoutPlans, userMedicalHistory, jointInvolvement } from '@/db/schema'
+import { exercises, users, workoutPlans, userMedicalHistory } from '@/db/schema'
+import { exercisesLoadingJoints } from '@/lib/exercise-joints'
 import { eq, and, ilike, inArray, desc, gt, sql } from 'drizzle-orm'
 import { logger } from '@/lib/logger'
 import { generateWorkoutPlan, generateWorkoutPlanTemplate, getOpenAIModel, isOpenAIConfigured } from '@/lib/ai'
@@ -17,6 +18,7 @@ import { isPlanRestricted, normalizeConditions, PLAN_RESTRICTED_CODE, PLAN_RESTR
 import { sanitizePlanExercises } from '@/lib/planner/whitelist'
 import { rankShortlist } from '@/lib/planner/shortlist'
 import { progressWeeks } from '@/lib/planner/generator'
+import { resetDateLabel } from '@/lib/ai-quota-limits'
 
 function slugify(name: string): string {
   return name
@@ -694,7 +696,7 @@ async function generatePlan(request: NextRequest) {
             limit: quota.limit,
             resetAt: quota.resetAt,
           },
-          message: `You've used all ${quota.limit} AI plans this month. Resets on ${new Date(quota.resetAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}`,
+          message: `You've used all ${quota.limit} AI plans this month. Resets on ${resetDateLabel(quota.resetAt)}`,
         },
         { status: 403 }
       )
@@ -758,12 +760,7 @@ async function generatePlan(request: NextRequest) {
 
       if (validJoints.length > 0) {
         try {
-          const risky = await db
-            .select({ exerciseId: jointInvolvement.exerciseId })
-            .from(jointInvolvement)
-            .where(and(inArray(jointInvolvement.joint, validJoints as any), eq(jointInvolvement.involvementLevel, 'high')))
-
-          const riskyIds = new Set<string>(risky.map((r) => r.exerciseId))
+          const riskyIds = await exercisesLoadingJoints(validJoints)
           if (riskyIds.size > 0) {
             pool = pool.filter((e: any) => !riskyIds.has(e.id)) as any
           }
