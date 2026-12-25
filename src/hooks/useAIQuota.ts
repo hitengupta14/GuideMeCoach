@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { AIFeature } from '@/lib/ai-quota'
 
 interface QuotaInfo {
@@ -18,39 +19,33 @@ interface UserQuotas {
  * Hook to fetch and manage user quotas/subscription
  * Shows upgrade modal for free users trying to access AI features
  */
+export const AI_QUOTAS_KEY = ['ai-quotas'] as const
+
+class QuotaError extends Error {}
+
+async function fetchQuotas(): Promise<UserQuotas> {
+  const response = await fetch('/api/user/quotas', { credentials: 'include' })
+  if (response.status === 401) throw new QuotaError('Please log in to access AI features')
+  if (!response.ok) throw new QuotaError('Failed to fetch quotas')
+  return response.json()
+}
+
+/**
+ * The person's Premium state and AI allowances, from one shared React Query cache entry
+ * (PERF-03): every screen using it shares one request, and buying Premium or using an AI
+ * feature refreshes it everywhere through the same key.
+ */
 export function useAIQuota() {
-  const [quotas, setQuotas] = useState<UserQuotas | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  // Fetch quotas on mount
-  useEffect(() => {
-    async function fetchQuotas() {
-      try {
-        setLoading(true)
-        const response = await fetch('/api/user/quotas', { credentials: 'include' })
-
-        if (!response.ok) {
-          if (response.status === 401) {
-            setError('Please log in to access AI features')
-            return
-          }
-          throw new Error('Failed to fetch quotas')
-        }
-
-        const data = await response.json()
-        setQuotas(data)
-        setError(null)
-      } catch (err) {
-        setError((err as Error).message)
-        setQuotas(null)
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    fetchQuotas()
-  }, [])
+  const queryClient = useQueryClient()
+  const query = useQuery({
+    queryKey: AI_QUOTAS_KEY,
+    queryFn: fetchQuotas,
+    staleTime: 30_000,
+    retry: (count, err) => !(err instanceof QuotaError) && count < 2,
+  })
+  const quotas = query.data ?? null
+  const loading = query.isLoading
+  const error = query.error ? query.error.message : null
 
   /**
    * Check if user can access an AI feature
@@ -111,21 +106,8 @@ export function useAIQuota() {
     [quotas]
   )
 
-  /**
-   * Refresh quotas (call after using an AI feature)
-   */
-  const refreshQuotas = useCallback(async () => {
-    try {
-      const response = await fetch('/api/user/quotas', { credentials: 'include' })
-
-      if (response.ok) {
-        const data = await response.json()
-        setQuotas(data)
-      }
-    } catch (err) {
-      console.error('Failed to refresh quotas:', err)
-    }
-  }, [])
+  /** Refresh quotas (call after using an AI feature). */
+  const refreshQuotas = useCallback(() => queryClient.invalidateQueries({ queryKey: AI_QUOTAS_KEY }), [queryClient])
 
   return {
     quotas,

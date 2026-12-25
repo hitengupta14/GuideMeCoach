@@ -5,7 +5,9 @@ import { useState } from 'react'
 import Link from 'next/link'
 import ReactMarkdown from 'react-markdown'
 import { useRouter } from 'next/navigation'
+import { useQueryClient } from '@tanstack/react-query'
 import { csrfFetch } from '@/lib/csrf-client'
+import { AI_QUOTAS_KEY } from '@/hooks/useAIQuota'
 
 type SavedPlan = {
   id: string
@@ -41,6 +43,7 @@ type PlanMeta = {
 
 export default function AIPlannerForm() {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const [formData, setFormData] = useState({
     goal: 'muscle_gain',
     experienceLevel: 'intermediate',
@@ -125,6 +128,8 @@ export default function AIPlannerForm() {
       }
 
       const data = await response.json()
+      // One plan used; the planner page's remaining count reads the shared cache (PERF-03).
+      void queryClient.invalidateQueries({ queryKey: AI_QUOTAS_KEY })
 
       setGeneratedPlan(data.plan || null)
       setPlanMeta({

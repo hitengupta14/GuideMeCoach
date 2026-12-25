@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
+import { useQueryClient } from '@tanstack/react-query'
 import { csrfFetch } from '@/lib/csrf-client'
+import { AI_QUOTAS_KEY } from '@/hooks/useAIQuota'
 import { MAX_CHAT_MESSAGE_LENGTH } from '@/lib/chat-limits'
 
 interface Message {
@@ -26,6 +28,7 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
   const [streamingMessage, setStreamingMessage] = useState<string>('')
   const [isStreaming, setIsStreaming] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
+  const queryClient = useQueryClient()
   const messagesEndRef = useRef<HTMLDivElement>(null)
   // Messages load 50 at a time; earlier ones are added above on request (PERF-02).
   const [earlierCursor, setEarlierCursor] = useState<string | null>(null)
@@ -180,6 +183,8 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
       if (failure) throw new Error(failure)
       // The question and answer were saved together by the server; show the saved copy.
       await fetchMessages(conversationId)
+      // One message used; the remaining count shown on the page comes from the shared cache.
+      void queryClient.invalidateQueries({ queryKey: AI_QUOTAS_KEY })
     } catch (error) {
       // Nothing was saved or charged. Put the question back so it can be sent again.
       setMessages((prev) => prev.filter((m) => m.id !== tempUserMessage.id))

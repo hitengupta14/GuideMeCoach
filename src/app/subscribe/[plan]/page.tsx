@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Script from 'next/script'
+import { useQueryClient } from '@tanstack/react-query'
 import { Check } from 'lucide-react'
 import { useSession } from '@/hooks/useSession'
 import { usePlans } from '@/hooks/usePlans'
@@ -42,6 +43,7 @@ export default function SubscribePage() {
   const planType = isPlanType(planParam) ? planParam : 'premium'
   const offer = plansQuery.data?.plans.find((p) => p.type === planType)
 
+  const queryClient = useQueryClient()
   const [isProcessing, setIsProcessing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [paidNotice, setPaidNotice] = useState(false)
@@ -102,6 +104,9 @@ export default function SubscribePage() {
           }
           setPaidNotice(true)
           if (await waitForPremium()) handleSuccess('Premium is on.')
+          // Premium changes quotas, status and what Today offers: refetch every cached query so
+          // no screen shows the free state after paying (PERF-03).
+          await queryClient.invalidateQueries()
           router.push('/pricing?from=payment')
         },
         modal: {
