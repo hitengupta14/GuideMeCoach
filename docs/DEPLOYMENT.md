@@ -95,9 +95,26 @@ The request filter is now `src/proxy.ts` (it was `src/middleware.ts`). It runs o
 
 ## Later deployments
 
+The server applies pending migrations when it starts, so **back up before deploying any version that adds a migration**:
+
 ```bash
+npm run db:backup            # uses DATABASE_URL; writes ~/GuideMeCoach-backups/<time>/
 DATABASE_URL="<production>" npm run db:migrate
 ```
+
+## Backups
+
+`npm run db:backup [folder]` saves the app's schemas (`public`, `drizzle`) from one consistent read-only snapshot. It writes the structure (`schema.sql`, `schema-after-data.sql`), every table's rows as CSV, and `manifest.json` with row counts and checksums. It changes nothing in the database and works with any server version, so it does not need a `pg_dump` that matches Supabase's Postgres 17. Supabase's own schemas (`auth`, `storage`, …) are not included; the app does not use them. The files hold personal data: the script refuses folders inside the repository and makes them readable only by you. Keep them off shared drives and delete old ones you no longer need.
+
+To restore, create an **empty** database and run:
+
+```bash
+node scripts/restore-database.mjs ~/GuideMeCoach-backups/<time> "<empty database URL>"
+```
+
+It checks every file against the manifest first and every table's row count afterwards. It never reads `.env` and refuses a database that already has tables, so it cannot overwrite live data. To recover production, restore into a new database, check it, then point `DATABASE_URL` at it.
+
+The first verified backup of production was taken on 25 December 2026. Restored locally, it matched production's structure and every row; the only difference was the request counters, which had moved on since the snapshot.
 
 ## Changing the schema
 
