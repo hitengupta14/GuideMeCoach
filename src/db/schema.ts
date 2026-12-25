@@ -9,6 +9,7 @@ import {
   jsonb,
   pgEnum,
   uniqueIndex,
+  index,
   type PgTableWithColumns
 } from 'drizzle-orm/pg-core'
 
@@ -599,15 +600,38 @@ export const emailCampaigns = pgTable('email_campaigns', {
     segment: 'all' | 'premium' | 'inactive' | 'new_users'
     days?: number
   }>().notNull(),
-  status: text('status').default('draft').notNull(), // draft | sending | sent | failed
+  // draft | sending | paused | sent | partly_sent | failed | cancelled (ADM-01). "sent" means every
+  // recipient got it; "partly_sent" means some failed and can be retried.
+  status: text('status').default('draft').notNull(),
   recipientCount: integer('recipient_count').default(0).notNull(),
   sentCount: integer('sent_count').default(0).notNull(),
   failedCount: integer('failed_count').default(0).notNull(),
+  // Recipients left out because they turned off news emails after the campaign started.
+  skippedCount: integer('skipped_count').default(0).notNull(),
   lastError: text('last_error'),
-  sentAt: timestamp('sent_at', { withTimezone: true }),
+  sentAt: timestamp('sent_at', { withTimezone: true }), // when sending started
+  finishedAt: timestamp('finished_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 })
+
+// One row per person a campaign goes to, saved when sending starts, so a campaign can pause,
+// resume after an interruption, and never email anyone twice (ADM-01).
+export const emailCampaignRecipients = pgTable('email_campaign_recipients', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  campaignId: uuid('campaign_id').references(() => emailCampaigns.id, { onDelete: 'cascade' }).notNull(),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  email: text('email').notNull(),
+  status: text('status').default('pending').notNull(), // pending | sending | sent | failed | skipped
+  attempts: integer('attempts').default(0).notNull(),
+  error: text('error'),
+  claimedAt: timestamp('claimed_at', { withTimezone: true }),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => ({
+  oncePerCampaign: uniqueIndex('email_campaign_recipients_once').on(table.campaignId, table.userId),
+  byStatus: index('email_campaign_recipients_status_idx').on(table.campaignId, table.status),
+}))
 
 // System Metrics (for monitoring)
 export const systemMetrics = pgTable('system_metrics', {
@@ -702,6 +726,8 @@ export const notificationPreferences = pgTable('notification_preferences', {
   missedWorkoutNudges: boolean('missed_workout_nudges').default(true).notNull(),
   streakReinforcement: boolean('streak_reinforcement').default(true).notNull(),
   renewalReminders: boolean('renewal_reminders').default(true).notNull(),
+  // News and offers from admin campaigns. Turned off from a campaign's unsubscribe link too (ADM-01).
+  marketingEmails: boolean('marketing_emails').default(true).notNull(),
   // Local hour (0-23) for the daily reminder, and the local day the last one went out, so a
   // reminder is sent once a day whatever the cron schedule (WRK-05).
   reminderHour: integer('reminder_hour').default(18).notNull(),

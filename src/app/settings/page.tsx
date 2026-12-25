@@ -31,6 +31,7 @@ type NotificationPrefs = {
   missedWorkoutNudges: boolean
   streakReinforcement: boolean
   renewalReminders: boolean
+  marketingEmails: boolean
   /** Local hour (0-23) for the daily reminder, in the person's own time zone. */
   reminderHour: number
 }
@@ -44,6 +45,7 @@ const NOTIFICATION_ROWS: Array<{ key: Exclude<keyof NotificationPrefs, 'reminder
   { key: 'missedWorkoutNudges', label: 'Missed workout', description: 'A note when a planned session was not logged.' },
   { key: 'streakReinforcement', label: 'Streaks', description: 'A message when you keep a training streak going.' },
   { key: 'renewalReminders', label: 'Premium ending', description: 'A reminder a few days before your Premium ends.' },
+  { key: 'marketingEmails', label: 'News emails', description: 'Occasional emails about new features and offers. Account and payment emails still arrive.' },
 ]
 
 /** The same rule the server checks (passwordRule in lib/validations.ts), so errors appear before sending. */

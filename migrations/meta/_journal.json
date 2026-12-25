@@ -85,6 +85,13 @@
       "when": 1798204603404,
       "tag": "0011_stage7_refunds_and_minor_units",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "5",
+      "when": 1798205472021,
+      "tag": "0012_stage7_campaign_queue",
+      "breakpoints": true
     }
   ]
 }

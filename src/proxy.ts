@@ -16,6 +16,7 @@ const publicPaths = [
   '/muscles',
   '/body-map',
   '/wearables',
+  '/unsubscribe',
 ]
 
 const profileGateAllowedPaths = [
@@ -24,6 +25,7 @@ const profileGateAllowedPaths = [
   '/privacy',
   '/terms',
   '/medical-disclaimer',
+  '/unsubscribe',
 ]
 
 function isPublicPathname(pathname: string): boolean {

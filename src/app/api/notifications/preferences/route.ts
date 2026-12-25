@@ -46,12 +46,14 @@ export async function POST(request: NextRequest) {
       missedWorkoutNudges,
       streakReinforcement,
       renewalReminders,
+      marketingEmails,
     } = body as Partial<{
       pushEnabled: boolean
       dailyWorkoutReminder: boolean
       missedWorkoutNudges: boolean
       streakReinforcement: boolean
       renewalReminders: boolean
+      marketingEmails: boolean
     }>
 
     const updates: Record<string, unknown> = { updatedAt: new Date() }
@@ -60,6 +62,7 @@ export async function POST(request: NextRequest) {
     if (typeof missedWorkoutNudges === 'boolean') updates.missedWorkoutNudges = missedWorkoutNudges
     if (typeof streakReinforcement === 'boolean') updates.streakReinforcement = streakReinforcement
     if (typeof renewalReminders === 'boolean') updates.renewalReminders = renewalReminders
+    if (typeof marketingEmails === 'boolean') updates.marketingEmails = marketingEmails
     // Local hour (0-23) for the daily reminder, in the person's own time zone (WRK-05).
     const reminderHour = (body as { reminderHour?: unknown }).reminderHour
     if (reminderHour !== undefined) {

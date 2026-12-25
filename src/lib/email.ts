@@ -21,6 +21,10 @@ interface EmailOptions {
   subject: string
   html: string
   text?: string
+  /** Extra headers, such as List-Unsubscribe on campaign emails. */
+  headers?: Record<string, string>
+  /** The provider sends at most one email per key (for 24 hours), so a retry cannot repeat it. */
+  idempotencyKey?: string
 }
 
 /**
@@ -50,7 +54,8 @@ export async function sendEmail(options: EmailOptions): Promise<boolean> {
       subject: options.subject,
       html: options.html,
       text: options.text,
-    })
+      ...(options.headers ? { headers: options.headers } : {}),
+    }, options.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : undefined)
 
     if (error) {
       logger.error('Resend email error', error as Error, {
@@ -248,7 +253,7 @@ function emailDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })
 }
 
-function simpleEmail(title: string, bodyHtml: string) {
+function simpleEmail(title: string, bodyHtml: string, footerHtml = '') {
   return `<!DOCTYPE html>
 <html>
   <head>
@@ -265,10 +270,25 @@ function simpleEmail(title: string, bodyHtml: string) {
     <div class="container">
       <h1 style="font-size: 22px; margin-top: 0;">${escapeHtml(title)}</h1>
       ${bodyHtml}
-      <p class="footer">Questions? Reply to this email or write to support@guidemecoach.com.<br />&copy; ${new Date().getFullYear()} GuideMeCoach</p>
+      <p class="footer">Questions? Reply to this email or write to support@guidemecoach.com.<br />&copy; ${new Date().getFullYear()} GuideMeCoach</p>${footerHtml}
     </div>
   </body>
 </html>`
+}
+
+/**
+ * An admin campaign email (ADM-01). The content is plain text written by an admin, so it is
+ * escaped. Every one carries a link that turns off news emails without signing in.
+ */
+export function getCampaignEmail(options: { subject: string; content: string; unsubscribeUrl: string; settingsUrl: string }) {
+  const body = options.content
+    .split(/\n{2,}/)
+    .map((paragraph) => `<p>${escapeHtml(paragraph).replace(/\n/g, '<br />')}</p>`)
+    .join('\n')
+  const footer = `<p class="footer">You get this because you have a GuideMeCoach account. <a href="${escapeHtml(options.unsubscribeUrl)}">Stop news emails</a> or choose which emails you get in <a href="${escapeHtml(options.settingsUrl)}">settings</a>.</p>`
+  const html = simpleEmail(options.subject, body, footer)
+  const text = `${options.content}\n\n---\nStop news emails: ${options.unsubscribeUrl}\nChoose which emails you get: ${options.settingsUrl}`
+  return { html, text }
 }
 
 /**

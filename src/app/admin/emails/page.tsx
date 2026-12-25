@@ -1,360 +1,328 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  Button,
+  ErrorState,
+  Field,
+  Notice,
+  PageHeader,
+  Panel,
+  Select,
+  Skeleton,
+  StatusPill,
+  TextInput,
+  Textarea,
+  useConfirm,
+} from '@/components/ui'
 import { csrfFetch } from '@/lib/csrf-client'
 
-type Audience = {
-  segment: 'all' | 'premium' | 'inactive' | 'new_users'
-  days?: number
-}
+type Segment = 'all' | 'premium' | 'inactive' | 'new_users'
+type Audience = { segment: Segment; days?: number }
+type Status = 'draft' | 'sending' | 'paused' | 'sent' | 'partly_sent' | 'failed' | 'cancelled'
+type Action = 'start' | 'pause' | 'resume' | 'cancel' | 'retry_failed' | 'test'
 
-type EmailCampaign = {
+type Campaign = {
   id: string
   name: string
   subject: string
   content: string
   audience: Audience
-  status: 'draft' | 'sending' | 'sent' | 'failed'
+  status: Status
   recipientCount: number
   sentCount: number
   failedCount: number
+  skippedCount: number
   lastError: string | null
   sentAt: string | null
+  finishedAt: string | null
   createdAt: string
-  updatedAt: string
 }
 
-function formatAudience(audience: Audience) {
-  switch (audience.segment) {
-    case 'all':
-      return 'All Users'
-    case 'premium':
-      return 'Premium Users'
-    case 'inactive':
-      return `Inactive Users${audience.days ? ` (${audience.days}d)` : ''}`
-    case 'new_users':
-      return `New Users${audience.days ? ` (${audience.days}d)` : ''}`
-  }
+const STATUS: Record<Status, { label: string; tone: 'info' | 'success' | 'caution' | 'danger' | 'neutral' }> = {
+  draft: { label: 'Draft', tone: 'neutral' },
+  sending: { label: 'Sending', tone: 'info' },
+  paused: { label: 'Paused', tone: 'caution' },
+  sent: { label: 'Sent', tone: 'success' },
+  partly_sent: { label: 'Some failed', tone: 'caution' },
+  failed: { label: 'Failed', tone: 'danger' },
+  cancelled: { label: 'Cancelled', tone: 'neutral' },
 }
 
-function getStatusBadge(status: EmailCampaign['status']) {
-  switch (status) {
-    case 'sent':
-      return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
-    case 'sending':
-      return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200'
-    case 'failed':
-      return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
-    default:
-      return 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200'
-  }
+const SEGMENTS: Record<Segment, string> = {
+  all: 'Everyone',
+  premium: 'People with Premium now',
+  inactive: 'People with no workout in the last N days',
+  new_users: 'People who joined in the last N days',
 }
 
+const needsDays = (segment: Segment) => segment === 'inactive' || segment === 'new_users'
+const audienceLabel = (a: Audience) => (needsDays(a.segment) ? SEGMENTS[a.segment].replace('N', String(a.days ?? 30)) : SEGMENTS[a.segment])
+const when = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+
+async function post(url: string, body: unknown) {
+  const res = await csrfFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const data = await res.json().catch(() => null)
+  if (!res.ok) throw new Error(data?.error || 'Something went wrong. Try again.')
+  return data
+}
+
+/**
+ * Email campaigns (ADM-01): write a draft, send yourself a test, then start it. Sending runs in
+ * small batches while this page is open and can be paused, resumed or cancelled. People who
+ * turned off news emails are never included.
+ */
 export default function EmailCampaignsPage() {
-  const [campaigns, setCampaigns] = useState<EmailCampaign[]>([])
-  const [loading, setLoading] = useState(true)
-  const [sending, setSending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [showCreate, setShowCreate] = useState(false)
+  const queryClient = useQueryClient()
+  const confirm = useConfirm()
+  const [message, setMessage] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
 
-  const [name, setName] = useState('')
-  const [subject, setSubject] = useState('')
-  const [content, setContent] = useState('')
-  const [segment, setSegment] = useState<Audience['segment']>('all')
-  const [days, setDays] = useState<number>(30)
-
-  const stats = useMemo(() => {
-    const totalRecipients = campaigns.reduce((sum, c) => sum + (c.recipientCount || 0), 0)
-    const totalSent = campaigns.reduce((sum, c) => sum + (c.sentCount || 0), 0)
-    const totalFailed = campaigns.reduce((sum, c) => sum + (c.failedCount || 0), 0)
-    return { totalRecipients, totalSent, totalFailed }
-  }, [campaigns])
-
-  const loadCampaigns = async () => {
-    try {
-      setLoading(true)
-      setError(null)
+  const campaigns = useQuery({
+    queryKey: ['admin', 'campaigns'],
+    queryFn: async () => {
       const res = await fetch('/api/admin/emails/campaigns', { credentials: 'include' })
       const data = await res.json().catch(() => null)
-      if (!res.ok) {
-        throw new Error(data?.error || 'Failed to load campaigns')
-      }
-      setCampaigns((data?.campaigns as EmailCampaign[]) || [])
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load campaigns')
-    } finally {
-      setLoading(false)
-    }
-  }
+      if (!res.ok) throw new Error(data?.error || 'Could not load campaigns')
+      return data.campaigns as Campaign[]
+    },
+  })
+  const list = campaigns.data ?? []
+  const refresh = useCallback(() => queryClient.invalidateQueries({ queryKey: ['admin', 'campaigns'] }), [queryClient])
 
+  // Send the queue while the page is open, one batch at a time, for the first campaign sending.
+  const sendingId = list.find((c) => c.status === 'sending')?.id
+  const driving = useRef(false)
   useEffect(() => {
-    void loadCampaigns()
-  }, [])
-
-  const onSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-
-    try {
-      setSending(true)
-      setError(null)
-
-      const audience: Audience =
-        segment === 'inactive' || segment === 'new_users'
-          ? { segment, days: Math.max(1, Math.floor(days || 30)) }
-          : { segment }
-
-      const res = await csrfFetch('/api/admin/emails/campaigns', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name,
-          subject,
-          content,
-          audience,
-        }),
-      })
-      const data = await res.json().catch(() => null)
-      if (!res.ok) {
-        throw new Error(data?.error || 'Failed to send campaign')
+    if (!sendingId || driving.current) return
+    driving.current = true
+    let stopped = false
+    void (async () => {
+      try {
+        while (!stopped) {
+          const { campaign } = await post(`/api/admin/emails/campaigns/${sendingId}`, { action: 'send_batch' })
+          queryClient.setQueryData<Campaign[]>(['admin', 'campaigns'], (old) => old?.map((c) => (c.id === campaign.id ? campaign : c)))
+          if (campaign.status !== 'sending') break
+        }
+      } catch (e) {
+        setMessage({ tone: 'danger', text: `Sending stopped: ${e instanceof Error ? e.message : 'unknown error'}. It continues when you reload this page.` })
+      } finally {
+        driving.current = false
+        void refresh()
       }
+    })()
+    return () => {
+      stopped = true
+    }
+  }, [sendingId, queryClient, refresh])
 
-      setShowCreate(false)
-      setName('')
-      setSubject('')
-      setContent('')
-      setSegment('all')
-      setDays(30)
-      await loadCampaigns()
+  const act = async (campaign: Campaign, action: Action) => {
+    if (action === 'start') {
+      const reach = await fetch(
+        `/api/admin/emails/campaigns?segment=${campaign.audience.segment}${campaign.audience.days ? `&days=${campaign.audience.days}` : ''}`,
+        { credentials: 'include' }
+      )
+        .then((r) => r.json())
+        .then((d) => d.reach as number)
+        .catch(() => null)
+      const ok = await confirm({
+        title: `Send “${campaign.name}”?`,
+        body: `It goes to ${reach ?? 'everyone in'} ${reach === 1 ? 'person' : reach === null ? 'the audience' : 'people'}: ${audienceLabel(campaign.audience).toLowerCase()}, leaving out anyone who turned off news emails. You can pause it while it sends.`,
+        confirmLabel: 'Start sending',
+      })
+      if (!ok) return
+    }
+    if (action === 'cancel') {
+      const ok = await confirm({
+        title: `Cancel “${campaign.name}”?`,
+        body: 'People not emailed yet will not get it. This cannot be undone.',
+        confirmLabel: 'Cancel campaign',
+        cancelLabel: 'Keep it',
+        danger: true,
+      })
+      if (!ok) return
+    }
+    setBusy(`${campaign.id}:${action}`)
+    setMessage(null)
+    try {
+      const data = await post(`/api/admin/emails/campaigns/${campaign.id}`, { action })
+      if (action === 'test') setMessage({ tone: 'success', text: `Test sent to ${data.testSentTo}.` })
+      await refresh()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to send campaign')
+      setMessage({ tone: 'danger', text: e instanceof Error ? e.message : 'Something went wrong. Try again.' })
     } finally {
-      setSending(false)
+      setBusy(null)
     }
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-            Email Campaigns
-          </h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-2">
-            Create and manage email campaigns to engage users.
-          </p>
-        </div>
-        <button
-          onClick={() => setShowCreate(!showCreate)}
-          className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-        >
-          {showCreate ? 'Cancel' : 'New Campaign'}
-        </button>
-      </div>
+      <PageHeader
+        title="Email campaigns"
+        description="Write a draft, send yourself a test, then start it. People who turned off news emails are always left out, and every email has a link to stop them."
+      />
 
-      {error && (
-        <div className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 px-4 py-3 rounded-lg">
-          {error}
-        </div>
+      {message && (
+        <Notice tone={message.tone} live>
+          {message.text}
+        </Notice>
       )}
 
-      {showCreate && (
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
-          <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">
-            Create Email Campaign
-          </h2>
-          <form className="space-y-4" onSubmit={onSubmit}>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Campaign Name
-              </label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g., Weekly Update"
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Subject Line
-              </label>
-              <input
-                type="text"
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                placeholder="Email subject"
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Content
-              </label>
-              <textarea
-                rows={6}
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                placeholder="Email content"
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Target Audience
-              </label>
-              <select
-                value={segment}
-                onChange={(e) => setSegment(e.target.value as Audience['segment'])}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white"
-              >
-                <option value="all">All Users</option>
-                <option value="premium">Premium Users</option>
-                <option value="inactive">Inactive Users</option>
-                <option value="new_users">New Users (Last N days)</option>
-              </select>
-            </div>
-            {(segment === 'inactive' || segment === 'new_users') && (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Days
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={365}
-                  value={days}
-                  onChange={(e) => setDays(Number.parseInt(e.target.value, 10) || 30)}
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white"
-                />
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                  Inactive: users with no workouts in the last N days. New: users created in the last N days.
-                </p>
-              </div>
-            )}
-            <div className="flex gap-2">
-              <button
-                type="submit"
-                disabled={sending || !name.trim() || !subject.trim() || !content.trim()}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-              >
-                {sending ? 'Sending…' : 'Send Campaign'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowCreate(false)}
-                className="px-4 py-2 bg-gray-300 dark:bg-gray-600 text-gray-900 dark:text-white rounded-lg hover:bg-gray-400 dark:hover:bg-gray-700 transition-colors"
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <NewCampaign onSaved={refresh} />
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4">
-          <p className="text-sm text-gray-600 dark:text-gray-400">Total Campaigns</p>
-          <p className="text-2xl font-bold text-gray-900 dark:text-white">
-            {campaigns.length}
-          </p>
-        </div>
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4">
-          <p className="text-sm text-gray-600 dark:text-gray-400">Total Recipients</p>
-          <p className="text-2xl font-bold text-gray-900 dark:text-white">
-            {stats.totalRecipients}
-          </p>
-        </div>
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4">
-          <p className="text-sm text-gray-600 dark:text-gray-400">Total Sent</p>
-          <p className="text-2xl font-bold text-gray-900 dark:text-white">{stats.totalSent}</p>
-        </div>
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4">
-          <p className="text-sm text-gray-600 dark:text-gray-400">Total Failed</p>
-          <p className="text-2xl font-bold text-gray-900 dark:text-white">{stats.totalFailed}</p>
-        </div>
-      </div>
-
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-hidden">
-        <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-          <thead className="bg-gray-50 dark:bg-gray-900">
-            <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                Campaign
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                Audience
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                Status
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                Recipients
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                Sent / Failed
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                Sent
-              </th>
-            </tr>
-          </thead>
-          <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-            {loading ? (
-              <tr>
-                <td colSpan={6} className="px-6 py-10 text-sm text-gray-500 dark:text-gray-400">
-                  Loading campaigns…
-                </td>
-              </tr>
-            ) : campaigns.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="px-6 py-10 text-sm text-gray-500 dark:text-gray-400">
-                  No campaigns yet.
-                </td>
-              </tr>
-            ) : (
-              campaigns.map((campaign) => (
-                <tr key={campaign.id} className="hover:bg-gray-50 dark:hover:bg-gray-700">
-                  <td className="px-6 py-4">
-                    <div className="text-sm font-medium text-gray-900 dark:text-white">
-                      {campaign.name}
-                    </div>
-                    <div className="text-xs text-gray-500 dark:text-gray-400">
-                      {campaign.subject}
-                    </div>
-                    {campaign.lastError && (
-                      <div className="text-xs text-red-600 dark:text-red-300 mt-1 line-clamp-1">
-                        {campaign.lastError}
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
-                    {formatAudience(campaign.audience)}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <span
-                      className={`px-2 py-1 text-xs font-medium rounded-full ${getStatusBadge(
-                        campaign.status
-                      )}`}
-                    >
-                      {campaign.status}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
-                    {campaign.recipientCount}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
-                    {campaign.sentCount} / {campaign.failedCount}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
-                    {campaign.sentAt ? new Date(campaign.sentAt).toLocaleString() : '—'}
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      <Panel title="Campaigns">
+        {campaigns.isLoading ? (
+          <Skeleton className="h-24" />
+        ) : campaigns.isError ? (
+          <ErrorState title="Could not load campaigns" onRetry={() => campaigns.refetch()}>
+            {campaigns.error.message}
+          </ErrorState>
+        ) : list.length === 0 ? (
+          <p className="text-muted">No campaigns yet. Write one above.</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {list.map((c) => (
+              <CampaignRow key={c.id} campaign={c} busy={busy} onAction={(action) => act(c, action)} />
+            ))}
+          </ul>
+        )}
+      </Panel>
     </div>
+  )
+}
+
+function CampaignRow({ campaign: c, busy, onAction }: { campaign: Campaign; busy: string | null; onAction: (a: Action) => void }) {
+  const done = c.sentCount + c.failedCount + c.skippedCount
+  const button = (action: Action, label: string, variant: 'primary' | 'secondary' | 'quiet' | 'danger' = 'secondary') => (
+    <Button variant={variant} onClick={() => onAction(action)} loading={busy === `${c.id}:${action}`} disabled={busy !== null}>
+      {label}
+    </Button>
+  )
+  return (
+    <li className="py-4 space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="font-semibold text-fg">{c.name}</h3>
+        <StatusPill tone={STATUS[c.status].tone}>{STATUS[c.status].label}</StatusPill>
+      </div>
+      <p className="text-sm text-muted">
+        Subject: {c.subject}
+        <br />
+        To: {audienceLabel(c.audience)}
+        {c.sentAt ? ` · started ${when.format(new Date(c.sentAt))}` : ` · saved ${when.format(new Date(c.createdAt))}`}
+      </p>
+      {c.status !== 'draft' && (
+        <div className="text-sm text-fg">
+          {c.recipientCount > 0 && (
+            <progress className="w-full max-w-md h-2 accent-[var(--color-action-fill,#ffb224)]" max={c.recipientCount} value={done} aria-label={`${done} of ${c.recipientCount} handled`} />
+          )}
+          <p>
+            {c.sentCount} sent of {c.recipientCount}
+            {c.failedCount > 0 && `, ${c.failedCount} failed`}
+            {c.skippedCount > 0 && `, ${c.skippedCount} left out`}
+          </p>
+          {c.status === 'sending' && <p className="text-muted">Sending while this page is open. If you close it, sending carries on once a day.</p>}
+        </div>
+      )}
+      {c.lastError && (c.status === 'partly_sent' || c.status === 'failed') && <p className="text-sm text-danger">{c.lastError}</p>}
+      <div className="flex flex-wrap gap-2 pt-1">
+        {c.status === 'draft' && (
+          <>
+            {button('start', 'Start sending', 'primary')}
+            {button('test', 'Send me a test')}
+          </>
+        )}
+        {c.status === 'sending' && button('pause', 'Pause')}
+        {c.status === 'paused' && button('resume', 'Resume', 'primary')}
+        {(c.status === 'partly_sent' || c.status === 'failed') && button('retry_failed', 'Retry failed emails', 'primary')}
+        {(c.status === 'draft' || c.status === 'sending' || c.status === 'paused') && button('cancel', c.status === 'draft' ? 'Discard draft' : 'Cancel', 'quiet')}
+      </div>
+    </li>
+  )
+}
+
+function NewCampaign({ onSaved }: { onSaved: () => void }) {
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState('')
+  const [subject, setSubject] = useState('')
+  const [content, setContent] = useState('')
+  const [segment, setSegment] = useState<Segment>('all')
+  const [days, setDays] = useState(30)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const audience: Audience = needsDays(segment) ? { segment, days } : { segment }
+  const reach = useQuery({
+    queryKey: ['admin', 'campaign-reach', segment, needsDays(segment) ? days : null],
+    enabled: open,
+    queryFn: async () => {
+      const res = await fetch(`/api/admin/emails/campaigns?segment=${segment}${needsDays(segment) ? `&days=${days}` : ''}`, { credentials: 'include' })
+      const data = await res.json()
+      return data.reach as number
+    },
+  })
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setSaving(true)
+    setError(null)
+    try {
+      await post('/api/admin/emails/campaigns', { name, subject, content, audience })
+      setName('')
+      setSubject('')
+      setContent('')
+      setOpen(false)
+      onSaved()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save the draft.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (!open) {
+    return <Button onClick={() => setOpen(true)}>Write a campaign</Button>
+  }
+
+  return (
+    <Panel title="New campaign" description="Saved as a draft. Nothing is sent until you start it.">
+      <form className="space-y-4" onSubmit={save}>
+        {error && <Notice tone="danger">{error}</Notice>}
+        <Field label="Name" hint="Only admins see this.">
+          <TextInput value={name} onChange={(e) => setName(e.target.value)} maxLength={200} required />
+        </Field>
+        <Field label="Subject line">
+          <TextInput value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={200} required />
+        </Field>
+        <Field label="Message" hint="Plain text. Leave a blank line between paragraphs. A link to stop news emails is added at the end.">
+          <Textarea rows={8} value={content} onChange={(e) => setContent(e.target.value)} maxLength={20_000} required />
+        </Field>
+        <Field label="Send to">
+          <Select value={segment} onChange={(e) => setSegment(e.target.value as Segment)}>
+            {(Object.keys(SEGMENTS) as Segment[]).map((s) => (
+              <option key={s} value={s}>
+                {SEGMENTS[s]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {needsDays(segment) && (
+          <Field label="Days" hint="Between 1 and 365.">
+            <TextInput type="number" inputMode="numeric" min={1} max={365} value={days} onChange={(e) => setDays(Math.min(365, Math.max(1, Number.parseInt(e.target.value, 10) || 30)))} />
+          </Field>
+        )}
+        <p className="text-sm text-muted" aria-live="polite">
+          {reach.data === undefined ? 'Counting people…' : `Reaches ${reach.data} ${reach.data === 1 ? 'person' : 'people'} today, not counting anyone who turned off news emails.`}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" loading={saving} disabled={!name.trim() || !subject.trim() || !content.trim()}>
+            Save draft
+          </Button>
+          <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
+            Close
+          </Button>
+        </div>
+      </form>
+    </Panel>
   )
 }
