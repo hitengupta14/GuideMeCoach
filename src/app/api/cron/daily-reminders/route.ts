@@ -1,11 +1,9 @@
 /**
- * Cron Job: Send daily workout reminders via push notifications
- * 
- * Setup in Vercel:
- * - Add to vercel.json cron configuration
- * - Or use external cron service to hit this endpoint daily
- * 
- * Run daily at 6 PM local time (adjust timezone as needed)
+ * Cron job: daily workout reminders by push notification.
+ *
+ * Each person gets at most one a day, once it is past their reminder hour (default 18:00) in
+ * their own time zone (WRK-05). Any schedule works: the daily run in vercel.json (12:30 UTC,
+ * 18:00 in India) reaches everyone whose hour has passed; an hourly run gives exact hours.
  */
 
 import { NextRequest, NextResponse } from 'next/server'
@@ -13,6 +11,8 @@ import { db } from '@/db'
 import { entitlements, notificationPreferences, users, pushTokens, workoutSessions } from '@/db/schema'
 import { and, desc, eq, gte, inArray, isNotNull, lte } from 'drizzle-orm'
 import { logger } from '@/lib/logger'
+import { isCompletedSession } from '@/lib/workout-sessions'
+import { currentDayStreak, daysBetween, dayKey, localHour, safeTimeZone, trainingDays } from '@/lib/metrics/training'
 import { Expo, ExpoPushMessage } from 'expo-server-sdk'
 
 export const dynamic = 'force-dynamic'
@@ -41,11 +41,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const now = new Date()
-    const startOfToday = new Date(now)
-    startOfToday.setHours(0, 0, 0, 0)
-
-    const lookback = new Date(now)
-    lookback.setDate(lookback.getDate() - 14)
+    const lookback = new Date(now.getTime() - 31 * 86_400_000)
 
     // Get active push tokens (prefer the most recently active token per user)
     const tokenRows = await db
@@ -66,12 +62,45 @@ export async function GET(request: NextRequest) {
         return tb - ta
       })
 
-    const userIds = Array.from(new Set(sortedTokens.map((t) => t.userId).filter(Boolean))) as string[]
-    if (userIds.length === 0) {
+    const tokenUserIds = Array.from(new Set(sortedTokens.map((t) => t.userId).filter(Boolean))) as string[]
+    if (tokenUserIds.length === 0) {
       return NextResponse.json({ success: true, message: 'No active tokens', total: 0, sent: 0, errors: 0 })
     }
 
-    logger.info(`Found ${tokenRows.length} active push tokens (${userIds.length} unique users)`)
+    logger.info(`Found ${tokenRows.length} active push tokens (${tokenUserIds.length} unique users)`)
+
+    // User prefs, names and zones. Only people whose reminder hour has passed today, in their own
+    // zone, and who have not had today's reminder yet are due.
+    const userDetails = await db
+      .select({
+        id: users.id,
+        name: users.name,
+        timezone: users.timezone,
+        pushEnabled: notificationPreferences.pushEnabled,
+        dailyWorkoutReminder: notificationPreferences.dailyWorkoutReminder,
+        missedWorkoutNudges: notificationPreferences.missedWorkoutNudges,
+        streakReinforcement: notificationPreferences.streakReinforcement,
+        renewalReminders: notificationPreferences.renewalReminders,
+        reminderHour: notificationPreferences.reminderHour,
+        lastReminderOn: notificationPreferences.lastReminderOn,
+      })
+      .from(users)
+      .leftJoin(notificationPreferences, eq(notificationPreferences.userId, users.id))
+      .where(inArray(users.id, tokenUserIds))
+
+    const todayByUser = new Map<string, string>()
+    const tzByUser = new Map<string, string>()
+    for (const u of userDetails) {
+      const tz = safeTimeZone(u.timezone)
+      const today = dayKey(now, tz)
+      if (localHour(now, tz) < (u.reminderHour ?? 18) || u.lastReminderOn === today) continue
+      tzByUser.set(u.id, tz)
+      todayByUser.set(u.id, today)
+    }
+    const userIds = Array.from(todayByUser.keys())
+    if (userIds.length === 0) {
+      return NextResponse.json({ success: true, message: 'Nobody is due a reminder now', total: 0, sent: 0, errors: 0 })
+    }
 
     // Workouts in the last 14 days (for worked-out-today, last workout date, and short streaks)
     const recentWorkouts = await db
@@ -80,58 +109,28 @@ export async function GET(request: NextRequest) {
         completedAt: workoutSessions.completedAt,
       })
       .from(workoutSessions)
-      .where(and(inArray(workoutSessions.userId, userIds), gte(workoutSessions.completedAt, lookback)))
+      .where(and(inArray(workoutSessions.userId, userIds), isCompletedSession, gte(workoutSessions.completedAt, lookback)))
       .orderBy(desc(workoutSessions.completedAt))
 
-    const workoutDaysByUser = new Map<string, Set<string>>()
+    const completedByUser = new Map<string, Date[]>()
     const lastWorkoutAt = new Map<string, Date>()
-
     for (const w of recentWorkouts) {
       const uid = w.userId
       if (!uid) continue
-      // The query only returns finished sessions (it filters on completed_at), so the time is set.
       const t = new Date(w.completedAt!)
       if (!lastWorkoutAt.has(uid)) lastWorkoutAt.set(uid, t)
-      const day = t.toISOString().split('T')[0]
-      const set = workoutDaysByUser.get(uid) || new Set<string>()
-      set.add(day)
-      workoutDaysByUser.set(uid, set)
+      completedByUser.set(uid, [...(completedByUser.get(uid) ?? []), t])
     }
 
-    const todayStr = startOfToday.toISOString().split('T')[0]
+    // The shared streak rule, in each person's own days (WRK-05, WRK-06).
     const workedOutToday = new Set<string>()
-    for (const [uid, days] of workoutDaysByUser.entries()) {
-      if (days.has(todayStr)) workedOutToday.add(uid)
-    }
-
     const streakByUser = new Map<string, number>()
     for (const uid of userIds) {
-      const days = workoutDaysByUser.get(uid) || new Set<string>()
-      let streak = 0
-      for (let i = 0; i <= 30; i++) {
-        const d = new Date(startOfToday)
-        d.setDate(d.getDate() - i)
-        const ds = d.toISOString().split('T')[0]
-        if (days.has(ds)) streak++
-        else if (i > 0) break
-      }
-      streakByUser.set(uid, streak)
+      const days = trainingDays(completedByUser.get(uid) ?? [], tzByUser.get(uid))
+      const today = todayByUser.get(uid)!
+      if (days.has(today)) workedOutToday.add(uid)
+      streakByUser.set(uid, currentDayStreak(days, today))
     }
-
-    // User prefs + names
-    const userDetails = await db
-      .select({
-        id: users.id,
-        name: users.name,
-        pushEnabled: notificationPreferences.pushEnabled,
-        dailyWorkoutReminder: notificationPreferences.dailyWorkoutReminder,
-        missedWorkoutNudges: notificationPreferences.missedWorkoutNudges,
-        streakReinforcement: notificationPreferences.streakReinforcement,
-        renewalReminders: notificationPreferences.renewalReminders,
-      })
-      .from(users)
-      .leftJoin(notificationPreferences, eq(notificationPreferences.userId, users.id))
-      .where(inArray(users.id, userIds))
 
     const userMap = new Map(userDetails.map((u) => [u.id, u.name || 'there']))
     const prefsMap = new Map(
@@ -192,12 +191,7 @@ export async function GET(request: NextRequest) {
 
       const userName = userMap.get(userId) || 'there'
       const last = lastWorkoutAt.get(userId)
-      const lastDay = last
-        ? new Date(new Date(last).setHours(0, 0, 0, 0))
-        : null
-      const daysSinceWorkout = lastDay
-        ? Math.round((startOfToday.getTime() - lastDay.getTime()) / (1000 * 60 * 60 * 24))
-        : 999
+      const daysSinceWorkout = last ? daysBetween(dayKey(last, tzByUser.get(userId)), todayByUser.get(userId)!) : 999
 
       const expiringAt = expiringByUser.get(userId)
       const streak = streakByUser.get(userId) || 0
@@ -246,6 +240,15 @@ export async function GET(request: NextRequest) {
     }
 
     logger.info(`Prepared ${messages.length} push notifications`)
+
+    // Recorded before sending, so a retry of this run cannot send the same reminder twice.
+    for (const uid of notifiedUsers) {
+      const today = todayByUser.get(uid)!
+      await db
+        .insert(notificationPreferences)
+        .values({ userId: uid, lastReminderOn: today })
+        .onConflictDoUpdate({ target: notificationPreferences.userId, set: { lastReminderOn: today, updatedAt: new Date() } })
+    }
 
     // Send push notifications in batches
     const chunks = expo.chunkPushNotifications(messages)

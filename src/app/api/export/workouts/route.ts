@@ -3,6 +3,8 @@ import { workoutSessions, workoutLogs, exercises, users } from '@/db/schema'
 import { eq, gte, lte, desc, and, inArray } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { verifySession } from '@/lib/auth-helpers'
+import { dayKey } from '@/lib/metrics/training'
+import { getUserTimeZone } from '@/lib/metrics/user-time'
 
 export async function POST(req: NextRequest) {
   try {
@@ -11,6 +13,8 @@ export async function POST(req: NextRequest) {
     if (!userId) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 })
     }
+    // Dates are the person's own days (WRK-05).
+    const tz = await getUserTimeZone(userId)
     const { format = 'json', startDate, endDate, type = 'all' } = await req.json()
 
     // Validate dates
@@ -68,8 +72,8 @@ export async function POST(req: NextRequest) {
           goals: user?.goals,
         },
         period: {
-          start: start.toISOString().split('T')[0],
-          end: end.toISOString().split('T')[0],
+          start: dayKey(start, tz),
+          end: dayKey(end, tz),
           daysIncluded: Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)),
         },
         stats: {
@@ -83,7 +87,7 @@ export async function POST(req: NextRequest) {
     if (type === 'all' || type === 'workouts') {
       exportData.workouts = sessions.map(session => ({
         // The query only returns finished sessions (it filters on completed_at), so the time is set.
-        date: new Date(session.completedAt!).toISOString().split('T')[0],
+        date: dayKey(new Date(session.completedAt!), tz),
         time: new Date(session.completedAt!).toISOString().split('T')[1],
         name: session.dayName,
         duration: session.duration,
@@ -95,7 +99,7 @@ export async function POST(req: NextRequest) {
 
     if (type === 'all' || type === 'performance') {
       exportData.performance = logs.map(log => ({
-        date: log.performedAt ? new Date(log.performedAt).toISOString().split('T')[0] : 'Unknown',
+        date: log.performedAt ? dayKey(new Date(log.performedAt), tz) : 'Unknown',
         exercise: exerciseMap.get(log.exerciseId) || 'Unknown',
         completedSets: log.completedSets,
         completedReps: log.completedReps,

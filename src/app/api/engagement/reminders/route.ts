@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/db'
 import { notificationPreferences, workoutPlans, workoutSessions } from '@/db/schema'
+import { currentDayStreak, daysBetween, dayKey, nextLocalHour, trainingDays } from '@/lib/metrics/training'
+import { userToday } from '@/lib/metrics/user-time'
 import { verifySession } from '@/lib/auth-helpers'
 import { and, desc, eq, gte, sql } from 'drizzle-orm'
 import type { WeeklyPlan, WorkoutDay } from '@/lib/planner/types'
@@ -57,15 +59,6 @@ function flattenDays(plan: WeeklyPlan): Array<{ weekNumber: number; day: Workout
     )
 }
 
-function nextReminderTimeIso(): string {
-  const t = new Date()
-  t.setHours(18, 0, 0, 0) // 6pm server time; clients can reschedule locally if desired
-  if (t.getTime() <= Date.now()) {
-    t.setDate(t.getDate() + 1)
-  }
-  return t.toISOString()
-}
-
 // POST - Set reminder preferences (DB-backed via notification_preferences)
 export async function POST(request: NextRequest) {
   try {
@@ -99,6 +92,14 @@ export async function POST(request: NextRequest) {
     if (typeof missedWorkoutNudges === 'boolean') updates.missedWorkoutNudges = missedWorkoutNudges
     if (typeof streakReinforcement === 'boolean') updates.streakReinforcement = streakReinforcement
     if (typeof renewalReminders === 'boolean') updates.renewalReminders = renewalReminders
+    // Local hour (0-23) for the daily reminder, in the person's own time zone (WRK-05).
+    const reminderHour = (rawPrefs as { reminderHour?: unknown }).reminderHour
+    if (reminderHour !== undefined) {
+      if (!Number.isInteger(reminderHour) || (reminderHour as number) < 0 || (reminderHour as number) > 23) {
+        return NextResponse.json({ error: 'reminderHour must be a whole hour from 0 to 23' }, { status: 400 })
+      }
+      updates.reminderHour = reminderHour
+    }
 
     if (Object.keys(updates).length === 1) {
       return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 })
@@ -142,6 +143,7 @@ export async function GET(request: NextRequest) {
       .from(notificationPreferences)
       .where(eq(notificationPreferences.userId, userId))
       .then((rows) => rows[0])
+    const { tz, today } = await userToday(userId)
 
     const activePlan = await db.query.workoutPlans.findFirst({
       where: and(eq(workoutPlans.userId, userId), eq(workoutPlans.isActive, true)),
@@ -182,42 +184,22 @@ export async function GET(request: NextRequest) {
           type: 'scheduled_workout',
           title: next.day.dayName || 'Next workout',
           description: `Next session from your active plan: ${activePlan.name}`,
-          scheduledFor: nextReminderTimeIso(),
+          scheduledFor: nextLocalHour(new Date(), prefs?.reminderHour ?? 18, tz).toISOString(),
           priority: 'high',
           reminderTime: 1800,
         })
       }
     }
 
-    const lookback = new Date()
-    lookback.setDate(lookback.getDate() - 30)
-
     const recent = await db
       .select({ completedAt: workoutSessions.completedAt })
       .from(workoutSessions)
-      .where(and(eq(workoutSessions.userId, userId), gte(workoutSessions.completedAt, lookback)))
+      .where(and(eq(workoutSessions.userId, userId), isCompletedSession, gte(workoutSessions.completedAt, new Date(Date.now() - 366 * 86_400_000))))
       .orderBy(desc(workoutSessions.completedAt))
 
-    // The query only returns finished sessions (it filters on completed_at), so the time is set.
-    const daysSet = new Set(recent.map((r) => new Date(r.completedAt!).toISOString().slice(0, 10)))
-    const startOfToday = new Date()
-    startOfToday.setHours(0, 0, 0, 0)
-
-    let streak = 0
-    for (let i = 0; i <= 30; i++) {
-      const d = new Date(startOfToday)
-      d.setDate(d.getDate() - i)
-      const ds = d.toISOString().slice(0, 10)
-      if (daysSet.has(ds)) streak++
-      else if (i > 0) break
-    }
-
-    const lastWorkoutAt = recent[0]?.completedAt ? new Date(recent[0].completedAt) : null
-    const lastWorkoutDay = lastWorkoutAt
-      ? new Date(new Date(lastWorkoutAt).setHours(0, 0, 0, 0))
-      : null
-    const daysSinceWorkout =
-      lastWorkoutDay ? Math.round((startOfToday.getTime() - lastWorkoutDay.getTime()) / (1000 * 60 * 60 * 24)) : null
+    // The shared streak and days-since rules, in the person's own days (WRK-05, WRK-06).
+    const streak = currentDayStreak(trainingDays(recent.map((r) => r.completedAt!), tz), today)
+    const daysSinceWorkout = recent[0]?.completedAt ? daysBetween(dayKey(recent[0].completedAt, tz), today) : null
 
     if (prefs?.streakReinforcement !== false && streak >= 3) {
       reminders.push({

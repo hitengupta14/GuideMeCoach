@@ -3,29 +3,9 @@ import { db } from '@/db'
 import { exerciseMuscles, exercises, muscleGroups, workoutSessions, workoutSets } from '@/db/schema'
 import { eq, and, gte, desc, isNotNull, sql } from 'drizzle-orm'
 import { verifySession } from '@/lib/auth-helpers'
-
-function utcDayKey(date: Date): string {
-  const y = date.getUTCFullYear()
-  const m = String(date.getUTCMonth() + 1).padStart(2, '0')
-  const d = String(date.getUTCDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
-}
-
-function computeStreakDays(dayKeys: Set<string>): number {
-  if (dayKeys.size === 0) return 0
-  const sorted = Array.from(dayKeys).sort().reverse()
-  const latestKey = sorted[0]
-  let cursor = new Date(`${latestKey}T00:00:00.000Z`)
-  let streak = 0
-
-  while (true) {
-    const key = utcDayKey(cursor)
-    if (!dayKeys.has(key)) break
-    streak += 1
-    cursor.setUTCDate(cursor.getUTCDate() - 1)
-  }
-  return streak
-}
+import { isCompletedSession } from '@/lib/workout-sessions'
+import { addDays, currentDayStreak, dayKey, trainingDays } from '@/lib/metrics/training'
+import { userToday } from '@/lib/metrics/user-time'
 
 export async function GET(request: NextRequest) {
   try {
@@ -63,36 +43,37 @@ export async function GET(request: NextRequest) {
         completedAt: workoutSessions.completedAt,
       })
       .from(workoutSessions)
-      .where(and(eq(workoutSessions.userId, userId), gte(workoutSessions.completedAt, startDate)))
+      .where(and(eq(workoutSessions.userId, userId), isCompletedSession, gte(workoutSessions.completedAt, startDate)))
       .orderBy(desc(workoutSessions.completedAt))
 
     const totalWorkouts = sessions.length
     const totalTimeTrainedMinutes = sessions.reduce((sum, s) => sum + (s.duration || 0), 0)
     const avgWorkoutDurationMinutes = totalWorkouts > 0 ? totalTimeTrainedMinutes / totalWorkouts : 0
 
-    const sessionDayKeys = new Set<string>()
-    for (const s of sessions) {
-      if (s.completedAt) sessionDayKeys.add(utcDayKey(new Date(s.completedAt)))
-    }
-    const streakDays = computeStreakDays(sessionDayKeys)
+    // The same current streak as everywhere else (WRK-06): consecutive days up to today, in the
+    // person's own days (WRK-05), over the full history rather than only the chosen range.
+    const { tz, today } = await userToday(userId, now)
+    const streakRows = await db
+      .select({ completedAt: workoutSessions.completedAt })
+      .from(workoutSessions)
+      .where(and(eq(workoutSessions.userId, userId), isCompletedSession, gte(workoutSessions.completedAt, new Date(now.getTime() - 366 * 86_400_000))))
+    const streakDays = currentDayStreak(trainingDays(streakRows.map((r) => r.completedAt!), tz), today)
 
     // Get weekly progress (last 7 days)
     const sessionsByDay: Record<string, number> = {}
     for (const s of sessions) {
       if (!s.completedAt) continue
-      const key = utcDayKey(new Date(s.completedAt))
+      const key = dayKey(new Date(s.completedAt), tz)
       sessionsByDay[key] = (sessionsByDay[key] || 0) + 1
     }
 
     const weeklyProgress = []
     for (let i = 6; i >= 0; i--) {
-      const date = new Date(now)
-      date.setUTCDate(now.getUTCDate() - i)
-      const key = utcDayKey(date)
+      const key = addDays(today, -i)
       const workoutsOnDay = sessionsByDay[key] || 0
 
       weeklyProgress.push({
-        day: date.toLocaleDateString('en-US', { weekday: 'short' }),
+        day: new Date(`${key}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }),
         workouts: workoutsOnDay,
       })
     }

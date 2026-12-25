@@ -60,6 +60,14 @@ export async function POST(request: NextRequest) {
     if (typeof missedWorkoutNudges === 'boolean') updates.missedWorkoutNudges = missedWorkoutNudges
     if (typeof streakReinforcement === 'boolean') updates.streakReinforcement = streakReinforcement
     if (typeof renewalReminders === 'boolean') updates.renewalReminders = renewalReminders
+    // Local hour (0-23) for the daily reminder, in the person's own time zone (WRK-05).
+    const reminderHour = (body as { reminderHour?: unknown }).reminderHour
+    if (reminderHour !== undefined) {
+      if (!Number.isInteger(reminderHour) || (reminderHour as number) < 0 || (reminderHour as number) > 23) {
+        return NextResponse.json({ error: 'reminderHour must be a whole hour from 0 to 23' }, { status: 400 })
+      }
+      updates.reminderHour = reminderHour
+    }
 
     if (Object.keys(updates).length === 1) {
       return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 })

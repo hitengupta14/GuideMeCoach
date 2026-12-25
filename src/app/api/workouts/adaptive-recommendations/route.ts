@@ -11,6 +11,8 @@ import { getPremiumStatus } from '@/lib/entitlements'
 import { withApiTelemetry } from '@/lib/api-telemetry'
 import { hashAIRequest, getCachedAIResponse, cacheAIResponse } from '@/lib/ai-cache'
 import { plannedDaysPerWeek } from '@/lib/planner/adaptive'
+import { currentDayStreak, trainingDays } from '@/lib/metrics/training'
+import { userToday } from '@/lib/metrics/user-time'
 
 function difficultyToNumber(difficulty: string | null): number {
   if (!difficulty) return 5
@@ -32,6 +34,7 @@ async function getAdaptiveRecommendations(request: NextRequest) {
     }
 
     const premium = await getPremiumStatus(userId)
+    const { tz, today } = await userToday(userId)
 
     // Get user profile with premium and health data
     const [user] = await db
@@ -131,7 +134,7 @@ async function getAdaptiveRecommendations(request: NextRequest) {
     const stats = {
       totalWorkouts: recentWorkouts.length,
       averageRecovery: recovery10,
-      currentStreak: calculateStreak(recentWorkouts),
+      currentStreak: currentDayStreak(trainingDays(recentWorkouts.map((w) => w.completedAt!), tz), today),
       lastWorkout: recentWorkouts[0]?.completedAt || null,
     }
     const userIsPremium = premium.isPremium
@@ -209,7 +212,7 @@ async function getAdaptiveRecommendations(request: NextRequest) {
             recommendations = await getAdaptiveWorkoutRecommendations({
               recentWorkouts: workoutData,
               averageRecovery: recovery10,
-              currentStreak: calculateStreak(recentWorkouts),
+              currentStreak: currentDayStreak(trainingDays(recentWorkouts.map((w) => w.completedAt!), tz), today),
               goal,
               experienceLevel: user.experienceLevel || 'intermediate',
               workoutPlanDays: planDays,
@@ -290,29 +293,6 @@ async function getAdaptiveRecommendations(request: NextRequest) {
 const MIN_WORKOUTS_FOR_ADVICE = 3
 
 export const GET = withApiTelemetry(getAdaptiveRecommendations, { name: 'workouts.adaptive-recommendations' })
-
-function calculateStreak(workouts: typeof workoutSessions.$inferSelect[]): number {
-  if (workouts.length === 0) return 0
-
-  let streak = 0
-  let currentDate = new Date()
-  currentDate.setHours(0, 0, 0, 0)
-
-  for (const workout of workouts) {
-    const workoutDate = new Date(workout.completedAt!)
-    workoutDate.setHours(0, 0, 0, 0)
-
-    const dayDiff = Math.floor((currentDate.getTime() - workoutDate.getTime()) / (1000 * 60 * 60 * 24))
-
-    if (dayDiff === streak) {
-      streak++
-    } else {
-      break
-    }
-  }
-
-  return streak
-}
 
 // Formula-based simple recommendations for free users
 function generateSimpleRecommendations(recovery: number, avgRpe: number | null, workoutsThisWeek: number) {

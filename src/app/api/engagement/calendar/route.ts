@@ -1,9 +1,11 @@
 import { db } from '@/db'
 import { workoutSessions } from '@/db/schema'
-import { eq, gte, lte } from 'drizzle-orm'
-import { and } from 'drizzle-orm'
+import { and, eq, gte, lt } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { verifySession } from '@/lib/auth-helpers'
+import { isCompletedSession } from '@/lib/workout-sessions'
+import { dayKey, zonedTime } from '@/lib/metrics/training'
+import { userToday } from '@/lib/metrics/user-time'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,15 +15,21 @@ export async function GET(req: NextRequest) {
     if (!userId) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 })
     }
-    const { month = new Date().getMonth(), year = new Date().getFullYear() } = Object.fromEntries(
-      new URL(req.url).searchParams
-    )
+    // Months and days are the person's own (WRK-05). The month used to end at 00:00 on its last
+    // day, so workouts on that day were missing.
+    const { tz, today } = await userToday(userId)
+    const params = new URL(req.url).searchParams
+    const [ty, tm] = today.split('-').map(Number)
+    const yearNum = Number.parseInt(params.get('year') ?? '', 10) || ty
+    const monthParam = Number.parseInt(params.get('month') ?? '', 10)
+    const monthNum = Number.isInteger(monthParam) && monthParam >= 0 && monthParam <= 11 ? monthParam : tm - 1
+    const month = String(monthNum)
+    const year = String(yearNum)
+    const firstKey = `${yearNum}-${String(monthNum + 1).padStart(2, '0')}-01`
+    const nextKey = monthNum === 11 ? `${yearNum + 1}-01-01` : `${yearNum}-${String(monthNum + 2).padStart(2, '0')}-01`
+    const firstDay = new Date(`${firstKey}T00:00:00Z`)
+    const lastDay = new Date(new Date(`${nextKey}T00:00:00Z`).getTime() - 86_400_000)
 
-    // Get first and last day of the month
-    const firstDay = new Date(parseInt(year as string), parseInt(month as string), 1)
-    const lastDay = new Date(parseInt(year as string), parseInt(month as string) + 1, 0)
-
-    // Get all sessions in the month
     const sessions = await db
       .select({
         id: workoutSessions.id,
@@ -35,25 +43,22 @@ export async function GET(req: NextRequest) {
       .where(
         and(
           eq(workoutSessions.userId, userId),
-          gte(workoutSessions.completedAt, firstDay),
-          lte(workoutSessions.completedAt, lastDay)
+          isCompletedSession,
+          gte(workoutSessions.completedAt, zonedTime(firstKey, 0, tz)),
+          lt(workoutSessions.completedAt, zonedTime(nextKey, 0, tz))
         )
       )
 
-    // Group by date
     const calendarData: Record<string, any[]> = {}
-    sessions.forEach(session => {
-      // The query only returns finished sessions (it filters on completed_at), so the time is set.
-      const date = new Date(session.completedAt!).toISOString().split('T')[0]
-      if (!calendarData[date]) {
-        calendarData[date] = []
-      }
+    sessions.forEach((session) => {
+      const date = dayKey(session.completedAt!, tz)
+      if (!calendarData[date]) calendarData[date] = []
       calendarData[date].push(session)
     })
 
     // Generate calendar grid (Sunday = 0, Saturday = 6)
-    const daysInMonth = lastDay.getDate()
-    const firstDayOfWeek = firstDay.getDay()
+    const daysInMonth = lastDay.getUTCDate()
+    const firstDayOfWeek = firstDay.getUTCDay()
     
     const calendarGrid: (number | null)[] = []
     
@@ -78,13 +83,7 @@ export async function GET(req: NextRequest) {
       week.map(day => {
         if (day === null) return null
 
-        const dateStr = new Date(
-          parseInt(year as string),
-          parseInt(month as string),
-          day
-        )
-          .toISOString()
-          .split('T')[0]
+        const dateStr = `${firstKey.slice(0, 8)}${String(day).padStart(2, '0')}`
 
         return {
           day,

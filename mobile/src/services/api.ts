@@ -750,6 +750,11 @@ export const apiClient = {
     return this.request('/engagement/profile-completion', { method: 'GET' });
   },
   
+  /** The device's time zone, so days, streaks and reminder hours follow the person (WRK-05). */
+  async updateTimezone(timezone: string) {
+    return this.request('/user/timezone', { method: 'POST', body: JSON.stringify({ timezone }) });
+  },
+
   async updateProfileCompletion(body: Record<string, any>) {
     return this.request('/engagement/profile-completion', {
       method: 'POST',

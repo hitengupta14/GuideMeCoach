@@ -3,6 +3,8 @@ import { workoutLogs, workoutSets } from '@/db/schema'
 import { and, asc, eq, gte } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { verifySession } from '@/lib/auth-helpers'
+import { dayKey } from '@/lib/metrics/training'
+import { getUserTimeZone } from '@/lib/metrics/user-time'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,6 +31,8 @@ export async function GET(req: NextRequest) {
     if (!userId) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 })
     }
+    // Dates are the person's own days (WRK-05).
+    const tz = await getUserTimeZone(userId)
 
     const { exerciseId, days = '180' } = Object.fromEntries(new URL(req.url).searchParams)
     if (!exerciseId) {
@@ -67,7 +71,7 @@ export async function GET(req: NextRequest) {
 
         const d = new Date(row.performedAt)
         if (d < since) continue
-        const day = d.toISOString().split('T')[0]
+        const day = dayKey(d, tz)
         const e1rm = epleyE1RM(weight, reps)
         const prev = byDay.get(day)
         if (!prev || e1rm > prev) byDay.set(day, e1rm)
@@ -101,7 +105,7 @@ export async function GET(req: NextRequest) {
       if (!Number.isFinite(weight) || weight <= 0) continue
       const d = new Date(row.performedAt)
       if (d < since) continue
-      const day = d.toISOString().split('T')[0]
+      const day = dayKey(d, tz)
       const e1rm = epleyE1RM(weight, reps)
       const prev = byDay.get(day)
       if (!prev || e1rm > prev) byDay.set(day, e1rm)

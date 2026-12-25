@@ -31,9 +31,14 @@ type NotificationPrefs = {
   missedWorkoutNudges: boolean
   streakReinforcement: boolean
   renewalReminders: boolean
+  /** Local hour (0-23) for the daily reminder, in the person's own time zone. */
+  reminderHour: number
 }
 
-const NOTIFICATION_ROWS: Array<{ key: keyof NotificationPrefs; label: string; description: string }> = [
+/** 18 → "6:00 pm". Fixed format, so the server and browser render the same text. */
+const hourLabel = (h: number) => `${h % 12 || 12}:00 ${h < 12 ? 'am' : 'pm'}`
+
+const NOTIFICATION_ROWS: Array<{ key: Exclude<keyof NotificationPrefs, 'reminderHour'>; label: string; description: string }> = [
   { key: 'pushEnabled', label: 'Phone notifications', description: 'Allow the GuideMeCoach app to send notifications to your phone.' },
   { key: 'dailyWorkoutReminder', label: 'Workout reminder', description: 'A reminder on days your plan has a session.' },
   { key: 'missedWorkoutNudges', label: 'Missed workout', description: 'A note when a planned session was not logged.' },
@@ -99,7 +104,10 @@ function NotificationsPanel() {
       const { data, error } = await apiWrapper.get<{ preferences: Partial<NotificationPrefs> }>('/api/notifications/preferences')
       if (error) throw new Error(getErrorMessage(error))
       const p = data?.preferences ?? {}
-      return Object.fromEntries(NOTIFICATION_ROWS.map(({ key }) => [key, Boolean(p[key])])) as NotificationPrefs
+      return {
+        ...Object.fromEntries(NOTIFICATION_ROWS.map(({ key }) => [key, Boolean(p[key])])),
+        reminderHour: typeof p.reminderHour === 'number' ? p.reminderHour : 18,
+      } as NotificationPrefs
     },
   })
   // Edits stay local until saved; null means "no edits yet, show what the server has".
@@ -146,6 +154,21 @@ function NotificationsPanel() {
                 onChange={(checked) => setDraft({ ...prefs, [row.key]: checked })}
               />
             ))}
+          </div>
+          <div className="mt-4">
+            <Field label="Reminder time" hint="In your own time zone. At most one reminder a day.">
+              <Select
+                value={prefs.reminderHour}
+                disabled={!prefs.pushEnabled || !prefs.dailyWorkoutReminder}
+                onChange={(event) => setDraft({ ...prefs, reminderHour: Number(event.target.value) })}
+              >
+                {Array.from({ length: 17 }, (_, i) => i + 6).map((h) => (
+                  <option key={h} value={h}>
+                    {hourLabel(h)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
           </div>
           {save.isError && (
             <Notice tone="danger" live className="mt-4" title="Notification settings were not saved">

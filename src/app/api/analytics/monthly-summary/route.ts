@@ -3,6 +3,9 @@ import { workoutSessions, workoutSets } from '@/db/schema'
 import { and, eq, gte } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { verifySession } from '@/lib/auth-helpers'
+import { isCompletedSession } from '@/lib/workout-sessions'
+import { addDays, zonedTime } from '@/lib/metrics/training'
+import { userToday } from '@/lib/metrics/user-time'
 
 export const dynamic = 'force-dynamic'
 
@@ -25,14 +28,11 @@ export async function GET(req: NextRequest) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
+    // The last 30 days and the 30 before, from midnight in the person's own zone (WRK-05).
     const now = new Date()
-    const currentStart = new Date(now)
-    currentStart.setDate(currentStart.getDate() - 30)
-    currentStart.setHours(0, 0, 0, 0)
-
-    const previousStart = new Date(now)
-    previousStart.setDate(previousStart.getDate() - 60)
-    previousStart.setHours(0, 0, 0, 0)
+    const { tz, today } = await userToday(userId, now)
+    const currentStart = zonedTime(addDays(today, -30), 0, tz)
+    const previousStart = zonedTime(addDays(today, -60), 0, tz)
 
     const sessions = await db
       .select({
@@ -40,7 +40,7 @@ export async function GET(req: NextRequest) {
         completedAt: workoutSessions.completedAt,
       })
       .from(workoutSessions)
-      .where(and(eq(workoutSessions.userId, userId), gte(workoutSessions.completedAt, previousStart)))
+      .where(and(eq(workoutSessions.userId, userId), isCompletedSession, gte(workoutSessions.completedAt, previousStart)))
 
     let currentWorkouts = 0
     let previousWorkouts = 0

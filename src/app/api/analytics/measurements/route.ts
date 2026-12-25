@@ -3,6 +3,8 @@ import { measurementEntries, users } from '@/db/schema'
 import { and, desc, eq, gte } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { verifySession } from '@/lib/auth-helpers'
+import { dayKey } from '@/lib/metrics/training'
+import { getUserTimeZone } from '@/lib/metrics/user-time'
 
 // GET - Fetch measurements
 export async function GET(req: NextRequest) {
@@ -12,6 +14,8 @@ export async function GET(req: NextRequest) {
     if (!userId) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 })
     }
+    // Dates are the person's own days (WRK-05).
+    const tz = await getUserTimeZone(userId)
 
     const user = await db
       .select({
@@ -53,7 +57,7 @@ export async function GET(req: NextRequest) {
     const byDay = new Map<string, number>()
     for (const row of entries) {
       if (!row.recordedAt) continue
-      const day = new Date(row.recordedAt).toISOString().split('T')[0]
+      const day = dayKey(new Date(row.recordedAt), tz)
       if (!byDay.has(day)) byDay.set(day, row.value)
     }
 

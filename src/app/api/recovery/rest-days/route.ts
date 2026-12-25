@@ -3,6 +3,9 @@ import { workoutSessions } from '@/db/schema'
 import { eq, gte, desc, and } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { verifySession } from '@/lib/auth-helpers'
+import { isCompletedSession } from '@/lib/workout-sessions'
+import { addDays, trainingDays } from '@/lib/metrics/training'
+import { userToday } from '@/lib/metrics/user-time'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,7 +27,7 @@ export async function GET(req: NextRequest) {
         duration: workoutSessions.duration,
       })
       .from(workoutSessions)
-      .where(and(eq(workoutSessions.userId, userId), gte(workoutSessions.completedAt, fourteenDaysAgo)))
+      .where(and(eq(workoutSessions.userId, userId), isCompletedSession, gte(workoutSessions.completedAt, fourteenDaysAgo)))
       .orderBy(desc(workoutSessions.completedAt))
 
     // Analyze workout patterns
@@ -32,24 +35,18 @@ export async function GET(req: NextRequest) {
     let consecutiveDays = 0
     let maxConsecutive = 0
 
-    const today = new Date()
+    // The last 14 days, in the person's own days (WRK-05).
+    const { tz, today } = await userToday(userId)
+    const days = trainingDays(recentSessions.map((s) => s.completedAt!), tz)
     for (let i = 13; i >= 0; i--) {
-      const checkDate = new Date(today)
-      checkDate.setDate(checkDate.getDate() - i)
-      const dateStr = checkDate.toISOString().split('T')[0]
-
-      const hasWorkout = recentSessions.some(
-        // The query only returns finished sessions (it filters on completed_at), so the time is set.
-        s => new Date(s.completedAt!).toISOString().split('T')[0] === dateStr
-      )
-
+      const dateStr = addDays(today, -i)
+      const hasWorkout = days.has(dateStr)
       if (hasWorkout) {
         consecutiveDays++
         maxConsecutive = Math.max(maxConsecutive, consecutiveDays)
       } else {
         consecutiveDays = 0
       }
-
       workoutsByDay[dateStr] = hasWorkout ? 1 : 0
     }
 
@@ -161,7 +158,7 @@ export async function GET(req: NextRequest) {
       },
       restDayActivities,
       deloadRecommendations,
-      nextRestDayDate: getNextRestDay(workoutsByDay),
+      nextRestDayDate: getNextRestDay(today),
       generalTips: [
         'Rest is when your body gets stronger - don\'t skip it',
         'Quality sleep is as important as training',
@@ -179,17 +176,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-function getNextRestDay(workoutsByDay: Record<string, number>): string {
-  const today = new Date()
-  for (let i = 1; i <= 7; i++) {
-    const checkDate = new Date(today)
-    checkDate.setDate(checkDate.getDate() + i)
-    const dateStr = checkDate.toISOString().split('T')[0]
-
-    // Return first day without a scheduled workout (or random recommendation)
-    if (!workoutsByDay[dateStr]) {
-      return dateStr
-    }
-  }
-  return new Date(today.getTime() + 3 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
+/** Future days have no workouts logged yet, so the next rest day is tomorrow, in the person's days. */
+function getNextRestDay(today: string): string {
+  return addDays(today, 1)
 }

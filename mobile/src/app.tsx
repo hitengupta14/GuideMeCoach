@@ -31,6 +31,12 @@ export default function App() {
     const init = async () => {
       if (token) {
         await registerForPushNotificationsAsync(user?.id);
+        try {
+          const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+          if (timezone) apiClient.updateTimezone(timezone).catch(() => {});
+        } catch {
+          // Intl without time zone support: the stored zone (India by default) is used.
+        }
       }
       unsubscribe = addNotificationResponseListener((response) => {
         const data: any = response.notification.request.content.data || {};

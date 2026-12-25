@@ -210,6 +210,8 @@ export const users = pgTable('users', {
   medicalConditions: jsonb('medical_conditions').$type<string[]>(),
   availableEquipment: jsonb('available_equipment').$type<string[]>(),
   timeAvailability: integer('time_availability'), // minutes per session
+  // IANA zone; days, weeks, streaks and reminder hours are the person's own (WRK-05).
+  timezone: text('timezone').default('Asia/Kolkata').notNull(),
   preferredLocation: text('preferred_location'), // 'home', 'gym', 'both'
   weakAreas: jsonb('weak_areas').$type<string[]>(),
   painAreas: jsonb('pain_areas').$type<string[]>(),
@@ -341,6 +343,8 @@ export const favoriteExercises = pgTable('favorite_exercises', {
 // Achievement Badges
 export const achievementBadges = pgTable('achievement_badges', {
   id: uuid('id').defaultRandom().primaryKey(),
+  // Stable key of the rule in src/lib/achievements/rules.ts (WRK-04). Null on rows from before it.
+  slug: text('slug').unique('achievement_badges_slug_unique'),
   name: text('name').notNull(), // 'Consistency Master', 'First Workout', 'Weight Loss Hero'
   description: text('description').notNull(),
   icon: text('icon').notNull(), // emoji or icon URL
@@ -698,6 +702,10 @@ export const notificationPreferences = pgTable('notification_preferences', {
   missedWorkoutNudges: boolean('missed_workout_nudges').default(true).notNull(),
   streakReinforcement: boolean('streak_reinforcement').default(true).notNull(),
   renewalReminders: boolean('renewal_reminders').default(true).notNull(),
+  // Local hour (0-23) for the daily reminder, and the local day the last one went out, so a
+  // reminder is sent once a day whatever the cron schedule (WRK-05).
+  reminderHour: integer('reminder_hour').default(18).notNull(),
+  lastReminderOn: text('last_reminder_on'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 })

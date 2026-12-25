@@ -6,6 +6,7 @@ import { Providers } from './providers'
 import { HeaderWrapper } from '@/components/HeaderWrapper'
 import { FooterWrapper } from '@/components/FooterWrapper'
 import { BottomNav } from '@/components/nav/BottomNav'
+import TimezoneSync from '@/components/TimezoneSync'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { THEME_BOOT_SCRIPT } from '@/components/ThemeProvider'
 
@@ -89,6 +90,7 @@ export default function RootLayout({
               </main>
               <FooterWrapper />
               <BottomNav />
+              <TimezoneSync />
             </div>
           </Providers>
         </ErrorBoundary>

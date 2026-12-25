@@ -2,6 +2,7 @@ import { db } from '@/db'
 import { workoutLogs } from '@/db/schema'
 import { eq, desc, gte, and } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
+import { logVolume } from '@/lib/metrics/training'
 import { verifySession } from '@/lib/auth-helpers'
 
 export async function POST(req: NextRequest) {
@@ -63,9 +64,10 @@ export async function POST(req: NextRequest) {
     const lastAvgReps = lastReps.length > 0 ? (lastReps.reduce((a, b) => a + b, 0) / lastReps.length).toFixed(1) : 0
     const repsGain = parseFloat(lastAvgReps as string) - parseFloat(firstAvgReps as string)
 
-    // Calculate volume (weight × reps × sets)
-    const firstVolume = (firstLog.weight || 0) * firstReps.length * (firstLog.completedSets || 1)
-    const lastVolume = (lastLog.weight || 0) * lastReps.length * (lastLog.completedSets || 1)
+    // Volume = weight × total reps logged (WRK-06). It used to multiply the weight by the number of
+    // rep entries and again by the sets, counting each set twice and ignoring the reps done.
+    const firstVolume = logVolume(firstLog)
+    const lastVolume = logVolume(lastLog)
     const volumeGain = lastVolume - firstVolume
 
     // Determine progression type
