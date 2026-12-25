@@ -55,7 +55,7 @@ test('while hidden, a person can still disconnect, and stored readings are kept'
     accessToken: encryptSecret('token'),
     isActive: true,
   })
-  await db.insert(wearableData).values({ userId: user.id, provider: 'apple-health', metricType: 'steps', value: 4000, recordedAt: new Date() })
+  await db.insert(wearableData).values({ userId: user.id, provider: 'apple-health', metricType: 'steps', value: '4000', recordedAt: new Date() })
 
   const res = await disconnect(await request('/api/v1/wearables/disconnect', { userId: user.id, body: { provider: 'apple-health' } }), noContext)
   assert.equal(res.status, 200)

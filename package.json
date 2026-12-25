@@ -24,7 +24,9 @@
     "db:add-videos": "node --import tsx src/db/add-videos-to-seed.ts",
     "admin:make": "node --import tsx scripts/make-admin.ts",
     "check:bundle": "node scripts/bundle-budget.mjs",
-    "check:large-account": "node scripts/perf-large-account.mjs"
+    "check:large-account": "node scripts/perf-large-account.mjs",
+    "check:load": "node scripts/load-test.mjs",
+    "drill:restore": "node scripts/drill-restore-rollback.mjs"
   },
   "dependencies": {
     "@headlessui/react": "^2.2.9",
