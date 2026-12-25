@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/db'
-import { chatMessages, chatConversations, users } from '@/db/schema'
+import { chatMessages, chatConversations } from '@/db/schema'
 import { eq, and, desc } from 'drizzle-orm'
 import { logger } from '@/lib/logger'
 import { generateStreamingChatResponse, getOpenAIModel, isOpenAIConfigured } from '@/lib/ai'
@@ -10,6 +10,10 @@ import { logAIUsage, releaseQuota, reserveQuota } from '@/lib/ai-quota'
 import { MAX_CHAT_MESSAGE_LENGTH } from '@/lib/chat-limits'
 import { getPremiumStatus } from '@/lib/entitlements'
 import { withApiTelemetry } from '@/lib/api-telemetry'
+import { checkRedFlags } from '@/lib/coach/red-flags'
+import { buildCoachContext } from '@/lib/coach/context'
+import { COACH_PROMPT_VERSION } from '@/lib/coach/prompt'
+import { EVENT_STREAM_HEADERS, logSafetyReply, safetyEventStream, saveExchange } from '@/lib/coach/chat'
 
 async function streamChat(request: NextRequest) {
   try {
@@ -62,25 +66,17 @@ async function streamChat(request: NextRequest) {
       return new Response('Conversation not found', { status: 404 })
     }
 
-    if (!isOpenAIConfigured()) {
-      return jsonError('The coach is not available right now. Please try again later.', 503)
+    // Warning signs get a fixed answer that points to care, before and instead of the model.
+    // It is free, works without a subscription or AI, and is saved like any answer (AI-11).
+    const flag = checkRedFlags(content)
+    if (flag) {
+      await saveExchange(conversationId, userId, content, flag.reply)
+      logSafetyReply(userId, flag, 'chat.stream')
+      return new Response(safetyEventStream(flag), { headers: EVENT_STREAM_HEADERS })
     }
 
-    // Get user profile for context
-    const [user] = await db
-      .select({
-        name: users.name,
-        experienceLevel: users.experienceLevel,
-        goals: users.goals,
-        medicalConditions: users.medicalConditions,
-        age: users.age,
-      })
-      .from(users)
-      .where(eq(users.id, userId))
-      .limit(1)
-
-    if (!user) {
-      return new Response('User not found', { status: 404 })
+    if (!isOpenAIConfigured()) {
+      return jsonError('The coach is not available right now. Please try again later.', 503)
     }
 
     const userIsPremium = premium.isPremium
@@ -127,23 +123,12 @@ async function streamChat(request: NextRequest) {
 
     let stream: ReadableStream
     try {
-      stream = await generateStreamingChatResponse(messages, {
-        name: user?.name || undefined,
-        experienceLevel: user?.experienceLevel || undefined,
-        goals: user?.goals || undefined,
-        medicalConditions: user?.medicalConditions || undefined,
-        age: user?.age || undefined,
-      }, {
+      // The person's own record (plan, recent workouts, health limits), as data for the coach.
+      const coachContext = await buildCoachContext(userId)
+      stream = await generateStreamingChatResponse(messages, coachContext, {
         // The question and answer are saved together once the answer is complete.
         onComplete: async (assistantContent: string) => {
-          await db.insert(chatMessages).values([
-            { conversationId, userId, role: 'user', content },
-            { conversationId, userId, role: 'assistant', content: assistantContent },
-          ])
-          await db
-            .update(chatConversations)
-            .set({ updatedAt: new Date() })
-            .where(eq(chatConversations.id, conversationId))
+          await saveExchange(conversationId, userId, content, assistantContent)
           await logAIUsage({
             userId,
             feature: 'chat',
@@ -180,15 +165,9 @@ async function streamChat(request: NextRequest) {
       return jsonError('The coach could not answer just now. Please try again.', 503)
     }
 
-    logger.info('Streaming response started', { conversationId, userId })
+    logger.info('Streaming response started', { conversationId, userId, prompt: COACH_PROMPT_VERSION })
 
-    return new Response(stream, {
-      headers: {
-        'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache',
-        'Connection': 'keep-alive',
-      },
-    })
+    return new Response(stream, { headers: EVENT_STREAM_HEADERS })
   } catch (error) {
     logger.error('Streaming error', error as Error)
     return jsonError('Failed to generate response', 500)

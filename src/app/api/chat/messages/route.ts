@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/db'
-import { chatMessages, users, chatConversations } from '@/db/schema'
+import { chatMessages, chatConversations } from '@/db/schema'
 import { eq, and, desc } from 'drizzle-orm'
 import { logger } from '@/lib/logger'
 import { chatRateLimiter } from '@/lib/rate-limit'
@@ -11,6 +11,10 @@ import { verifySession } from '@/lib/auth-helpers'
 import { hashAIRequest, getCachedAIResponse, cacheAIResponse } from '@/lib/ai-cache'
 import { getPremiumStatus } from '@/lib/entitlements'
 import { withApiTelemetry } from '@/lib/api-telemetry'
+import { checkRedFlags } from '@/lib/coach/red-flags'
+import { buildCoachContext } from '@/lib/coach/context'
+import { COACH_PROMPT_VERSION } from '@/lib/coach/prompt'
+import { logSafetyReply, saveExchange } from '@/lib/coach/chat'
 
 // Get messages in a conversation
 async function getMessages(request: NextRequest) {
@@ -113,21 +117,13 @@ async function addMessage(request: NextRequest) {
       return NextResponse.json({ error: 'Conversation not found' }, { status: 404 })
     }
 
-    // Get user profile for context
-    const [user] = await db
-      .select({
-        name: users.name,
-        experienceLevel: users.experienceLevel,
-        goals: users.goals,
-        medicalConditions: users.medicalConditions,
-        age: users.age,
-      })
-      .from(users)
-      .where(eq(users.id, userId))
-      .limit(1)
-
-    if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 })
+    // Warning signs get a fixed answer that points to care, before and instead of the model.
+    // It is free, works without a subscription or AI, and is saved like any answer (AI-11).
+    const flag = checkRedFlags(content)
+    if (flag) {
+      const saved = await saveExchange(conversationId, userId, content, flag.reply)
+      logSafetyReply(userId, flag, 'chat.messages')
+      return NextResponse.json({ ...saved, safety: flag.level }, { status: 201 })
     }
 
     if (!isOpenAIConfigured()) {
@@ -166,7 +162,12 @@ async function addMessage(request: NextRequest) {
     const conversationHistory = previousMessages.reverse()
 
     const startTime = Date.now()
+    // The person's own record (plan, recent workouts, health limits), as data for the coach.
+    const coachContext = await buildCoachContext(userId)
     const cacheKey = hashAIRequest('chat', {
+      prompt: COACH_PROMPT_VERSION,
+      // A changed record (a new workout, a pain entry) must not get yesterday's answer.
+      coachContext,
       userId,
       conversationId,
       userMessage: content,
@@ -176,8 +177,6 @@ async function addMessage(request: NextRequest) {
         .map((m) => `${m.role}:${m.content}`)
         .join('\n')
         .slice(0, 2000),
-      experienceLevel: user?.experienceLevel || 'unknown',
-      goals: user?.goals || [],
     })
 
     let aiResponseText = (await getCachedAIResponse(cacheKey, 24)) as string | null
@@ -187,13 +186,7 @@ async function addMessage(request: NextRequest) {
           ...conversationHistory.map((msg) => ({ role: msg.role as 'user' | 'assistant', content: msg.content })),
           { role: 'user' as const, content },
         ],
-        {
-          name: user?.name || undefined,
-          experienceLevel: user?.experienceLevel || undefined,
-          goals: user?.goals || undefined,
-          medicalConditions: user?.medicalConditions || undefined,
-          age: user?.age || undefined,
-        }
+        coachContext
       )
 
       if (!result.ok) {
@@ -214,7 +207,7 @@ async function addMessage(request: NextRequest) {
       }
 
       aiResponseText = result.text
-      await cacheAIResponse(cacheKey, 'chat', aiResponseText, { experienceLevel: user?.experienceLevel })
+      await cacheAIResponse(cacheKey, 'chat', aiResponseText, { prompt: COACH_PROMPT_VERSION })
       await logAIUsage({
         userId,
         feature: 'chat',
@@ -228,22 +221,9 @@ async function addMessage(request: NextRequest) {
     }
 
     // Saved only once there is a real answer, so a failed send leaves no orphan question behind.
-    const [userMessage] = await db
-      .insert(chatMessages)
-      .values({ conversationId, userId, role: 'user', content })
-      .returning()
-    const [assistantMessage] = await db
-      .insert(chatMessages)
-      .values({ conversationId, userId, role: 'assistant', content: aiResponseText })
-      .returning()
+    const { userMessage, assistantMessage } = await saveExchange(conversationId, userId, content, aiResponseText)
 
-    // Update conversation timestamp
-    await db
-      .update(chatConversations)
-      .set({ updatedAt: new Date() })
-      .where(eq(chatConversations.id, conversationId))
-
-    logger.info('Assistant message generated', { conversationId })
+    logger.info('Assistant message generated', { conversationId, prompt: COACH_PROMPT_VERSION })
 
     return NextResponse.json(
       {

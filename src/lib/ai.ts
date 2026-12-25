@@ -1,4 +1,5 @@
 import OpenAI from 'openai'
+import { buildCoachSystemPrompt } from '@/lib/coach/prompt'
 import { logger } from './logger'
 import type { z } from 'zod'
 import {
@@ -66,37 +67,27 @@ export function getOpenAIModel(): string {
   return process.env.OPENAI_MODEL || 'gpt-4o-mini'
 }
 
-/**
- * Fitness Coach System Prompt - Provides context and expertise
- */
-export function getFitnessCoachSystemPrompt(userContext?: {
+type CoachProfile = {
   name?: string
   experienceLevel?: string
   goals?: string[]
   medicalConditions?: string[]
   age?: number
-}): string {
-  const contextStr = userContext
-    ? `
-USER PROFILE:
-- Name: ${userContext.name || 'User'}
-- Experience: ${userContext.experienceLevel || 'Not specified'}
-- Goals: ${userContext.goals?.join(', ') || 'General fitness'}
-- Medical Conditions: ${userContext.medicalConditions?.length ? userContext.medicalConditions.join(', ') : 'None reported'}
-- Age: ${userContext.age || 'Not specified'}
-`
-    : ''
+}
 
-  return `You are an expert fitness coach and personal trainer.
-
-${contextStr}
-
-GUIDELINES:
-1) Safety first; avoid risky advice.
-2) Evidence-based and practical.
-3) Personalized to the user's experience/goals/limitations.
-4) Concise and actionable (2-4 short paragraphs, bullets when helpful).
-5) If pain/injury is mentioned, recommend consulting a clinician.`
+/**
+ * The coach's system prompt (versioned, in src/lib/coach/prompt.ts). Pass the record text from
+ * buildCoachContext, or a few profile fields for callers that have no fuller record.
+ */
+export function getFitnessCoachSystemPrompt(context?: CoachProfile | string): string {
+  if (typeof context === 'string' || !context) return buildCoachSystemPrompt(context)
+  const lines = [
+    context.experienceLevel && `- Experience: ${context.experienceLevel}`,
+    context.goals?.length && `- Goals: ${context.goals.join(', ')}`,
+    context.age && `- Age: ${context.age}`,
+    `- Health conditions they reported: ${context.medicalConditions?.filter((c) => c && c !== 'none').join(', ') || 'none'}`,
+  ].filter(Boolean)
+  return buildCoachSystemPrompt(lines.join('\n'))
 }
 
 /**
@@ -105,13 +96,7 @@ GUIDELINES:
  */
 export async function generateChatResponse(
   messages: { role: 'user' | 'assistant' | 'system'; content: string }[],
-  userContext?: {
-    name?: string
-    experienceLevel?: string
-    goals?: string[]
-    medicalConditions?: string[]
-    age?: number
-  }
+  userContext?: CoachProfile | string
 ): Promise<ChatResult> {
   if (!isOpenAIConfigured()) return { ok: false, reason: 'not_configured' }
 
@@ -150,13 +135,7 @@ export async function generateChatResponse(
  */
 export async function generateStreamingChatResponse(
   messages: { role: 'user' | 'assistant' | 'system'; content: string }[],
-  userContext?: {
-    name?: string
-    experienceLevel?: string
-    goals?: string[]
-    medicalConditions?: string[]
-    age?: number
-  },
+  userContext?: CoachProfile | string,
   options?: StreamOptions
 ): Promise<ReadableStream> {
   if (!isOpenAIConfigured()) {
@@ -1053,18 +1032,10 @@ export async function streamFormConsultation(
     throw new Error('OpenAI not configured')
   }
 
-  const systemPrompt = `You are an expert strength & conditioning coach providing real-time form coaching for the exercise: ${context.exerciseName}.
+  // The same safety rules as the coach, then the form-coaching task.
+  const systemPrompt = `${buildCoachSystemPrompt(`- Experience: ${context.userExperienceLevel}`)}
 
-Your role:
-1. Ask clarifying questions about their form
-2. Provide specific, actionable corrections
-3. Offer cues they can use during the exercise
-4. Warn about potential injury risks
-5. Suggest progressions when appropriate
-
-User experience level: ${context.userExperienceLevel}
-
-Be conversational, encouraging, and specific. Focus on what THEY specifically describe, not generic advice.`
+THIS CHAT: form coaching for ${context.exerciseName}. Ask about what they feel and see, give specific corrections and simple cues, point out movements that put joints at risk, and suggest an easier variation if form breaks down. Focus on what they describe, not generic advice. If they describe pain during the movement, tell them to stop it and get it assessed rather than coaching through it.`
 
   const stream = await openai.chat.completions.create({
     model: getOpenAIModel(),

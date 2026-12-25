@@ -11,6 +11,8 @@ import { logAIUsage, releaseQuota, reserveQuota } from '@/lib/ai-quota'
 import { MAX_CHAT_MESSAGE_LENGTH } from '@/lib/chat-limits'
 import { getPremiumStatus } from '@/lib/entitlements'
 import { withApiTelemetry } from '@/lib/api-telemetry'
+import { checkRedFlags } from '@/lib/coach/red-flags'
+import { EVENT_STREAM_HEADERS, logSafetyReply, safetyEventStream } from '@/lib/coach/chat'
 
 const consultationSchema = z.object({
   exerciseName: z.string().trim().min(1).max(120),
@@ -47,6 +49,15 @@ async function streamConsultation(request: NextRequest) {
       )
     }
     const { exerciseName, messages } = parsed.data
+
+    // Warning signs in the latest message get a fixed answer pointing to care, free and without
+    // the model (AI-11).
+    const latest = [...messages].reverse().find((m) => m.role === 'user')
+    const flag = latest ? checkRedFlags(latest.content) : null
+    if (flag) {
+      logSafetyReply(userId, flag, 'form-consultation')
+      return new NextResponse(safetyEventStream(flag), { headers: EVENT_STREAM_HEADERS })
+    }
 
     // Get user profile
     const [user] = await db
@@ -104,13 +115,7 @@ async function streamConsultation(request: NextRequest) {
 
     logger.info('Form consultation stream started', { userId, exerciseName })
 
-    return new NextResponse(stream, {
-      headers: {
-        'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache',
-        'Connection': 'keep-alive',
-      },
-    })
+    return new NextResponse(stream, { headers: EVENT_STREAM_HEADERS })
   } catch (error) {
     logger.error('Form consultation stream error', error as Error)
     return NextResponse.json({ error: 'Failed to start consultation' }, { status: 500 })
