@@ -140,7 +140,7 @@ function UnifiedPlannerContent() {
             className={`p-4 rounded-lg border-2 transition-all ${
               mode === 'ai'
                 ? 'border-action-fill bg-action-fill/10'
-                : 'border-line bg-raised opacity-60'
+                : 'border-line bg-raised'
             }`}
           >
             <h2 className="font-semibold text-fg mb-1">
@@ -155,7 +155,7 @@ function UnifiedPlannerContent() {
             className={`p-4 rounded-lg border-2 transition-all ${
               mode === 'custom'
                 ? 'border-action-fill bg-action-fill/10'
-                : 'border-line bg-raised opacity-60'
+                : 'border-line bg-raised'
             }`}
           >
             <h2 className="font-semibold text-fg mb-1">Custom Planner</h2>

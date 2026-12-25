@@ -3,7 +3,7 @@
 import toast from 'react-hot-toast'
 import { useState } from 'react'
 import Link from 'next/link'
-import ReactMarkdown from 'react-markdown'
+import { Markdown } from '@/components/Markdown'
 import { useRouter } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
 import { csrfFetch } from '@/lib/csrf-client'
@@ -167,10 +167,11 @@ export default function AIPlannerForm() {
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Goal Selection */}
           <div>
-            <label className="block text-sm font-medium text-fg mb-2">
+            <label htmlFor="planner-goal" className="block text-sm font-medium text-fg mb-2">
               Primary Goal
             </label>
             <select
+              id="planner-goal"
               value={formData.goal}
               onChange={(e) => setFormData({ ...formData, goal: e.target.value })}
               className="w-full px-4 py-2 border border-line rounded-lg bg-surface text-fg placeholder:text-muted"
@@ -206,10 +207,11 @@ export default function AIPlannerForm() {
 
           {/* Days Per Week */}
           <div>
-            <label className="block text-sm font-medium text-fg mb-2">
+            <label htmlFor="planner-days" className="block text-sm font-medium text-fg mb-2">
               Days Per Week: {formData.daysPerWeek}
             </label>
             <input
+              id="planner-days"
               type="range"
               min="1"
               max="7"
@@ -225,10 +227,11 @@ export default function AIPlannerForm() {
 
           {/* Session Duration */}
           <div>
-            <label className="block text-sm font-medium text-fg mb-2">
+            <label htmlFor="planner-duration" className="block text-sm font-medium text-fg mb-2">
               Session Duration: {formData.duration} minutes
             </label>
             <input
+              id="planner-duration"
               type="range"
               min="20"
               max="120"
@@ -395,7 +398,7 @@ export default function AIPlannerForm() {
               <div className="mt-6 p-4 bg-info/10 border border-info/40 rounded-lg">
                 <h3 className="font-semibold text-info mb-2">Progression Strategy</h3>
                 <div className="prose prose-sm max-w-none text-info">
-                  <ReactMarkdown>{planMeta.progressionStrategy}</ReactMarkdown>
+                  <Markdown>{planMeta.progressionStrategy}</Markdown>
                 </div>
               </div>
             )}

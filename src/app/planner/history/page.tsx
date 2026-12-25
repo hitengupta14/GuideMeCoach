@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useSession } from '@/hooks/useSession'
-import ReactMarkdown from 'react-markdown'
+import { Markdown } from '@/components/Markdown'
 import PlanHistoryComponent from '@/components/PlanHistoryComponent'
 
 export default function PlanHistoryPage() {

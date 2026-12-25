@@ -1,18 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Bar } from 'react-chartjs-2'
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend,
-} from 'chart.js'
-
-ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend)
+import { Bar } from '@/components/charts'
 
 export default function WorkoutAnalytics() {
   const [data, setData] = useState<any>(null)

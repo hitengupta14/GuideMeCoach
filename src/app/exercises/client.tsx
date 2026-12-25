@@ -6,8 +6,8 @@ import { Exercise } from '@/db/schema'
 import { ExerciseCard } from '@/components/ExerciseCard'
 import { FilterSidebar } from '@/components/FilterSidebar'
 import { LoadingSkeleton, ErrorState, EmptyState } from '@/components/LoadingStates'
-import { Dialog, Transition } from '@headlessui/react'
-import { Search, SlidersHorizontal, X } from 'lucide-react'
+import { Button, Dialog } from '@/components/ui'
+import { Search, SlidersHorizontal } from 'lucide-react'
 
 async function fetchExercises(filters: Record<string, string | null>, search: string, page: number, limit: number) {
   const params = new URLSearchParams()
@@ -226,76 +226,34 @@ export default function ExercisesClientPage(props: { initialData?: ExercisesResp
         </div>
       </div>
 
-      {/* Mobile Filters Modal */}
-      <Transition appear show={filtersOpen} as={Fragment}>
-        <Dialog as="div" className="relative z-50 lg:hidden" onClose={setFiltersOpen}>
-          <Transition.Child
-            as={Fragment}
-            enter="ease-out duration-200"
-            enterFrom="opacity-0"
-            enterTo="opacity-100"
-            leave="ease-in duration-150"
-            leaveFrom="opacity-100"
-            leaveTo="opacity-0"
-          >
-            <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" />
-          </Transition.Child>
-
-          <div className="fixed inset-0 overflow-y-auto">
-            <div className="min-h-full flex items-end sm:items-center justify-center p-4">
-              <Transition.Child
-                as={Fragment}
-                enter="ease-out duration-200"
-                enterFrom="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-                enterTo="opacity-100 translate-y-0 sm:scale-100"
-                leave="ease-in duration-150"
-                leaveFrom="opacity-100 translate-y-0 sm:scale-100"
-                leaveTo="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-              >
-                <Dialog.Panel className="w-full max-w-md rounded-2xl bg-surface shadow-xl border border-line p-5">
-                  <div className="flex items-center justify-between mb-4">
-                    <Dialog.Title className="text-lg font-bold text-fg">
-                      Filters
-                    </Dialog.Title>
-                    <button
-                      type="button"
-                      onClick={() => setFiltersOpen(false)}
-                      className="p-2 rounded-lg hover:bg-line transition"
-                      aria-label="Close filters"
-                    >
-                      <X className="h-5 w-5 text-fg" aria-hidden="true" />
-                    </button>
-                  </div>
-
-                  <FilterSidebar
-                    filters={filters as any}
-                    onFilterChange={handleFilterChange}
-                    sticky={false}
-                    className="shadow-none border-0 p-0"
-                  />
-
-                  {hasActiveFilters && (
-                    <div className="mt-4">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          handleFilterChange('category', null)
-                          handleFilterChange('difficulty', null)
-                          handleFilterChange('equipment', null)
-                          handleFilterChange('location', null)
-                        }}
-                        className="w-full px-4 py-2 text-sm text-action border border-line rounded-lg hover:bg-action-fill/10 transition"
-                      >
-                        Clear all
-                      </button>
-                    </div>
-                  )}
-                </Dialog.Panel>
-              </Transition.Child>
-            </div>
-          </div>
-        </Dialog>
-      </Transition>
+      {/* Mobile filters, in the shared dialog (focus trap, Escape, loads when first opened). */}
+      <Dialog
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title="Filters"
+        footer={
+          hasActiveFilters ? (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                handleFilterChange('category', null)
+                handleFilterChange('difficulty', null)
+                handleFilterChange('equipment', null)
+                handleFilterChange('location', null)
+              }}
+            >
+              Clear all
+            </Button>
+          ) : undefined
+        }
+      >
+        <FilterSidebar
+          filters={filters as any}
+          onFilterChange={handleFilterChange}
+          sticky={false}
+          className="shadow-none border-0 p-0"
+        />
+      </Dialog>
     </div>
   )
 }

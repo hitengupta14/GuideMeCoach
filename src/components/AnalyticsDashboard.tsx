@@ -1,18 +1,7 @@
 'use client'
 
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  BarElement,
-  Tooltip,
-  Legend,
-  Filler,
-} from 'chart.js'
-import { Line, Bar } from 'react-chartjs-2'
+import { Line, Bar } from '@/components/charts'
 import toast from 'react-hot-toast'
 import {
   useMeasurements,
@@ -27,7 +16,6 @@ import {
 import { useChartTheme } from '@/lib/hooks/useChartTheme'
 import { Button, ButtonLink, EmptyState, ErrorState, Field, Panel, Skeleton, StatusPill, TextInput } from '@/components/ui'
 
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Tooltip, Legend, Filler)
 
 type QueryLike = { isPending: boolean; isError: boolean; isFetching: boolean; refetch: () => unknown }
 

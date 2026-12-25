@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import ReactMarkdown from 'react-markdown'
+import { Markdown } from '@/components/Markdown'
 import { useQueryClient } from '@tanstack/react-query'
 import { csrfFetch } from '@/lib/csrf-client'
 import { AI_QUOTAS_KEY } from '@/hooks/useAIQuota'
@@ -208,7 +208,7 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
             disabled={loading}
             className="p-6 border-2 border-action-fill/40 rounded-lg hover:bg-action-fill/10 hover:border-action-fill transition-colors disabled:opacity-50"
           >
-            <h3 className="font-bold text-fg mb-2">Exercise Form</h3>
+            <span className="mb-2 block font-bold text-fg">Exercise Form</span>
             <p className="text-sm text-muted">Get guidance on proper technique and form for any exercise</p>
           </button>
 
@@ -217,7 +217,7 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
             disabled={loading}
             className="p-6 border-2 border-success/50 rounded-lg hover:bg-success/10 hover:border-success/50 transition-colors disabled:opacity-50"
           >
-            <h3 className="font-bold text-fg mb-2">Alternative Exercises</h3>
+            <span className="mb-2 block font-bold text-fg">Alternative Exercises</span>
             <p className="text-sm text-muted">Find substitutes based on equipment, ability, or preference</p>
           </button>
 
@@ -226,7 +226,7 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
             disabled={loading}
             className="p-6 border-2 border-danger/50 rounded-lg hover:bg-danger/10 hover:border-danger/50 transition-colors disabled:opacity-50"
           >
-            <h3 className="font-bold text-fg mb-2">Safety & Injuries</h3>
+            <span className="mb-2 block font-bold text-fg">Safety & Injuries</span>
             <p className="text-sm text-muted">Learn about injury prevention and pain management</p>
           </button>
 
@@ -235,7 +235,7 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
             disabled={loading}
             className="p-6 border-2 border-info/40 rounded-lg hover:bg-info/10 hover:border-info/40 transition-colors disabled:opacity-50"
           >
-            <h3 className="font-bold text-fg mb-2">General Questions</h3>
+            <span className="mb-2 block font-bold text-fg">General Questions</span>
             <p className="text-sm text-muted">Ask about fitness principles, progression, and motivation</p>
           </button>
         </div>
@@ -296,7 +296,7 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
               >
                 {message.role === 'assistant' ? (
                   <div className="prose prose-sm max-w-none prose-headings:mt-3 prose-headings:mb-2 prose-p:my-2">
-                    <ReactMarkdown>{message.content}</ReactMarkdown>
+                    <Markdown>{message.content}</Markdown>
                   </div>
                 ) : (
                   <p className="whitespace-pre-wrap text-sm">{message.content}</p>
@@ -310,7 +310,7 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
           <div className="flex justify-start">
             <div className="bg-raised text-fg px-4 py-3 rounded-lg rounded-bl-none max-w-xs lg:max-w-md">
               <div className="prose prose-sm max-w-none prose-headings:mt-3 prose-headings:mb-2 prose-p:my-2">
-                <ReactMarkdown>{streamingMessage}</ReactMarkdown>
+                <Markdown>{streamingMessage}</Markdown>
               </div>
             </div>
           </div>
