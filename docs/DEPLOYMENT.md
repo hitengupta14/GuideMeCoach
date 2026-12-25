@@ -113,6 +113,19 @@ Behaviour that changed:
 - `apiRateLimit` is no longer a setting. Stored copies drop it the next time settings are read or saved.
 - Maintenance mode (Admin → Settings) takes effect within 30 seconds. Admins keep full access.
 
+## Stage 8 (migration 0013)
+
+Take a fresh `npm run db:backup` first. Start-up applies the migration.
+
+- `0013_stage8_indexes` creates 28 indexes, each only if it is missing. It changes no data. The line to undo it is at the top of the file. On large tables, creating an index briefly blocks writes to that table; production tables are small today.
+
+Behaviour that changed:
+
+- `GET /api/workouts/sessions` and `GET /api/chat/messages` return at most the newest 50. Older phone builds that expect every row see only the newest 50. Add `?paged=1` for `{ items, hasMore, nextCursor }` and `?cursor=` for the next page.
+- `GET /api/analytics/workout-history` caps `limit` at 50.
+- `GET /api/admin/subscriptions` takes `q`, `page` and `pageSize`, and adds `data.pagination`.
+- The root layout reads the session cookie, so pages are rendered per request. Expect one small account query on each full page load.
+
 ## Account deletion
 
 Deleting an account (by the person, or by an admin) removes workouts, plans, pain, soreness, measurements, medical history, chat, AI usage, favourites, achievements, wearable data, videos, push tokens and sessions, and anonymises the user row. These are kept:

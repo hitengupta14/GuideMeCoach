@@ -476,6 +476,56 @@ Known gaps:
 
 **Exit:** budgets in [PERFORMANCE_AUDIT.md](PERFORMANCE_AUDIT.md) are met with a large test account.
 
+### Stage 8 status (25 December 2026, done; committed locally, not deployed)
+
+Exit result: five of the six budgets are met with a large account. The first-load JavaScript target of 130 KB is not met. It is not reachable on Next.js 16 with React 19, whose runtime alone is about 120 KB. The budgets it stood for (paint and layout shift on a slow phone) are met. Details are in [PERFORMANCE_AUDIT.md](PERFORMANCE_AUDIT.md#stage-8-results).
+
+Done:
+
+- **DB-06 indexes in the schema.** 28 indexes are declared in `src/db/schema.ts` and `schema-mobile.ts`, and created by migration `0013_stage8_indexes` (create-if-missing only). The old `drizzle/0006` script is marked superseded; production had none of its indexes.
+- **PERF-01 queries.**
+  - Workout history is one query, including each workout's exercise count.
+  - Volume loads muscle links only for the exercises in the person's sets, not the whole catalogue.
+- **PERF-02 pages of 50.** `src/lib/pagination.ts` caps lists at 50 and pages by (time, id), so rows sharing a timestamp are never skipped or repeated.
+  - Workout sessions and chat messages return the newest 50. With `?paged=1` they return `{ items, hasMore, nextCursor }`; without it, the same array as before.
+  - The phone's workout history scrolls in pages; chat on web and phone has "Show earlier messages".
+  - Admin → Premium searches and pages on the server (`src/lib/premium-people.ts`).
+- **PERF-03 shared cache.** AI allowances use one React Query entry, refreshed after a chat answer, a generated plan or a payment.
+- **PERF-04 lighter, ready pages.**
+  - Charts, Markdown, the account menu and the dialog library load when needed. First-load JavaScript fell from 224–283 KB to 175–188 KB. `npm run check:bundle` fails if a core page passes 200 KB.
+  - The root layout seeds the session and Premium status into the client cache (`src/lib/session-user.ts`), so the header, tabs and Premium gates render with the page.
+  - Pricing, Today and Settings arrive with their main data (`src/components/Prefetched.tsx`).
+  - The main area is at least one screen tall, so the footer no longer jumps away when a page fills in.
+
+Checked:
+
+- 183 of 183 tests. Among them:
+  - 120 sessions paged with shared timestamps;
+  - 120 chat messages read back to the start;
+  - Premium search and paging;
+  - the history count and cap;
+  - query plans that use the new indexes.
+- Web and phone type checks, lint (no errors) and a production build.
+- `npm run check:large-account` on a local copy: 1,000 workouts, 24,000 sets, 2,000 chat messages and 400 weigh-ins. Every main API answered in under 30 ms (median of 15), and every list returned 50 items or fewer.
+- In the browser, on a phone profile (4× slower CPU, 150 ms round trip, 1.6 Mbps), with the same large account: the nine core pages were measured signed in, as Premium and signed out.
+  - All painted in under 1.2 s, with layout shift 0.000.
+  - The slowest real click took 128 ms.
+  - There were no axe findings after the fixes.
+  - Before the fixes, Workouts and Progress shifted by 0.9, and five pages painted at 3.0–4.5 s.
+- Sign-in from a signed-out page lands on Today signed in. Sign-out lands on the home page, signed out.
+
+Not checked:
+
+- Real phones and real networks. The phone profile is an emulation on a laptop.
+- Production database latency. Times were measured against a local database; production adds the network to Supabase.
+- Real-user Web Vitals. There is no field measurement yet.
+
+Known gaps:
+
+- **First-load JavaScript is 175–188 KB against a 130 KB target.** Getting lower would mean moving core pages from client components to server components, which is a larger change than this stage.
+- Pages that read the session are now rendered per request rather than served as static files. The cost is one indexed account lookup and one Premium lookup on each full page load, not on in-app navigation.
+- Settings arrives ready only once the person has saved notification choices. Before that, the page fetches them, as before.
+
 ## Stage 9: Production readiness
 
 **Goal:** release with confidence.

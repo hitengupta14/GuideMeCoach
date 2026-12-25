@@ -49,6 +49,23 @@ Real-user Web Vitals, cold starts, production database latency, load with many u
 
 The weight-logging screen matters most: test it on a mid-range Android phone with a poor connection.
 
+### Stage 8 results
+
+Measured on 25 December 2026, with a local production build and an account holding 1,000 workouts, 24,000 sets, 2,000 chat messages and 400 weigh-ins. Pages were loaded in Chrome with a phone profile: 390 px wide, 4× slower CPU, 150 ms round trip, 1.6 Mbps down. These are lab numbers, not 75th-percentile field data.
+
+| Measure | Target | Result | Met |
+|---|---|---|---|
+| Largest Contentful Paint | 2.5 s or less | 0.82–1.16 s on all nine core pages, signed in, Premium and signed out | Yes |
+| Interaction to Next Paint | 200 ms or less | Slowest real click 128 ms (opening exercise filters) | Yes |
+| Layout shift | 0.1 or less | 0.000 on every core page | Yes |
+| First-load JavaScript, core pages | 130 KB or less | 175–188 KB gzip (was 224–283 KB) | **No** |
+| Set saved, visible to user | Immediately | The set shows as saving at once and is queued if offline | Yes |
+| List responses | 50 items or fewer | 50 or fewer for every list; the weight chart is a series of up to 180 daily points | Yes |
+
+The JavaScript target is not reachable on Next.js 16 with React 19: React DOM and the Next.js runtime alone are about 120 KB compressed. `npm run check:bundle` enforces 200 KB as a guard against growth and reports the 130 KB target. `npm run check:large-account` repeats the API timing against a local database.
+
+The weight-logging screen was measured on the phone profile only. It still needs a real mid-range Android phone on a poor connection (Stage 9).
+
 ## Findings
 
 UX-08 in [UX_UI_AUDIT.md](UX_UI_AUDIT.md) covers the exercise picker, and DB-06 in [DATABASE_AUDIT.md](DATABASE_AUDIT.md) covers indexes.
