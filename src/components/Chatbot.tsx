@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Markdown } from '@/components/Markdown'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { csrfFetch } from '@/lib/csrf-client'
 import { AI_QUOTAS_KEY } from '@/hooks/useAIQuota'
 import { MAX_CHAT_MESSAGE_LENGTH } from '@/lib/chat-limits'
@@ -13,6 +13,20 @@ interface Message {
   content: string
   createdAt: string
   streaming?: boolean
+}
+
+interface ConversationSummary {
+  id: string
+  topic: string | null
+  title: string | null
+  updatedAt: string | null
+}
+
+const TOPIC_NAMES: Record<string, string> = {
+  exercise_form: 'Exercise form',
+  alternative_exercises: 'Alternative exercises',
+  safety: 'Safety and injuries',
+  general: 'General questions',
 }
 
 interface ChatbotProps {
@@ -29,7 +43,7 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
   const [isStreaming, setIsStreaming] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
   const queryClient = useQueryClient()
-  const messagesEndRef = useRef<HTMLDivElement>(null)
+  const messagesRef = useRef<HTMLDivElement>(null)
   // Messages load 50 at a time; earlier ones are added above on request (PERF-02).
   const [earlierCursor, setEarlierCursor] = useState<string | null>(null)
   const [loadingEarlier, setLoadingEarlier] = useState(false)
@@ -37,8 +51,22 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
   // Keep the newest message in view (not when earlier ones are added above).
   const lastMessageId = messages[messages.length - 1]?.id
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    // Scroll the message list itself: scrollIntoView would also move the page under the header.
+    const list = messagesRef.current
+    if (list) list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' })
   }, [lastMessageId, streamingMessage])
+
+  // Earlier conversations, newest first, so leaving the page never loses one.
+  const recent = useQuery({
+    queryKey: ['chat-conversations'],
+    enabled: !conversationId,
+    queryFn: async () => {
+      const res = await fetch('/api/chat/conversations', { credentials: 'include' })
+      if (!res.ok) throw new Error('Conversations unavailable')
+      const list = (await res.json()) as ConversationSummary[]
+      return Array.isArray(list) ? list.slice(0, 5) : []
+    },
+  })
 
   const fetchMessages = useCallback(async (conversationIdOverride?: string) => {
     const cid = conversationIdOverride ?? conversationId
@@ -202,6 +230,36 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
 	      <div className="max-w-2xl mx-auto p-6 bg-surface rounded-lg shadow-lg">
         <h1 className="text-2xl font-bold text-fg mb-6">Ask your fitness coach</h1>
 
+        {recent.data && recent.data.length > 0 && (
+          <div className="mb-8">
+            <h2 className="mb-3 text-lg font-semibold text-fg">Recent conversations</h2>
+            <ul className="space-y-2">
+              {recent.data.map((c) => (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTopic(c.topic)
+                      setConversationId(c.id)
+                    }}
+                    className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border border-line px-4 py-3 text-left hover:bg-raised"
+                  >
+                    <span className="min-w-0 truncate font-semibold text-fg">
+                      {(c.topic && TOPIC_NAMES[c.topic]) || c.title || 'Conversation'}
+                    </span>
+                    {c.updatedAt && (
+                      <span className="shrink-0 text-sm text-muted">
+                        {new Date(c.updatedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <h2 className="mt-8 mb-3 text-lg font-semibold text-fg">Start a new conversation</h2>
+          </div>
+        )}
+
         <div className="grid md:grid-cols-2 gap-4">
           <button
             onClick={() => startConversation('exercise_form')}
@@ -245,7 +303,9 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
 
   // Chat view
   return (
-    <div className="max-w-2xl mx-auto h-screen flex flex-col bg-surface rounded-lg shadow-lg">
+    // Fits between the header, the section tabs and (on phones) the bottom bar, so the box to type
+    // in stays on screen and only the messages scroll.
+    <div className="max-w-2xl mx-auto flex h-[calc(100svh-13.5rem)] min-h-[20rem] lg:h-[calc(100svh-10rem)] flex-col bg-surface rounded-lg shadow-lg">
       {/* Header */}
       <div className="p-6 border-b border-line flex justify-between items-center">
         <h1 className="text-2xl font-bold text-fg">Fitness coach</h1>
@@ -255,6 +315,7 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
             setTopic(null)
             setMessages([])
             setEarlierCursor(null)
+            void queryClient.invalidateQueries({ queryKey: ['chat-conversations'] })
           }}
           className="px-4 py-2 text-sm bg-raised hover:bg-line rounded-lg transition-colors"
         >
@@ -263,7 +324,7 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-6 space-y-4">
+      <div ref={messagesRef} className="flex-1 overflow-y-auto p-6 space-y-4">
         {messages.length === 0 ? (
           <div className="text-center text-muted py-8">
             <p>Ask me anything about fitness, form, or training!</p>
@@ -326,7 +387,6 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
             </div>
           </div>
         )}
-        <div ref={messagesEndRef} />
       </div>
 
       {/* Input */}

@@ -28,17 +28,22 @@ const rateLimitStore = new Map<string, RateLimitState>()
  * @param windowMs - Time window in milliseconds
  * @param maxRequests - Maximum requests allowed in the window
  * @param keyGenerator - Function to generate cache key (default: IP address)
+ * @param name - Keeps this limiter's counts apart from others keyed on the same person or address.
+ *   Without it, the hourly AI limit and the per-minute chat limit shared one row, so ten AI actions
+ *   in an hour blocked chat for the rest of that hour.
  */
 export function createRateLimiter(
   windowMs = 60 * 1000, // 1 minute
   maxRequests = 30,
-  keyGenerator?: (request: Request) => string | Promise<string>
+  keyGenerator?: (request: Request) => string | Promise<string>,
+  name?: string
 ) {
   return async (request: Request) => {
     // Generate cache key
-    const key = keyGenerator
+    const base = keyGenerator
       ? await keyGenerator(request)
       : getClientIp(request) + ':' + new URL(request.url).pathname
+    const key = name ? `${name}:${base}` : base
 
     const nowMs = Date.now()
     const nextResetAt = new Date(nowMs + windowMs)
@@ -149,7 +154,8 @@ export const apiRateLimiter = createRateLimiter(
 export const aiRateLimiter = createRateLimiter(
   60 * 60 * 1000, // 1 hour
   20, // 20 AI requests per hour per user
-  async (request) => (await getVerifiedUserId(request)) || getClientIp(request)
+  async (request) => (await getVerifiedUserId(request)) || getClientIp(request),
+  'ai'
 )
 
 /**
@@ -158,7 +164,8 @@ export const aiRateLimiter = createRateLimiter(
 export const chatRateLimiter = createRateLimiter(
   60 * 1000, // 1 minute
   10, // 10 messages per minute
-  async (request) => (await getVerifiedUserId(request)) || getClientIp(request)
+  async (request) => (await getVerifiedUserId(request)) || getClientIp(request),
+  'chat'
 )
 
 /**

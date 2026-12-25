@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import { chatConversations, chatMessages } from '@/db/schema'
 import { logger } from '@/lib/logger'
@@ -6,11 +6,15 @@ import type { RedFlag } from './red-flags'
 
 /** Saves a question and its answer together, so a failed send never leaves half an exchange. */
 export async function saveExchange(conversationId: string, userId: string, question: string, answer: string) {
+  // One statement gives both rows the same default time, and messages are read in (time, id)
+  // order, so the answer could come before the question. The answer is stamped a moment later.
+  // The database sets both times: Drizzle 0.29 sends a Date to a timestamptz column without its
+  // milliseconds, which would erase a gap this small.
   const [userMessage, assistantMessage] = await db
     .insert(chatMessages)
     .values([
-      { conversationId, userId, role: 'user', content: question },
-      { conversationId, userId, role: 'assistant', content: answer },
+      { conversationId, userId, role: 'user', content: question, createdAt: sql`now()` },
+      { conversationId, userId, role: 'assistant', content: answer, createdAt: sql`now() + interval '1 millisecond'` },
     ])
     .returning()
   await db.update(chatConversations).set({ updatedAt: new Date() }).where(eq(chatConversations.id, conversationId))

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/db'
 import { chatConversations, chatMessages } from '@/db/schema'
-import { eq } from 'drizzle-orm'
+import { eq, desc } from 'drizzle-orm'
 import { logger } from '@/lib/logger'
 import { verifySession } from '@/lib/auth-helpers'
 
@@ -95,7 +95,8 @@ export async function GET(request: NextRequest) {
       .select()
       .from(chatConversations)
       .where(eq(chatConversations.userId, userId))
-      .orderBy(chatConversations.updatedAt)
+      // Newest first: the web and phone lists show the latest conversation at the top.
+      .orderBy(desc(chatConversations.updatedAt))
 
     return NextResponse.json(conversations)
   } catch (error: any) {

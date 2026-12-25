@@ -42,7 +42,7 @@ export default function ChatPage() {
           onClose={() => setShowUpgradeModal(false)}
           feature="chat"
         />
-        <div className="min-h-screen p-4">
+        <div className="p-4">
           <Chatbot />
         </div>
       </>
