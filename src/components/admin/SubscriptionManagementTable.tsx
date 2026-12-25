@@ -166,7 +166,7 @@ export default function SubscriptionManagementTable({ users }: Props) {
                       ) : (
                         <>
                           <div className="w-2 h-2 bg-green-500 rounded-full" aria-hidden="true" />
-                          <span className="text-sm font-medium text-green-600 dark:text-green-400">
+                          <span className="text-sm font-medium text-green-800 dark:text-green-300">
                             {user.source === 'admin_grant' ? 'Free grant' : 'Paid pass'}
                           </span>
                         </>
@@ -189,7 +189,7 @@ export default function SubscriptionManagementTable({ users }: Props) {
                   </td>
                   <td className="px-6 py-4">
                     {user.status === 'active' ? (
-                      <span className="inline-flex items-center gap-1 text-xs text-green-600 dark:text-green-400">
+                      <span className="inline-flex items-center gap-1 text-xs text-green-800 dark:text-green-300">
                         <CheckCircleIcon className="w-4 h-4" />
                         Active
                       </span>

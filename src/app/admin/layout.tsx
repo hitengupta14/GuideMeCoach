@@ -1,7 +1,6 @@
 import { redirect } from 'next/navigation'
 import { getCurrentUser } from '@/lib/get-current-user'
-import AdminSidebar from '@/components/admin/AdminSidebar'
-import AdminHeader from '@/components/admin/AdminHeader'
+import AdminFrame from '@/components/admin/AdminFrame'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -21,15 +20,5 @@ export default async function AdminLayout({
     redirect('/today?error=not_admin')
   }
 
-  return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-      <AdminHeader user={user} />
-      <div className="flex">
-        <AdminSidebar role={user.adminRole as any} />
-        <div className="flex-1 p-8 ml-64">
-          {children}
-        </div>
-      </div>
-    </div>
-  )
+  return <AdminFrame user={user}>{children}</AdminFrame>
 }

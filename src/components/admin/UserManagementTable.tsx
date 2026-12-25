@@ -141,6 +141,7 @@ export default function UserManagementTable({
           <div className="flex items-center gap-2">
             <FunnelIcon className="w-5 h-5 text-gray-400" />
             <select
+              aria-label="Show users"
               value={selectedFilter}
               onChange={(e) => handleFilterChange(e.target.value)}
               className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"

@@ -80,7 +80,7 @@ export default function WorkoutAnalytics() {
         Workout Activity (7 Days)
       </h3>
       <div className="h-64">
-        {data && <Bar data={data} options={options} />}
+        {data && <Bar data={data} options={options} aria-label="Bar chart of workouts logged" />}
       </div>
     </div>
   )

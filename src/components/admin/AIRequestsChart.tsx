@@ -88,7 +88,7 @@ export default function AIRequestsChart() {
         AI Requests (30 Days)
       </h3>
       <div className="h-64">
-        {data && <Line data={data} options={options} />}
+        {data && <Line data={data} options={options} aria-label="Line chart of AI requests per day" />}
       </div>
     </div>
   )
