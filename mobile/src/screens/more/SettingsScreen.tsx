@@ -20,6 +20,19 @@ export default function SettingsScreen() {
   const biometricsEnabled = useAuthStore((s) => s.biometricsEnabled);
   const setBiometrics = useAuthStore((s) => s.setBiometrics);
   const logout = useAuthStore((s) => s.logout);
+  const [deleting, setDeleting] = useState(false);
+
+  const deleteAccount = async () => {
+    setDeleting(true);
+    try {
+      await apiClient.deleteAccount();
+      // The server has ended every session; clear this device too.
+      logout();
+    } catch {
+      setDeleting(false);
+      Alert.alert('Your account was not deleted', 'Check your connection and try again, or contact support.');
+    }
+  };
 
   useEffect(() => {
     AsyncStorage.getItem('gm-app-settings')
@@ -178,6 +191,26 @@ export default function SettingsScreen() {
           activeOpacity={0.85}
         >
           <Text style={[styles.buttonText, { color: colors.error }]}>Log out</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.logoutButton, { borderColor: colors.error, backgroundColor: 'transparent' }]}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: deleting }}
+          disabled={deleting}
+          onPress={() => {
+            Alert.alert(
+              'Delete your account?',
+              'Your profile, health answers, plans and workout history are removed and cannot be recovered. Payment records are kept for accounting, without your name or email.',
+              [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Delete account', style: 'destructive', onPress: deleteAccount },
+              ]
+            );
+          }}
+          activeOpacity={0.85}
+        >
+          <Text style={[styles.buttonText, { color: colors.error }]}>{deleting ? 'Deleting…' : 'Delete account'}</Text>
         </TouchableOpacity>
       </ScrollView>
     </View>

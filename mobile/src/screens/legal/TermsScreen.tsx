@@ -4,7 +4,7 @@ import ScreenHeader from '../../components/ScreenHeader';
 import { useThemeStore } from '../../store/theme';
 import { spacing, typography } from '../../theme/spacing';
 
-const LAST_UPDATED = '2026-02-04';
+const LAST_UPDATED = '2026-12-25';
 
 export default function TermsScreen({ navigation }: any) {
   const { colors } = useThemeStore();
@@ -28,14 +28,14 @@ export default function TermsScreen({ navigation }: any) {
           You agree to use the service lawfully and not to abuse, reverse engineer, or disrupt the platform.
         </Text>
 
-        <Text style={[styles.h2, { color: colors.text }]}>2. Subscriptions</Text>
+        <Text style={[styles.h2, { color: colors.text }]}>2. Premium passes</Text>
         <Text style={[styles.p, { color: colors.textSecondary }]}>
-          Paid plans provide premium access subject to billing and renewal terms displayed at checkout.
+          Premium is a prepaid pass for one month or one year, paid once. It does not renew, and you are never charged again unless you buy another pass. Ask within 7 days of paying and we will refund you in full. A pass works on every device you sign in on.
         </Text>
 
         <Text style={[styles.h2, { color: colors.text }]}>3. Disclaimer</Text>
         <Text style={[styles.p, { color: colors.textSecondary }]}>
-          The service provides general fitness information and is not a substitute for professional medical advice.
+          The service provides general fitness information and is not a substitute for professional medical advice. AI plans and answers are generated automatically and can be wrong. They do not diagnose injuries or conditions; if something hurts or you have a health condition, get it assessed by a qualified professional.
         </Text>
 
         <Text style={[styles.h2, { color: colors.text }]}>4. Limitation of Liability</Text>

@@ -4,7 +4,7 @@ import ScreenHeader from '../../components/ScreenHeader';
 import { useThemeStore } from '../../store/theme';
 import { spacing, typography } from '../../theme/spacing';
 
-const LAST_UPDATED = '2026-02-04';
+const LAST_UPDATED = '2026-12-25';
 
 export default function PrivacyScreen({ navigation }: any) {
   const { colors } = useThemeStore();
@@ -25,20 +25,35 @@ export default function PrivacyScreen({ navigation }: any) {
 
         <Text style={[styles.h2, { color: colors.text }]}>1. Information We Collect</Text>
         <Text style={[styles.p, { color: colors.textSecondary }]}>
-          Account data (email, name), fitness profile data (goals, experience, equipment), and health-related inputs you
-          choose to provide (medical conditions, pain areas).
+          Account: your email and name, and a password stored only as a one-way hash, or your Google sign-in.
+        </Text>
+        <Text style={[styles.p, { color: colors.textSecondary }]}>
+          Fitness profile: age, height, weight, gender, experience, goals, equipment, time available, where you train and your time zone.
+        </Text>
+        <Text style={[styles.p, { color: colors.textSecondary }]}>
+          Health information you choose to give: medical conditions, pain areas, pain and soreness notes and body measurements.
+        </Text>
+        <Text style={[styles.p, { color: colors.textSecondary }]}>
+          Training records, messages you send the AI coach, and form-check videos you upload.
+        </Text>
+        <Text style={[styles.p, { color: colors.textSecondary }]}>
+          Payments: which pass you bought, the amount, its status and Razorpay's reference numbers. Card and UPI details go to Razorpay; we never see or store them.
+        </Text>
+        <Text style={[styles.p, { color: colors.textSecondary }]}>
+          Device and connection: a notification token if you allow notifications, the country of your connection and error reports.
         </Text>
 
         <Text style={[styles.h2, { color: colors.text }]}>2. How We Use Information</Text>
         <Text style={[styles.p, { color: colors.textSecondary }]}>
-          To provide the service, personalize training guidance, operate subscriptions, prevent abuse, and improve product
-          quality.
+          To provide the service, personalize training guidance, give you the Premium you have, send the emails you asked for, prevent abuse and fix problems. We do not sell your information and do not use it for advertising.
         </Text>
 
-        <Text style={[styles.h2, { color: colors.text }]}>3. Sharing</Text>
+        <Text style={[styles.h2, { color: colors.text }]}>3. Service Providers</Text>
         <Text style={[styles.p, { color: colors.textSecondary }]}>
-          We may share data with service providers (payments, email, error monitoring) only as needed to operate the
-          service.
+          Supabase stores the database and Vercel runs the server. OpenAI generates AI plans, coach answers and progress reviews: when you use them, your request and the parts of your profile it needs are sent, including health information such as conditions and pain areas, so the advice can respect them.
+        </Text>
+        <Text style={[styles.p, { color: colors.textSecondary }]}>
+          Razorpay takes payments, Resend sends email, and Sentry receives error reports with personal details removed first. Google, if you sign in with Google. Expo delivers notifications. A storage provider holds form-check videos.
         </Text>
 
         <Text style={[styles.h2, { color: colors.text }]}>4. Security</Text>
@@ -48,7 +63,7 @@ export default function PrivacyScreen({ navigation }: any) {
 
         <Text style={[styles.h2, { color: colors.text }]}>5. Your Choices</Text>
         <Text style={[styles.p, { color: colors.textSecondary }]}>
-          You can request export or deletion of your account data from within the app settings.
+          You can delete your account in Settings. Deleting removes your profile, health information, training records, messages and uploads. Records of payments are kept for accounting, with your name and email removed. A copy of your data can be downloaded from Settings on the website. You can turn off news emails from the link in any of them.
         </Text>
       </ScrollView>
     </View>

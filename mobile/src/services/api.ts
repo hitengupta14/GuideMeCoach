@@ -770,6 +770,14 @@ export const apiClient = {
   },
   
   // ===== Settings =====
+  /**
+   * Deletes the account and its personal data for good, as Settings on the website does. The
+   * stores require that an app which creates accounts can delete them (Apple 5.1.1(v)).
+   */
+  async deleteAccount() {
+    return this.request('/account/delete', { method: 'POST', body: JSON.stringify({ confirm: true }) });
+  },
+
   async changePassword(currentPassword: string, newPassword: string) {
     const result: any = await this.request('/auth/change-password', {
       method: 'POST',

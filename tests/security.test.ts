@@ -12,6 +12,7 @@ import { createRefreshToken, rotateRefreshToken } from '@/lib/refresh-token'
 import { linkGoogleSignIn } from '@/lib/google-link'
 import { cacheAIResponse } from '@/lib/ai-cache'
 import { aiResponseCache } from '@/db/schema'
+import { proxy } from '@/proxy'
 import { GET as adminUser } from '@/app/api/admin/users/[userId]/route'
 import { GET as adminUsers } from '@/app/api/admin/users/route'
 import { POST as blockUser } from '@/app/api/admin/users/[userId]/block/route'
@@ -259,4 +260,22 @@ test('the AI cache keeps no messages or health details', async () => {
   await cacheAIResponse(key, 'planner', { days: [] }, { goal: 'strength', medicalConditions: ['knee_pain'], userMessage: 'my knee hurts' })
   const [row] = await db.select().from(aiResponseCache).where(eq(aiResponseCache.cacheKey, key))
   assert.deepEqual(row.metadata, { goal: 'strength' })
+})
+
+test('the phone can delete an account with its Bearer token; a cookie without a CSRF token cannot', async () => {
+  const person = await createUser()
+  // The phone signs requests with Bearer tokens, which carry no cookies to forge.
+  const phone = await proxy(await request('/api/account/delete', { userId: person.id, body: { confirm: true } }))
+  assert.notEqual(phone.status, 403)
+  assert.equal(phone.headers.get('x-middleware-next'), '1')
+
+  const bearer = (await request('/api/account/delete', { userId: person.id, body: { confirm: true } })).headers.get('authorization')!
+  const browser = await proxy(
+    new NextRequest('http://localhost/api/account/delete', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: `session=${bearer.slice('Bearer '.length)}` },
+      body: JSON.stringify({ confirm: true }),
+    })
+  )
+  assert.equal(browser.status, 403)
 })

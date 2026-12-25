@@ -1,4 +1,6 @@
-const LAST_UPDATED = '2026-02-04'
+import { REFUND_POLICY } from '@/lib/plans'
+
+const LAST_UPDATED = '2026-12-25'
 
 export default function TermsPage() {
   const lastUpdated = LAST_UPDATED
@@ -29,10 +31,12 @@ export default function TermsPage() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-xl font-semibold">2. Subscriptions</h2>
+            <h2 className="text-xl font-semibold">2. Premium passes</h2>
             <p>
-              Paid plans provide premium access subject to billing and renewal
-              terms displayed at checkout.
+              Premium is a prepaid pass for one month or one year, paid once. It does not renew and you
+              are never charged again unless you buy another pass. In India you pay in rupees; elsewhere
+              in US dollars. The price is shown before you pay. {REFUND_POLICY} Premium is bought on the
+              website or in the Android app; a pass works on every device you sign in on.
             </p>
           </section>
 
@@ -40,7 +44,10 @@ export default function TermsPage() {
             <h2 className="text-xl font-semibold">3. Disclaimer</h2>
             <p>
               The service provides general fitness information and is not a
-              substitute for professional medical advice.
+              substitute for professional medical advice. AI plans and answers are generated
+              automatically and can be wrong. They do not diagnose injuries or conditions; if
+              something hurts or you have a health condition, get it assessed by a qualified
+              professional.
             </p>
           </section>
 
