@@ -4,7 +4,7 @@ import { db } from '@/db'
 import { users } from '@/db/schema'
 import { eq } from 'drizzle-orm'
 import { logger } from '@/lib/logger'
-import { getOpenAIModel, streamFormConsultation } from '@/lib/ai'
+import { getAIModel, streamFormConsultation } from '@/lib/ai'
 import { chatRateLimiter } from '@/lib/rate-limit'
 import { z } from 'zod'
 import { logAIUsage, releaseQuota, reserveQuota } from '@/lib/ai-quota'
@@ -92,7 +92,7 @@ async function streamConsultation(request: NextRequest) {
 
     const startTime = Date.now()
     const log = (success: boolean, errorMessage?: string) =>
-      logAIUsage({ userId, feature: 'chat', model: getOpenAIModel(), responseTime: Date.now() - startTime, success, errorMessage })
+      logAIUsage({ userId, feature: 'chat', model: getAIModel(), responseTime: Date.now() - startTime, success, errorMessage })
 
     let stream: ReadableStream
     try {

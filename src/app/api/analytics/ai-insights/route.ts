@@ -3,7 +3,7 @@ import { db } from '@/db'
 import { users, workoutSessions, workoutLogs, exercises } from '@/db/schema'
 import { eq, and, desc, gte, sql } from 'drizzle-orm'
 import { logger } from '@/lib/logger'
-import { analyzeProgress, getOpenAIModel } from '@/lib/ai'
+import { analyzeProgress, getAIModel } from '@/lib/ai'
 import { aiRateLimiter } from '@/lib/rate-limit'
 import { verifySession } from '@/lib/auth-helpers'
 import { logAIUsage, releaseQuota, reserveQuota } from '@/lib/ai-quota'
@@ -232,7 +232,7 @@ async function aiInsights(request: NextRequest) {
         await logAIUsage({
           userId,
           feature: 'insights',
-          model: getOpenAIModel(),
+          model: getAIModel(),
           responseTime: Date.now() - startTime,
           success: true,
         })
@@ -249,7 +249,7 @@ async function aiInsights(request: NextRequest) {
         await logAIUsage({
           userId,
           feature: 'insights',
-          model: getOpenAIModel(),
+          model: getAIModel(),
           success: false,
           errorMessage: (aiError as Error).message,
         })

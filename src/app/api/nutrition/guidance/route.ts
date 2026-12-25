@@ -4,7 +4,7 @@ import { users, workoutSessions } from '@/db/schema'
 import { and, desc, eq, gte } from 'drizzle-orm'
 import { verifySession } from '@/lib/auth-helpers'
 import { generateNutritionGuidance } from '@/lib/nutrition/guidance'
-import { getNutritionGuidance, getOpenAIModel, isOpenAIConfigured } from '@/lib/ai'
+import { getNutritionGuidance, getAIModel, isAIConfigured } from '@/lib/ai'
 import { aiRateLimiter } from '@/lib/rate-limit'
 import { logAIUsage, withQuota } from '@/lib/ai-quota'
 import { logger } from '@/lib/logger'
@@ -192,7 +192,7 @@ async function handleNutritionGuidance(request: NextRequest) {
     }
 
     // Premium users get AI-powered guidance if OpenAI is configured
-    if (userIsPremium && isOpenAIConfigured()) {
+    if (userIsPremium && isAIConfigured()) {
       try {
         const rl = await aiRateLimiter(request)
         if (!rl.allowed) {
@@ -219,7 +219,7 @@ async function handleNutritionGuidance(request: NextRequest) {
             await logAIUsage({
               userId,
               feature: 'insights',
-              model: getOpenAIModel(),
+              model: getAIModel(),
               responseTime: Date.now() - startTime,
               success: false,
               errorMessage: (error as Error).message,
@@ -250,7 +250,7 @@ async function handleNutritionGuidance(request: NextRequest) {
         await logAIUsage({
           userId,
           feature: 'insights',
-          model: getOpenAIModel(),
+          model: getAIModel(),
           responseTime: Date.now() - startTime,
           success: true,
         })

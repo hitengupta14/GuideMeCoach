@@ -4,7 +4,7 @@ import { db } from '@/db'
 import { users, workoutLogs, exercises, workoutSessions, muscleGroups, exerciseMuscles } from '@/db/schema'
 import { eq, and, desc, gte, sql } from 'drizzle-orm'
 import { logger } from '@/lib/logger'
-import { generateChatResponse, getExerciseRecommendations, getOpenAIModel, isOpenAIConfigured } from '@/lib/ai'
+import { generateChatResponse, getExerciseRecommendations, getAIModel, isAIConfigured } from '@/lib/ai'
 import { aiRateLimiter } from '@/lib/rate-limit'
 import { logAIUsage, releaseQuota, reserveQuota } from '@/lib/ai-quota'
 import { getPremiumStatus } from '@/lib/entitlements'
@@ -71,7 +71,7 @@ async function getPromptRecommendations(request: NextRequest) {
     }
 
     // Rate limit + quota only when we are about to call OpenAI.
-    if (!isOpenAIConfigured()) {
+    if (!isAIConfigured()) {
       return NextResponse.json(
         { error: 'AI recommendations not available. Please configure OpenAI.' },
         { status: 503 }
@@ -151,7 +151,7 @@ async function getPromptRecommendations(request: NextRequest) {
       await logAIUsage({
         userId,
         feature: 'insights',
-        model: getOpenAIModel(),
+        model: getAIModel(),
         responseTime: Date.now() - startTime,
         success: false,
         errorMessage: aiResponse.reason,
@@ -172,7 +172,7 @@ async function getPromptRecommendations(request: NextRequest) {
     await logAIUsage({
       userId,
       feature: 'insights',
-      model: getOpenAIModel(),
+      model: getAIModel(),
       responseTime: Date.now() - startTime,
       success: true,
     })
@@ -347,7 +347,7 @@ async function recommendExercises(request: NextRequest) {
       await logAIUsage({
         userId,
         feature: 'insights',
-        model: getOpenAIModel(),
+        model: getAIModel(),
         responseTime: Date.now() - startTime,
         success: true,
       })
@@ -362,7 +362,7 @@ async function recommendExercises(request: NextRequest) {
       await logAIUsage({
         userId,
         feature: 'insights',
-        model: getOpenAIModel(),
+        model: getAIModel(),
         responseTime: Date.now() - startTime,
         success: false,
         errorMessage: (aiError as Error).message,

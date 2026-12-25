@@ -19,6 +19,11 @@ const serverEnvSchema = z.object({
   // AI
   OPENAI_API_KEY: z.string().min(1).optional(),
   OPENAI_MODEL: z.string().min(1).optional(),
+  GEMINI_API_KEY: z.string().min(1).optional(),
+  GEMINI_MODEL: z.string().min(1).optional(),
+  GEMINI_REASONING_EFFORT: z.enum(['none', 'minimal', 'low', 'medium', 'high', 'default']).optional(),
+  AI_PROVIDER: z.enum(['openai', 'gemini']).optional(),
+  AI_FALLBACK: z.enum(['on', 'off']).optional(),
 
   // Email (Resend)
   RESEND_API_KEY: z.string().min(1).optional(),
@@ -66,7 +71,7 @@ function validateServerEnv(): ServerEnv {
     if (!env.RAZORPAY_KEY_ID) missing.push('RAZORPAY_KEY_ID')
     if (!env.RAZORPAY_KEY_SECRET) missing.push('RAZORPAY_KEY_SECRET')
     if (!env.RAZORPAY_WEBHOOK_SECRET) missing.push('RAZORPAY_WEBHOOK_SECRET')
-    if (!env.OPENAI_API_KEY) missing.push('OPENAI_API_KEY')
+    if (!env.OPENAI_API_KEY && !env.GEMINI_API_KEY) missing.push('OPENAI_API_KEY or GEMINI_API_KEY')
     if (!env.CRON_SECRET) missing.push('CRON_SECRET')
 
     if (missing.length > 0) {

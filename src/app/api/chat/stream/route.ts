@@ -3,7 +3,7 @@ import { db } from '@/db'
 import { chatMessages, chatConversations } from '@/db/schema'
 import { eq, and, desc } from 'drizzle-orm'
 import { logger } from '@/lib/logger'
-import { generateStreamingChatResponse, getOpenAIModel, isOpenAIConfigured } from '@/lib/ai'
+import { generateStreamingChatResponse, getAIModel, isAIConfigured } from '@/lib/ai'
 import { chatRateLimiter } from '@/lib/rate-limit'
 import { verifySession } from '@/lib/auth-helpers'
 import { logAIUsage, releaseQuota, reserveQuota } from '@/lib/ai-quota'
@@ -76,7 +76,7 @@ async function streamChat(request: NextRequest) {
       return new Response(safetyEventStream(flag), { headers: EVENT_STREAM_HEADERS })
     }
 
-    if (!isOpenAIConfigured()) {
+    if (!isAIConfigured()) {
       return jsonError('The coach is not available right now. Please try again later.', 503)
     }
 
@@ -133,7 +133,7 @@ async function streamChat(request: NextRequest) {
           await logAIUsage({
             userId,
             feature: 'chat',
-            model: getOpenAIModel(),
+            model: getAIModel(),
             responseTime: Date.now() - startTime,
             success: true,
           })
@@ -144,7 +144,7 @@ async function streamChat(request: NextRequest) {
           await logAIUsage({
             userId,
             feature: 'chat',
-            model: getOpenAIModel(),
+            model: getAIModel(),
             responseTime: Date.now() - startTime,
             success: false,
             errorMessage: reason,
@@ -157,7 +157,7 @@ async function streamChat(request: NextRequest) {
       await logAIUsage({
         userId,
         feature: 'chat',
-        model: getOpenAIModel(),
+        model: getAIModel(),
         responseTime: Date.now() - startTime,
         success: false,
         errorMessage: (error as Error).message,

@@ -167,6 +167,25 @@ Scripts:
   `joint_involvement` with level `high` are added on top. Swap options with no hand-picked
   alternatives are worked out from the same movement pattern and primary muscles.
 
+## AI providers: OpenAI and Gemini (no migration)
+
+Every model call goes through `src/lib/ai-provider.ts`. Gemini is reached through its
+OpenAI-compatible endpoint, so no second SDK is needed. Set in Vercel (server only):
+
+| Variable | Meaning |
+| --- | --- |
+| `GEMINI_API_KEY` | Google AI Studio key. Optional if `OPENAI_API_KEY` is set. |
+| `GEMINI_MODEL` | Default `gemini-2.5-flash`. Check what the key can use with the script below. |
+| `GEMINI_REASONING_EFFORT` | `low` by default (`none`, `low`, `medium`, `high`, `default`). |
+| `AI_PROVIDER` | `openai` or `gemini`: asked first. Default: OpenAI when its key is set. |
+| `AI_FALLBACK` | `off` stops the other provider answering when the first fails. |
+
+At least one of `OPENAI_API_KEY` and `GEMINI_API_KEY` is required in production. With both, a failed
+call (error or timeout) is tried once on the other; a stream falls back only if it never started.
+Usage logs record the model asked first. Check keys without printing them:
+
+    node --env-file=.env scripts/check-ai-providers.mjs
+
 ## Account deletion
 
 Deleting an account (by the person on the website or phone, or by an admin) removes workouts, plans, pain, soreness, measurements, medical history, chat, AI usage, favourites, achievements, wearable data, videos, push tokens and sessions, and anonymises the user row. These are kept:

@@ -3,6 +3,7 @@ import { db } from '@/db'
 import { aiUsageLogs, emailCampaigns } from '@/db/schema'
 import { sql } from 'drizzle-orm'
 import { requireAdmin } from '@/lib/admin-auth'
+import { aiProviders, isAIConfigured } from '@/lib/ai-provider'
 
 function isMissingTableError(error: any, table: string) {
   const message = String(error?.message || '')
@@ -31,10 +32,10 @@ export async function GET(request: NextRequest) {
 
     // Check AI service (env + last-hour error rate)
     let aiStatus: 'healthy' | 'warning' | 'error' = 'healthy'
-    let aiMessage = 'Configured'
-    if (!process.env.OPENAI_API_KEY) {
+    let aiMessage = `Configured: ${aiProviders().map((p) => `${p.name} (${p.model})`).join(', then ') || 'none'}`
+    if (!isAIConfigured()) {
       aiStatus = 'warning'
-      aiMessage = 'OPENAI_API_KEY not set'
+      aiMessage = 'No AI key set (OPENAI_API_KEY or GEMINI_API_KEY)'
     } else {
       try {
         const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000)

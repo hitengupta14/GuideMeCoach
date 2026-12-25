@@ -4,7 +4,7 @@ import { exercises, users, workoutPlans, userMedicalHistory } from '@/db/schema'
 import { exercisesLoadingJoints } from '@/lib/exercise-joints'
 import { eq, and, ilike, inArray, desc, gt, sql } from 'drizzle-orm'
 import { logger } from '@/lib/logger'
-import { generateWorkoutPlan, generateWorkoutPlanTemplate, getOpenAIModel, isOpenAIConfigured } from '@/lib/ai'
+import { generateWorkoutPlan, generateWorkoutPlanTemplate, getAIModel, isAIConfigured } from '@/lib/ai'
 import { aiRateLimiter } from '@/lib/rate-limit'
 import { checkQuota, logAIUsage, releaseQuota, reserveQuota } from '@/lib/ai-quota'
 import { buildStandardPlan } from '@/lib/planner/standard-plan'
@@ -677,7 +677,7 @@ async function generatePlan(request: NextRequest) {
       }
     }
 
-    if (!isOpenAIConfigured()) {
+    if (!isAIConfigured()) {
       return NextResponse.json(
         { error: 'AI plan generation not available. Please configure OpenAI.' },
         { status: 503 }
@@ -928,7 +928,7 @@ async function generatePlan(request: NextRequest) {
         await logAIUsage({
           userId,
           feature: 'planner',
-          model: getOpenAIModel(),
+          model: getAIModel(),
           responseTime: Date.now() - startTime,
           success: false,
           errorMessage: info.message?.slice(0, 500) || aiError,
@@ -1053,7 +1053,7 @@ async function generatePlan(request: NextRequest) {
       await logAIUsage({
         userId,
         feature: 'planner',
-        model: getOpenAIModel(),
+        model: getAIModel(),
         tokensUsed: aiPlan.tokensUsed || undefined,
         responseTime,
         success: true,
@@ -1087,7 +1087,7 @@ async function generatePlan(request: NextRequest) {
       await logAIUsage({
         userId,
         feature: 'planner',
-        model: getOpenAIModel(),
+        model: getAIModel(),
         responseTime: Date.now() - startTime,
         success: false,
         errorMessage: aiError,

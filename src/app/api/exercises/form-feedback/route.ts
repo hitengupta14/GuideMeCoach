@@ -4,7 +4,7 @@ import { db } from '@/db'
 import { users } from '@/db/schema'
 import { eq } from 'drizzle-orm'
 import { logger } from '@/lib/logger'
-import { getFormFeedback, getOpenAIModel } from '@/lib/ai'
+import { getFormFeedback, getAIModel } from '@/lib/ai'
 import { aiRateLimiter } from '@/lib/rate-limit'
 import { logAIUsage, withQuota } from '@/lib/ai-quota'
 import { getPremiumStatus } from '@/lib/entitlements'
@@ -106,7 +106,7 @@ async function formFeedback(request: NextRequest) {
       await logAIUsage({
         userId,
         feature: 'insights',
-        model: getOpenAIModel(),
+        model: getAIModel(),
         responseTime: Date.now() - startTime,
         success: true,
       })
@@ -121,7 +121,7 @@ async function formFeedback(request: NextRequest) {
       await logAIUsage({
         userId,
         feature: 'insights',
-        model: getOpenAIModel(),
+        model: getAIModel(),
         responseTime: Date.now() - startTime,
         success: false,
         errorMessage: (aiError as Error).message,

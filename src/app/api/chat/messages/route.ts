@@ -4,7 +4,7 @@ import { chatMessages, chatConversations } from '@/db/schema'
 import { eq, and, desc } from 'drizzle-orm'
 import { logger } from '@/lib/logger'
 import { chatRateLimiter } from '@/lib/rate-limit'
-import { generateChatResponse, getOpenAIModel, isOpenAIConfigured } from '@/lib/ai'
+import { generateChatResponse, getAIModel, isAIConfigured } from '@/lib/ai'
 import { MAX_CHAT_MESSAGE_LENGTH } from '@/lib/chat-limits'
 import { logAIUsage, releaseQuota, reserveQuota } from '@/lib/ai-quota'
 import { verifySession } from '@/lib/auth-helpers'
@@ -144,7 +144,7 @@ async function addMessage(request: NextRequest) {
       return NextResponse.json({ ...saved, safety: flag.level }, { status: 201 })
     }
 
-    if (!isOpenAIConfigured()) {
+    if (!isAIConfigured()) {
       return NextResponse.json(
         { error: 'The coach is not available right now. Please try again later.', retryable: true },
         { status: 503 }
@@ -213,7 +213,7 @@ async function addMessage(request: NextRequest) {
         await logAIUsage({
           userId,
           feature: 'chat',
-          model: getOpenAIModel(),
+          model: getAIModel(),
           responseTime: Date.now() - startTime,
           success: false,
           errorMessage: result.reason,

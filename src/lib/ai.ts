@@ -1,6 +1,6 @@
-import OpenAI from 'openai'
 import { buildCoachSystemPrompt } from '@/lib/coach/prompt'
 import { logger } from './logger'
+import { createCompletion, createCompletionStream, getAIModel, isAIConfigured } from './ai-provider'
 import type { z } from 'zod'
 import {
   aiAdaptiveRecommendationsSchema,
@@ -14,15 +14,8 @@ import {
 const DEFAULT_AI_TIMEOUT_MS = 30_000
 const PLAN_AI_TIMEOUT_MS = 60_000
 
-// Initialize OpenAI client
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY || '',
-})
-
-// Check if OpenAI is configured
-export function isOpenAIConfigured(): boolean {
-  return !!process.env.OPENAI_API_KEY && process.env.OPENAI_API_KEY.length > 0
-}
+// Every model call goes through the provider layer: OpenAI or Gemini, with fallback (ai-provider.ts).
+export { aiProviders, getAIModel, isAIConfigured } from './ai-provider'
 
 /** Why a model call produced no usable answer. Never shown to users as an answer. */
 export type AIFailureReason = 'not_configured' | 'timeout' | 'provider_error' | 'empty' | 'invalid_output'
@@ -62,10 +55,6 @@ export function parseModelJson<S extends z.ZodTypeAny>(schema: S, raw: string | 
   return parsed.data
 }
 
-// Get model name from env or use default
-export function getOpenAIModel(): string {
-  return process.env.OPENAI_MODEL || 'gpt-4o-mini'
-}
 
 type CoachProfile = {
   name?: string
@@ -98,13 +87,12 @@ export async function generateChatResponse(
   messages: { role: 'user' | 'assistant' | 'system'; content: string }[],
   userContext?: CoachProfile | string
 ): Promise<ChatResult> {
-  if (!isOpenAIConfigured()) return { ok: false, reason: 'not_configured' }
+  if (!isAIConfigured()) return { ok: false, reason: 'not_configured' }
 
   try {
     const systemPrompt = getFitnessCoachSystemPrompt(userContext)
 
-    const completion = await openai.chat.completions.create({
-      model: getOpenAIModel(),
+    const completion = await createCompletion({
       messages: [
         { role: 'system', content: systemPrompt },
         ...messages,
@@ -119,13 +107,13 @@ export async function generateChatResponse(
     if (!text) return { ok: false, reason: 'empty' }
 
     logger.info('AI response generated', {
-      model: getOpenAIModel(),
+      model: getAIModel(),
       tokens: completion.usage?.total_tokens,
     })
 
-    return { ok: true, text, tokens: completion.usage?.total_tokens, model: getOpenAIModel() }
+    return { ok: true, text, tokens: completion.usage?.total_tokens, model: completion.model }
   } catch (error) {
-    logger.error('OpenAI API error', error as Error)
+    logger.error('AI provider error', error as Error)
     return { ok: false, reason: failureReason(error), error }
   }
 }
@@ -138,14 +126,13 @@ export async function generateStreamingChatResponse(
   userContext?: CoachProfile | string,
   options?: StreamOptions
 ): Promise<ReadableStream> {
-  if (!isOpenAIConfigured()) {
-    throw new Error('OpenAI not configured')
+  if (!isAIConfigured()) {
+    throw new Error('AI is not configured')
   }
 
   const systemPrompt = getFitnessCoachSystemPrompt(userContext)
 
-  const stream = await openai.chat.completions.create({
-    model: getOpenAIModel(),
+  const stream = await createCompletionStream({
     messages: [
       { role: 'system', content: systemPrompt },
       ...messages,
@@ -154,7 +141,6 @@ export async function generateStreamingChatResponse(
     max_tokens: 800,
     presence_penalty: 0.1,
     frequency_penalty: 0.1,
-    stream: true,
   }, { timeout: DEFAULT_AI_TIMEOUT_MS })
 
   return toEventStream(stream, options)
@@ -233,8 +219,8 @@ export async function generateWorkoutPlanTemplate(input: {
     height?: number
   }
 }): Promise<any> {
-  if (!isOpenAIConfigured()) {
-    throw new Error('OpenAI not configured')
+  if (!isAIConfigured()) {
+    throw new Error('AI is not configured')
   }
 
   const userDetails: string[] = []
@@ -302,8 +288,7 @@ OUTPUT:
 }`
 
   try {
-    const completion = await openai.chat.completions.create({
-      model: getOpenAIModel(),
+    const completion = await createCompletion({
       messages: [
         {
           role: 'system',
@@ -341,7 +326,7 @@ OUTPUT:
     logger.info('AI workout plan template generated', {
       goal: input.goal,
       days: input.daysPerWeek,
-      model: getOpenAIModel(),
+      model: getAIModel(),
       tokens: completion.usage?.total_tokens,
     })
 
@@ -354,7 +339,7 @@ OUTPUT:
       goal: input.goal,
       experienceLevel: input.experienceLevel,
       daysPerWeek: input.daysPerWeek,
-      model: getOpenAIModel(),
+      model: getAIModel(),
     })
     if (error instanceof Error) throw error
     throw new Error(typeof error === 'string' ? error : String(error))
@@ -388,8 +373,8 @@ export async function generateWorkoutPlan(input: {
     movementPattern: string[]
   }>
 }): Promise<any> {
-  if (!isOpenAIConfigured()) {
-    throw new Error('OpenAI not configured')
+  if (!isAIConfigured()) {
+    throw new Error('AI is not configured')
   }
 
   const userDetails: string[] = []
@@ -481,8 +466,7 @@ MEDICAL SAFETY PRIORITY:
 Generate the plan now:`
 
   try {
-    const completion = await openai.chat.completions.create({
-      model: getOpenAIModel(),
+    const completion = await createCompletion({
       messages: [
         {
           role: 'system',
@@ -519,7 +503,7 @@ Generate the plan now:`
     logger.info('AI workout plan generated', {
       goal: input.goal,
       days: input.daysPerWeek,
-      model: getOpenAIModel(),
+      model: getAIModel(),
       tokens: completion.usage?.total_tokens,
     })
 
@@ -532,7 +516,7 @@ Generate the plan now:`
       goal: input.goal,
       experienceLevel: input.experienceLevel,
       daysPerWeek: input.daysPerWeek,
-      model: getOpenAIModel(),
+      model: getAIModel(),
       allowedExercisesCount: input.allowedExercises.length,
     })
     if (error instanceof Error) throw error
@@ -548,8 +532,8 @@ export async function analyzeProgress(workoutData: {
   exerciseStats: any[]
   userProfile: any
 }): Promise<string> {
-  if (!isOpenAIConfigured()) {
-    throw new Error('OpenAI not configured')
+  if (!isAIConfigured()) {
+    throw new Error('AI is not configured')
   }
 
   const sessions = Array.isArray(workoutData.recentSessions) ? workoutData.recentSessions.slice(0, 25) : []
@@ -612,8 +596,7 @@ PROVIDE:
 Keep it motivating, specific, and actionable. Use data points from their logs.`
 
   try {
-    const completion = await openai.chat.completions.create({
-      model: getOpenAIModel(),
+    const completion = await createCompletion({
       messages: [
         {
           role: 'system',
@@ -656,8 +639,8 @@ export async function getFormFeedback(context: {
   progressionTips: string[]
   warningFlags: string[]
 }> {
-  if (!isOpenAIConfigured()) {
-    throw new Error('OpenAI not configured')
+  if (!isAIConfigured()) {
+    throw new Error('AI is not configured')
   }
 
   const prompt = `You are an expert strength & conditioning coach specializing in form analysis. A user is asking for form feedback on an exercise.
@@ -702,8 +685,7 @@ CRITICAL:
 - Flag any medical condition concerns`
 
   try {
-    const completion = await openai.chat.completions.create({
-      model: getOpenAIModel(),
+    const completion = await createCompletion({
       messages: [
         {
           role: 'system',
@@ -774,8 +756,8 @@ export async function getAdaptiveWorkoutRecommendations(context: {
   recoveryFocus: string[]
   motivationalTip: string
 }> {
-  if (!isOpenAIConfigured()) {
-    throw new Error('OpenAI not configured')
+  if (!isAIConfigured()) {
+    throw new Error('AI is not configured')
   }
 
   const avgDifficulty =
@@ -855,8 +837,7 @@ EXERCISE SWAP CRITERIA:
 Focus on balance, not just intensity.`
 
   try {
-    const completion = await openai.chat.completions.create({
-      model: getOpenAIModel(),
+    const completion = await createCompletion({
       messages: [
         {
           role: 'system',
@@ -922,8 +903,8 @@ export async function getNutritionGuidance(userContext: {
   hydrationGuide: string
   generalTips: string[]
 }> {
-  if (!isOpenAIConfigured()) {
-    throw new Error('OpenAI not configured')
+  if (!isAIConfigured()) {
+    throw new Error('AI is not configured')
   }
 
   const prompt = `You are a sports nutrition expert and certified strength coach. Provide personalized nutrition guidance based on this profile:
@@ -992,8 +973,7 @@ Provide response as JSON:
 }`
 
   try {
-    const completion = await openai.chat.completions.create({
-      model: getOpenAIModel(),
+    const completion = await createCompletion({
       messages: [
         {
           role: 'system',
@@ -1029,8 +1009,8 @@ export async function streamFormConsultation(
   },
   options?: StreamOptions
 ): Promise<ReadableStream> {
-  if (!isOpenAIConfigured()) {
-    throw new Error('OpenAI not configured')
+  if (!isAIConfigured()) {
+    throw new Error('AI is not configured')
   }
 
   // The same safety rules as the coach, then the form-coaching task.
@@ -1038,15 +1018,13 @@ export async function streamFormConsultation(
 
 THIS CHAT: form coaching for ${context.exerciseName}. Ask about what they feel and see, give specific corrections and simple cues, point out movements that put joints at risk, and suggest an easier variation if form breaks down. Focus on what they describe, not generic advice. If they describe pain during the movement, tell them to stop it and get it assessed rather than coaching through it.`
 
-  const stream = await openai.chat.completions.create({
-    model: getOpenAIModel(),
+  const stream = await createCompletionStream({
     messages: [
       { role: 'system', content: systemPrompt },
       ...messages,
     ],
     temperature: 0.8,
     max_tokens: 500,
-    stream: true,
   }, { timeout: DEFAULT_AI_TIMEOUT_MS })
 
   return toEventStream(stream, options)
@@ -1077,8 +1055,8 @@ export async function getExerciseRecommendations(context: {
   }>
   muscleBalanceWarning?: string
 }> {
-  if (!isOpenAIConfigured()) {
-    throw new Error('OpenAI not configured')
+  if (!isAIConfigured()) {
+    throw new Error('AI is not configured')
   }
 
   const prompt = `You are an expert fitness coach. Analyze this workout context and provide smart exercise recommendations.
@@ -1127,8 +1105,7 @@ Focus on:
 5. Available equipment`
 
   try {
-    const completion = await openai.chat.completions.create({
-      model: getOpenAIModel(),
+    const completion = await createCompletion({
       messages: [
         {
           role: 'system',

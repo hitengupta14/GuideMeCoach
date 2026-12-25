@@ -4,7 +4,7 @@ import { db } from '@/db'
 import { users, workoutPlans, workoutSessions, workoutLogs } from '@/db/schema'
 import { eq, and, desc, gte, inArray, sql } from 'drizzle-orm'
 import { logger } from '@/lib/logger'
-import { getAdaptiveWorkoutRecommendations, getOpenAIModel, isOpenAIConfigured } from '@/lib/ai'
+import { getAdaptiveWorkoutRecommendations, getAIModel, isAIConfigured } from '@/lib/ai'
 import { aiRateLimiter } from '@/lib/rate-limit'
 import { checkQuota, logAIUsage, releaseQuota, reserveQuota } from '@/lib/ai-quota'
 import { getPremiumStatus } from '@/lib/entitlements'
@@ -160,7 +160,7 @@ async function getAdaptiveRecommendations(request: NextRequest) {
     let reserved: (() => Promise<unknown>) | null = null
     try {
       // Premium users get AI-powered recommendations with medical conditions
-      if (userIsPremium && isOpenAIConfigured()) {
+      if (userIsPremium && isAIConfigured()) {
         const goal = (user.goals?.[0] as string) || 'muscle_gain'
         // The person's own schedule: days a week in their active plan (null without one).
         const activePlan = await db.query.workoutPlans.findFirst({
@@ -227,7 +227,7 @@ async function getAdaptiveRecommendations(request: NextRequest) {
             await logAIUsage({
               userId,
               feature: 'insights',
-              model: getOpenAIModel(),
+              model: getAIModel(),
               responseTime: Date.now() - startTime,
               success: true,
             })
@@ -250,7 +250,7 @@ async function getAdaptiveRecommendations(request: NextRequest) {
         await logAIUsage({
           userId,
           feature: 'insights',
-          model: getOpenAIModel(),
+          model: getAIModel(),
           success: false,
           errorMessage: (aiError as Error).message,
         }).catch(() => {})
