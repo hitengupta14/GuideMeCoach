@@ -17,6 +17,8 @@ import { apiClient } from '../../services/api';
 import { useAuthStore } from '../../store/auth';
 import ScreenHeader from '../../components/ScreenHeader';
 import { usePassOffers } from '../../hooks/usePassOffers';
+import NotSoldInApp from '../../components/NotSoldInApp';
+import { CAN_BUY_IN_APP } from '../../lib/purchase';
 
 type CheckoutRouteParams = {
   Checkout: {
@@ -32,7 +34,12 @@ const INCLUDED = [
   'Everything in Free',
 ];
 
+/** On iPhone nothing is sold, so this screen is replaced (PAY-11). */
 export default function CheckoutScreen() {
+  return CAN_BUY_IN_APP ? <CheckoutScreenContent /> : <NotSoldInApp title="Checkout" />;
+}
+
+function CheckoutScreenContent() {
   const { theme } = useThemeStore();
   const colors = theme === 'dark' ? darkColors : lightColors;
   const navigation = useNavigation<any>();
@@ -99,7 +106,6 @@ export default function CheckoutScreen() {
       };
 
       // Lazy-load to avoid crashing Expo Go due to missing native module
-      // @ts-ignore - React Native Razorpay types
       const RazorpayCheckout = require('react-native-razorpay');
       const data = await RazorpayCheckout.open(options);
 

@@ -2,6 +2,8 @@
  * Centralized error handling utility for API responses
  */
 
+import { CAN_BUY_IN_APP } from './purchase'
+
 export interface APIError {
   error: string
   message?: string
@@ -84,8 +86,8 @@ export function getErrorAction(error: APIError): ErrorDisplayOptions['action'] |
     }
   }
 
-  // Quota exceeded - navigate to pricing
-  if (error.statusCode === 403 && error.error.includes('quota')) {
+  // Quota exceeded - navigate to pricing (not on iPhone: Premium is not sold there, PAY-11)
+  if (CAN_BUY_IN_APP && error.statusCode === 403 && error.error.includes('quota')) {
     return {
       label: 'View Plans',
       onPress: () => {

@@ -4,6 +4,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useThemeStore } from '../store/theme';
 import { useAIQuota } from '../hooks/useAIQuota';
+import { CAN_BUY_IN_APP, NOT_SOLD_IN_APP } from '../lib/purchase';
 
 interface QuotaDisplayProps {
   compact?: boolean;
@@ -111,8 +112,9 @@ export default function QuotaDisplay({ compact = false }: QuotaDisplayProps) {
       <View style={styles.container}>
         <View style={styles.freeTierContainer}>
           <Text style={styles.freeTierText}>
-            Upgrade to unlock AI features
+            {CAN_BUY_IN_APP ? 'Upgrade to unlock AI features' : `AI features are part of Premium. ${NOT_SOLD_IN_APP}`}
           </Text>
+          {CAN_BUY_IN_APP && (
           <TouchableOpacity
             style={styles.upgradeButton}
             onPress={() => navigation.navigate('More', { screen: 'Pricing' })}
@@ -120,6 +122,7 @@ export default function QuotaDisplay({ compact = false }: QuotaDisplayProps) {
             <MaterialCommunityIcons name="star" size={18} color="#FFFFFF" />
             <Text style={styles.upgradeButtonText}>View Plans</Text>
           </TouchableOpacity>
+          )}
         </View>
       </View>
     );

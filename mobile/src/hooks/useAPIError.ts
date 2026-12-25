@@ -7,6 +7,7 @@ import { useCallback } from 'react'
 import { useNavigation } from '@react-navigation/native'
 import { Alert, Platform, ToastAndroid } from 'react-native'
 import { parseAPIError, getErrorMessage, getErrorAction, type APIError } from '@/lib/error-handler'
+import { CAN_BUY_IN_APP } from '../lib/purchase'
 
 function showToast(title: string, message: string) {
   if (Platform.OS === 'android') {
@@ -54,7 +55,7 @@ export function useAPIError() {
             onPress: () => {
               if (action.label === 'Complete Profile') {
                 navigation.navigate('Home', { screen: 'Profile' })
-              } else if (action.label === 'View Plans') {
+              } else if (action.label === 'View Plans' && CAN_BUY_IN_APP) {
                 navigation.navigate('More', { screen: 'Pricing' })
               } else if (action.label === 'Log In') {
                 navigation.navigate('Login')

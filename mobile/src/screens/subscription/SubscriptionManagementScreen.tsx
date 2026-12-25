@@ -9,6 +9,7 @@ import { apiClient } from '../../services/api';
 import { EmptyView, ErrorView, LoadingView } from '../../components/State';
 import { borderRadius, shadows, spacing, typography } from '../../theme/spacing';
 import { config } from '../../config/api';
+import { CAN_BUY_IN_APP, NOT_SOLD_IN_APP } from '../../lib/purchase';
 
 type AccessInfo = {
   hasAccess?: boolean;
@@ -180,6 +181,7 @@ export default function SubscriptionManagementScreen({ navigation }: any) {
             </View>
           </View>
 
+          {CAN_BUY_IN_APP ? (
           <View style={styles.ctaRow}>
             <TouchableOpacity
               activeOpacity={0.85}
@@ -193,6 +195,10 @@ export default function SubscriptionManagementScreen({ navigation }: any) {
             </TouchableOpacity>
 
           </View>
+          ) : !isPremium ? (
+            // PAY-11: status only on iPhone.
+            <Text style={[typography.body2, { color: colors.textSecondary, marginTop: spacing.md }]}>{NOT_SOLD_IN_APP}</Text>
+          ) : null}
 
           {isPremium ? (
             <Text style={[typography.body2, { color: colors.textSecondary, marginTop: spacing.md }]}>

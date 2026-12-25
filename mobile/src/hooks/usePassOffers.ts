@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../services/api';
+import { CAN_BUY_IN_APP } from '../lib/purchase';
 
 export type PlanOffer = {
   type: 'premium' | 'premium-yearly';
@@ -26,6 +27,8 @@ export type PlansData = {
 export function usePassOffers() {
   return useQuery({
     queryKey: ['subscription-plans'],
+    // The iPhone app shows no prices (PAY-11).
+    enabled: CAN_BUY_IN_APP,
     queryFn: async () => (await apiClient.getPassOffers()) as PlansData,
     staleTime: 10 * 60 * 1000,
   });

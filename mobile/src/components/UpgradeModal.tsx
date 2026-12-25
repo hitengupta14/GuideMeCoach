@@ -11,6 +11,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useThemeStore } from '../store/theme';
 import { usePassOffers } from '../hooks/usePassOffers';
+import { CAN_BUY_IN_APP, NOT_SOLD_IN_APP } from '../lib/purchase';
 
 type AIFeature = 'planner' | 'chat' | 'insights' | 'edits';
 
@@ -255,6 +256,8 @@ export default function UpgradeModal({ visible, feature, onClose }: UpgradeModal
                 ))}
               </View>
 
+              {CAN_BUY_IN_APP ? (
+              <>
               {/* Pricing */}
               <View style={styles.pricingContainer}>
                 <Text style={styles.pricingLabel}>From</Text>
@@ -288,6 +291,16 @@ export default function UpgradeModal({ visible, feature, onClose }: UpgradeModal
               <TouchableOpacity style={styles.laterButton} onPress={onClose}>
                 <Text style={styles.laterButtonText}>Maybe Later</Text>
               </TouchableOpacity>
+              </>
+              ) : (
+              <>
+                {/* PAY-11: no prices, buttons or links to buy on iPhone. */}
+                <Text style={styles.description}>{message.title} is part of Premium. {NOT_SOLD_IN_APP}</Text>
+                <TouchableOpacity style={styles.laterButton} onPress={onClose} accessibilityRole="button">
+                  <Text style={styles.laterButtonText}>Close</Text>
+                </TouchableOpacity>
+              </>
+              )}
             </ScrollView>
           </View>
         </TouchableOpacity>

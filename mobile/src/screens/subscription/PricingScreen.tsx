@@ -13,6 +13,8 @@ import { useThemeStore } from '../../store/theme';
 import ScreenHeader from '../../components/ScreenHeader';
 import { lightColors, darkColors } from '../../theme/colors';
 import { usePassOffers } from '../../hooks/usePassOffers';
+import NotSoldInApp from '../../components/NotSoldInApp';
+import { CAN_BUY_IN_APP } from '../../lib/purchase';
 
 interface PricingPlan {
   id: 'free' | 'premium' | 'premium-yearly';
@@ -34,7 +36,12 @@ const PREMIUM_FEATURES = [
   'Everything in Free',
 ];
 
+/** On iPhone nothing is sold, so this screen is replaced (PAY-11). */
 export default function PricingScreen() {
+  return CAN_BUY_IN_APP ? <PricingScreenContent /> : <NotSoldInApp title="Pricing" />;
+}
+
+function PricingScreenContent() {
   const { theme } = useThemeStore();
   const colors = theme === 'dark' ? darkColors : lightColors;
   const navigation = useNavigation<any>();
@@ -49,7 +56,6 @@ export default function PricingScreen() {
     }
 
     // Navigate to checkout
-    // @ts-ignore - navigation type mismatch with dynamic routes
     navigation.navigate('Checkout', { planId: plan.id });
   };
 

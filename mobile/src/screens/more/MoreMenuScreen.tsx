@@ -5,6 +5,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import ScreenHeader from '../../components/ScreenHeader';
 import { spacing, typography, borderRadius, shadows } from '../../theme/spacing';
 import { useAuthStore } from '../../store/auth';
+import { CAN_BUY_IN_APP } from '../../lib/purchase';
 
 const baseSections = [
   {
@@ -39,7 +40,8 @@ const baseSections = [
     title: 'Account',
     items: [
       { title: 'Subscription', icon: 'crown', route: 'SubscriptionManagement' },
-      { title: 'Pricing', icon: 'tag-outline', route: 'Pricing' },
+      // Not on iPhone: Premium is not sold there (PAY-11).
+      ...(CAN_BUY_IN_APP ? [{ title: 'Pricing', icon: 'tag-outline', route: 'Pricing' } as const] : []),
       { title: 'Settings', icon: 'cog', route: 'Settings' },
       { title: 'Tools', icon: 'calculator-variant', route: 'Tools' },
     ],
