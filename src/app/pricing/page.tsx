@@ -1,12 +1,12 @@
 'use client'
 
-import { useState, useEffect, Suspense } from 'react'
+import { useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Check } from 'lucide-react'
 import { useSubscriptionStatus } from '@/hooks/useSubscriptionStatus'
 import { useSession } from '@/hooks/useSession'
-import { PricingRegionSelector } from '@/components/PricingRegionSelector'
-import { decidePricing, type PlanType } from '@/lib/pricing'
+import { usePlans } from '@/hooks/usePlans'
+import { formatMoney, REFUND_POLICY } from '@/lib/plans'
 import { AI_FEATURE_LIMITS } from '@/lib/ai-quota-limits'
 import { Button, ButtonLink, Notice, Skeleton, StatusPill } from '@/components/ui'
 import { cn } from '@/lib/cn'
@@ -21,47 +21,25 @@ const PREMIUM_FEATURES = [
   'Everything in Free',
 ]
 
-const PRICING_PLANS = [
-  {
-    id: 'free',
-    name: 'Free',
-    priceIndia: '₹0',
-    priceInternational: '$0',
-    period: '',
-    description: 'The exercise library and your own training log.',
-    features: ['Browse the exercise library, with instructions', 'Build and log your own workouts', 'Track your progress'],
-    cta: 'Get started',
-  },
-  {
-    id: 'premium',
-    name: 'Premium for a month',
-    priceIndia: '₹299',
-    priceInternational: '$5',
-    period: 'one payment',
-    description: 'AI planning and coaching for 30 days.',
-    features: PREMIUM_FEATURES,
-    cta: 'Get Premium for a month',
-  },
-  {
-    id: 'premium-yearly',
-    name: 'Premium for a year',
-    priceIndia: '₹2,499',
-    priceInternational: '$49',
-    period: 'one payment',
-    description: 'The same as monthly, for 12 months.',
-    // 12 × ₹299 = ₹3,588; ₹2,499 is 30% less. 12 × $5 = $60; $49 is 18% less.
-    saving: { india: 'Save 30% compared with 12 months', international: 'Save 18% compared with 12 months' },
-    features: PREMIUM_FEATURES,
-    cta: 'Get Premium for a year',
-  },
-] as const
+const FREE_PLAN = {
+  id: 'free',
+  name: 'Free',
+  description: 'The exercise library and your own training log.',
+  features: ['Browse the exercise library, with instructions', 'Build and log your own workouts', 'Track your progress'],
+  cta: 'Get started',
+}
+
+const PASS_COPY = {
+  premium: { description: 'AI planning and coaching for one month.', cta: 'Get Premium for a month' },
+  'premium-yearly': { description: 'The same as monthly, for 12 months.', cta: 'Get Premium for a year' },
+} as const
 
 const FAQ = [
   {
     q: 'Will I be charged again?',
     a: 'No. You pay once for one month or one year, and Premium ends on that date. We never charge you again automatically.',
   },
-  { q: 'Do you offer refunds?', a: 'Yes. Ask within 7 days of paying and we will refund you.' },
+  { q: 'Do you offer refunds?', a: `Yes. ${REFUND_POLICY}` },
   {
     q: 'Can I change plans?',
     a: 'Yes. If you buy another plan while Premium is active, it starts when the current one ends, so you never lose days.',
@@ -72,15 +50,12 @@ const FAQ = [
   },
 ]
 
-const formatInrFromPaise = (paise: number) =>
-  new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(paise / 100)
-
 function PricingContent() {
-  const [selectedRegion, setSelectedRegion] = useState<'india' | 'international'>('india')
   const router = useRouter()
   const searchParams = useSearchParams()
   const { user, isLoading } = useSession({ required: false })
   const { subscriptionStatus, isPremium, refetch } = useSubscriptionStatus()
+  const plansQuery = usePlans()
 
   // Refetch subscription status when the page comes back into focus (for example after paying in another tab).
   useEffect(() => {
@@ -93,7 +68,8 @@ function PricingContent() {
     if (searchParams?.get('from') === 'payment') refetch()
   }, [searchParams, refetch])
 
-  if (isLoading) return <PricingSkeleton />
+  if (isLoading || plansQuery.isLoading) return <PricingSkeleton />
+  const offers = plansQuery.data
 
   const planLabel = subscriptionStatus?.planType === 'premium-yearly' ? 'Premium for a year' : 'Premium for a month'
 
@@ -139,10 +115,30 @@ function PricingContent() {
         </div>
       )}
 
-      {!isPremium && <PricingRegionSelector defaultRegion="india" onRegionChange={setSelectedRegion} className="max-w-reading" />}
+      {offers ? (
+        <p className="max-w-reading text-muted">
+          {offers.reason} The price shown is the price you pay.
+        </p>
+      ) : (
+        <Notice tone="danger" title="Prices could not be loaded">
+          <p>Check your connection and reload the page.</p>
+        </Notice>
+      )}
 
       <ul className="grid gap-4 md:grid-cols-3" aria-label="Plans">
-        {PRICING_PLANS.map((plan) => {
+        {[
+          { ...FREE_PLAN, price: offers ? formatMoney(0, offers.currency) : '', period: '', saving: null as string | null },
+          ...(offers?.plans ?? []).map((offer) => ({
+            id: offer.type,
+            name: offer.name,
+            description: PASS_COPY[offer.type].description,
+            features: PREMIUM_FEATURES,
+            cta: PASS_COPY[offer.type].cta,
+            price: offer.price,
+            period: 'one payment',
+            saving: offer.saving,
+          })),
+        ].map((plan) => {
           const isCurrentPlan = isPremium && subscriptionStatus?.planType === plan.id
           const hasPendingPlan = Boolean(subscriptionStatus?.pendingPlanType)
           const isPendingPlan = hasPendingPlan && subscriptionStatus?.pendingPlanType === plan.id
@@ -167,17 +163,10 @@ function PricingContent() {
               <p className="mt-1 text-muted">{plan.description}</p>
 
               <p className="mt-6 flex items-baseline gap-2">
-                <span className="font-display text-metric tabular text-fg">
-                  {selectedRegion === 'india' ? plan.priceIndia : plan.priceInternational}
-                </span>
+                <span className="font-display text-metric tabular text-fg">{plan.price}</span>
                 {plan.period && <span className="text-muted">{plan.period}</span>}
               </p>
-              {'saving' in plan && <p className="mt-1 text-sm font-semibold text-action">{plan.saving[selectedRegion]}</p>}
-              {selectedRegion === 'international' && plan.id !== 'free' && (
-                <p className="mt-1 text-sm text-muted">
-                  Charged as {formatInrFromPaise(decidePricing({ planType: plan.id as PlanType, lockedTier: 'international' }).amountPaise)}
-                </p>
-              )}
+              {plan.saving && <p className="mt-1 text-sm font-semibold text-action">{plan.saving}</p>}
 
               <div className="mt-6">
                 {isCurrentPlan ? (

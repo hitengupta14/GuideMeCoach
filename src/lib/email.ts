@@ -4,6 +4,8 @@
 
 import { Resend } from 'resend'
 import { logger } from './logger'
+import { AI_FEATURE_LIMITS } from './ai-quota-limits'
+import { PLAN_DETAILS, REFUND_POLICY, formatMoney } from './plans'
 
 let resendInstance: Resend | null = null
 
@@ -229,115 +231,100 @@ If this wasn't you, you can ignore this email. Your account has not changed.`
   return { html, text }
 }
 
+/** Escapes text placed inside an HTML email. */
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+}
+
+const paidLimits = AI_FEATURE_LIMITS.paid
+const PREMIUM_INCLUDES = [
+  `${paidLimits.planner} AI workout plans a month`,
+  `${paidLimits.chat} messages a month with the AI coach`,
+  `${paidLimits.insights} AI progress reviews a month`,
+  `${paidLimits.edits} AI plan changes a month`,
+]
+
+function emailDate(iso: string) {
+  return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })
+}
+
+function simpleEmail(title: string, bodyHtml: string) {
+  return `<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body { font-family: Arial, sans-serif; line-height: 1.6; color: #1b1d1f; margin: 0; padding: 24px; background: #f4f5f2; }
+      .container { max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 8px; padding: 28px; }
+      .button { display: inline-block; background: #ffb224; color: #1b1d1f; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; }
+      td { padding: 6px 0; vertical-align: top; }
+      .footer { color: #5c6166; font-size: 12px; margin-top: 24px; }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1 style="font-size: 22px; margin-top: 0;">${escapeHtml(title)}</h1>
+      ${bodyHtml}
+      <p class="footer">Questions? Reply to this email or write to support@guidemecoach.com.<br />&copy; ${new Date().getFullYear()} GuideMeCoach</p>
+    </div>
+  </body>
+</html>`
+}
+
 /**
- * Payment success email template
+ * Sent after a payment is captured. Premium is a prepaid pass: it does not renew.
  */
 export function getPaymentSuccessEmailHtml(options: {
   name: string
   planType: 'premium' | 'premium-yearly'
   amount: number
+  currency: string
   subscriptionEndsAt: string
   appUrl: string
 }): { html: string; text: string } {
-  const planName = options.planType === 'premium-yearly' ? 'Premium Yearly' : 'Premium Monthly'
-  const formattedAmount = (options.amount / 100).toFixed(2)
-  
-  const html = `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <style>
-        body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
-        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-        .header { background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; padding: 30px; text-align: center; }
-        .content { background: #f9f9f9; padding: 30px; }
-        .success-icon { font-size: 60px; margin-bottom: 20px; }
-        .button { display: inline-block; background: #10b981; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; margin: 20px 0; }
-        .details { background: white; padding: 20px; border-radius: 8px; margin: 20px 0; }
-        .details-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #e5e7eb; }
-        .footer { text-align: center; padding: 20px; color: #666; font-size: 12px; }
-      </style>
-    </head>
-    <body>
-      <div class="container">
-        <div class="header">
-          <div class="success-icon"></div>
-          <h1>Payment Successful!</h1>
-        </div>
-        <div class="content">
-          <h2>Welcome to GuideMeCoach Premium, ${options.name}! </h2>
-          <p>Your payment has been processed successfully. You now have access to all premium features!</p>
-          
-          <div class="details">
-            <div class="details-row">
-              <strong>Plan:</strong>
-              <span>${planName}</span>
-            </div>
-            <div class="details-row">
-              <strong>Amount Paid:</strong>
-              <span>₹${formattedAmount}</span>
-            </div>
-            <div class="details-row">
-              <strong>Subscription Valid Until:</strong>
-              <span>${new Date(options.subscriptionEndsAt).toLocaleDateString()}</span>
-            </div>
-          </div>
+  const planName = PLAN_DETAILS[options.planType].name
+  const paid = formatMoney(options.amount, options.currency)
+  const until = emailDate(options.subscriptionEndsAt)
 
-          <h3>What's Included:</h3>
-          <ul>
-            <li> AI Workout Planner (2/month)</li>
-            <li> AI Chat Support (25 messages/month)</li>
-            <li> AI Weekly Insights (1/week)</li>
-            <li> AI Plan Edits (3/month)</li>
-            <li> Priority support</li>
-            <li> Ad-free experience</li>
-          </ul>
+  const html = simpleEmail(
+    'Payment received',
+    `<p>Hi ${escapeHtml(options.name)}, thank you. Premium is on.</p>
+      <table>
+        <tr><td style="padding-right: 16px;"><strong>Pass</strong></td><td>${escapeHtml(planName)}</td></tr>
+        <tr><td style="padding-right: 16px;"><strong>Paid</strong></td><td>${escapeHtml(paid)}</td></tr>
+        <tr><td style="padding-right: 16px;"><strong>Premium until</strong></td><td>${escapeHtml(until)}</td></tr>
+      </table>
+      <p>This was a one-time payment. It does not renew, and we will never charge you again automatically. We will email you before it ends.</p>
+      <p><strong>Included:</strong></p>
+      <ul>${PREMIUM_INCLUDES.map((i) => `<li>${escapeHtml(i)}</li>`).join('')}</ul>
+      <p>${escapeHtml(REFUND_POLICY)}</p>
+      <p><a class="button" href="${options.appUrl}/today">Open GuideMeCoach</a></p>`
+  )
 
-          <p style="text-align: center;">
-            <a href="${options.appUrl}" class="button">Start Your Premium Journey</a>
-          </p>
-        </div>
-        <div class="footer">
-          <p>Questions? Reply to this email or contact us at support@guidemecoach.com</p>
-          <p>&copy; 2026 GuideMeCoach. All rights reserved.</p>
-        </div>
-      </div>
-    </body>
-    </html>
-  `
+  const text = `Payment received
 
-  const text = `
-Payment Successful! 
+Hi ${options.name}, thank you. Premium is on.
 
-Welcome to GuideMeCoach Premium, ${options.name}!
+Pass: ${planName}
+Paid: ${paid}
+Premium until: ${until}
 
-Your payment has been processed successfully.
+This was a one-time payment. It does not renew, and we will never charge you again automatically. We will email you before it ends.
 
-Payment Details:
-- Plan: ${planName}
-- Amount Paid: ₹${formattedAmount}
-- Subscription Valid Until: ${new Date(options.subscriptionEndsAt).toLocaleDateString()}
+Included:
+${PREMIUM_INCLUDES.map((i) => `- ${i}`).join('\n')}
 
-	What's Included:
- AI Workout Planner (2/month)
- AI Chat Support (25 messages/month)
- AI Weekly Insights (1/week)
- AI Plan Edits (3/month)
- Priority support
- Ad-free experience
+${REFUND_POLICY}
 
-Start your premium journey: ${options.appUrl}
+Open GuideMeCoach: ${options.appUrl}/today
 
-Questions? Reply to this email or contact us at support@guidemecoach.com
-
-© 2026 GuideMeCoach. All rights reserved.
-  `
+Questions? Reply to this email or write to support@guidemecoach.com.`
 
   return { html, text }
 }
 
 /**
- * Subscription expiry warning email template
+ * Sent before a pass ends. Nothing renews, so this is the person's only reminder to extend.
  */
 export function getSubscriptionExpiryEmailHtml(options: {
   name: string
@@ -345,82 +332,25 @@ export function getSubscriptionExpiryEmailHtml(options: {
   subscriptionEndsAt: string
   appUrl: string
 }): { html: string; text: string } {
-  const urgency = options.daysRemaining <= 3 ? 'urgent' : 'warning'
-  const color = urgency === 'urgent' ? '#ef4444' : '#f59e0b'
-  
-  const html = `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <style>
-        body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
-        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-        .header { background: ${color}; color: white; padding: 30px; text-align: center; }
-        .content { background: #f9f9f9; padding: 30px; }
-        .button { display: inline-block; background: ${color}; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; margin: 20px 0; }
-        .warning-box { background: #fef3c7; border-left: 4px solid ${color}; padding: 20px; margin: 20px 0; }
-        .footer { text-align: center; padding: 20px; color: #666; font-size: 12px; }
-      </style>
-    </head>
-    <body>
-      <div class="container">
-        <div class="header">
-          <h1> Your Premium Subscription is Expiring Soon</h1>
-        </div>
-        <div class="content">
-          <h2>Hi ${options.name},</h2>
-          
-          <div class="warning-box">
-            <h3 style="margin-top: 0; color: ${color};">
-              ${options.daysRemaining} Day${options.daysRemaining !== 1 ? 's' : ''} Remaining
-            </h3>
-            <p>Your GuideMeCoach Premium subscription will expire on <strong>${new Date(options.subscriptionEndsAt).toLocaleDateString()}</strong></p>
-          </div>
+  const until = emailDate(options.subscriptionEndsAt)
+  const days = `${options.daysRemaining} day${options.daysRemaining !== 1 ? 's' : ''}`
 
-          <p>After expiration, you'll lose access to:</p>
-          <ul>
-            <li> AI Workout Planner</li>
-            <li> AI Chat Support</li>
-            <li> AI Weekly Insights</li>
-            <li> AI Plan Edits</li>
-          </ul>
+  const html = simpleEmail(
+    `Premium ends in ${days}`,
+    `<p>Hi ${escapeHtml(options.name)}, your Premium pass ends on <strong>${escapeHtml(until)}</strong>.</p>
+      <p>Passes do not renew, so nothing will be charged. After that date your plans, workout log and progress stay, and the AI features stop until you buy another pass. A pass bought now starts when this one ends, so you lose no days.</p>
+      <p><a class="button" href="${options.appUrl}/pricing">Extend Premium</a></p>`
+  )
 
-          <p><strong>Don't let your progress stop!</strong> Renew now to keep all premium features.</p>
+  const text = `Premium ends in ${days}
 
-          <p style="text-align: center;">
-            <a href="${options.appUrl}/pricing" class="button">Renew Subscription</a>
-          </p>
-        </div>
-        <div class="footer">
-          <p>Questions? Contact us at support@guidemecoach.com</p>
-          <p>&copy; 2026 GuideMeCoach. All rights reserved.</p>
-        </div>
-      </div>
-    </body>
-    </html>
-  `
+Hi ${options.name}, your Premium pass ends on ${until}.
 
-  const text = `
- Your Premium Subscription is Expiring Soon
+Passes do not renew, so nothing will be charged. After that date your plans, workout log and progress stay, and the AI features stop until you buy another pass. A pass bought now starts when this one ends, so you lose no days.
 
-Hi ${options.name},
+Extend Premium: ${options.appUrl}/pricing
 
-${options.daysRemaining} Day${options.daysRemaining !== 1 ? 's' : ''} Remaining!
-
-Your GuideMeCoach Premium subscription will expire on ${new Date(options.subscriptionEndsAt).toLocaleDateString()}
-
-	After expiration, you'll lose access to:
- AI Workout Planner
- AI Chat Support
- AI Weekly Insights
- AI Plan Edits
-
-Don't let your progress stop! Renew now: ${options.appUrl}/pricing
-
-Questions? Contact us at support@guidemecoach.com
-
-© 2026 GuideMeCoach. All rights reserved.
-  `
+Questions? Reply to this email or write to support@guidemecoach.com.`
 
   return { html, text }
 }
@@ -433,6 +363,7 @@ export async function sendPaymentSuccessEmail(options: {
   name: string
   planType: 'premium' | 'premium-yearly'
   amount: number
+  currency: string
   subscriptionEndsAt: string
 }): Promise<boolean> {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
@@ -440,7 +371,7 @@ export async function sendPaymentSuccessEmail(options: {
 
   return sendEmail({
     to: options.email,
-    subject: ' Payment Successful - Welcome to GuideMeCoach Premium!',
+    subject: 'Payment received: GuideMeCoach Premium',
     html,
     text,
   })
@@ -458,9 +389,7 @@ export async function sendSubscriptionExpiryEmail(options: {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
   const { html, text } = getSubscriptionExpiryEmailHtml({ ...options, appUrl })
 
-  const subject = options.daysRemaining <= 3 
-    ? ` URGENT: Premium expires in ${options.daysRemaining} day${options.daysRemaining !== 1 ? 's' : ''}!`
-    : `⏰ Premium expires in ${options.daysRemaining} days`
+  const subject = `Your Premium pass ends in ${options.daysRemaining} day${options.daysRemaining !== 1 ? 's' : ''}`
 
   return sendEmail({
     to: options.email,

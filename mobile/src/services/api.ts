@@ -294,6 +294,12 @@ export const apiClient = {
   },
 
   // ===== Subscription (v1) =====
+  /** The passes this person would pay for, in their currency; decided on the server. */
+  async getPassOffers() {
+    const res: any = await this.request('/v1/subscription/plans', { method: 'GET' });
+    return res?.data ?? res;
+  },
+
   async getSubscriptionStatus() {
     const res: any = await this.request('/v1/subscription/status', { method: 'GET' });
     return res?.data ?? res;
@@ -304,11 +310,6 @@ export const apiClient = {
       method: 'POST',
       body: JSON.stringify({ planType, paymentMethodId }),
     });
-  },
-
-  async cancelSubscription() {
-    const res: any = await this.request('/v1/subscription/cancel', { method: 'POST' });
-    return res?.data ?? res;
   },
 
   async getSubscriptionHistory(limit: number = 20) {
@@ -323,10 +324,6 @@ export const apiClient = {
     return res?.data ?? res;
   },
 
-  async resumeSubscription() {
-    const res: any = await this.request('/v1/subscription/resume', { method: 'POST' });
-    return res?.data ?? res;
-  },
 
   // ===== Exercises =====
   async listExercises(params: Record<string, string | number | boolean> = {}) {

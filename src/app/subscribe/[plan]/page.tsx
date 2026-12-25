@@ -1,367 +1,194 @@
-"use client";
+'use client'
 
-import { useState } from "react";
-import { useParams, useRouter } from "next/navigation";
-import Script from "next/script";
-import { useSession } from "@/hooks/useSession";
-import { useAPIError } from "@/hooks/useAPIError";
-import { apiWrapper } from "@/lib/api-wrapper";
-import { PricingRegionSelector } from "@/components/PricingRegionSelector";
-import { decidePricing, type PlanType } from "@/lib/pricing";
+import { useState } from 'react'
+import { useParams, useRouter } from 'next/navigation'
+import Script from 'next/script'
+import { Check } from 'lucide-react'
+import { useSession } from '@/hooks/useSession'
+import { usePlans } from '@/hooks/usePlans'
+import { useAPIError } from '@/hooks/useAPIError'
+import { apiWrapper } from '@/lib/api-wrapper'
+import { AI_FEATURE_LIMITS } from '@/lib/ai-quota-limits'
+import { isPlanType } from '@/lib/plans'
+import { Button, ButtonLink, ErrorState, Notice, Panel, Skeleton } from '@/components/ui'
 
-// Add Razorpay types
 declare global {
   interface Window {
-    Razorpay: any;
+    Razorpay: any
   }
 }
 
-const PLANS = {
-  premium: {
-    name: "Premium",
-    priceIndia: 299,
-    priceInternational: 5,
-    currencyIndia: "₹",
-    currencyInternational: "$",
-    period: "month",
-    apiPlanType: "pro",
-    features: [
-      "All Free features",
-      "AI Workout Planner (2/month)",
-      "AI Chat Support (25 messages/month)",
-      "AI Weekly Insights (1/week)",
-      "AI Plan Edits (3/month)",
-      "Priority support",
-      "Ad-free experience",
-    ],
-  },
-  "premium-yearly": {
-    name: "Premium Yearly",
-    priceIndia: 2499,
-    priceInternational: 49,
-    currencyIndia: "₹",
-    currencyInternational: "$",
-    period: "year",
-    apiPlanType: "pro_yearly",
-    features: [
-      "All Premium features",
-      "All AI features",
-      "Priority support",
-      "Early access to new features",
-      "Save 16% vs monthly",
-    ],
-  },
-};
+const paid = AI_FEATURE_LIMITS.paid
+const INCLUDED = [
+  `${paid.planner} AI workout plans a month`,
+  `${paid.chat} messages a month with the AI coach`,
+  `${paid.insights} AI progress reviews a month`,
+  `${paid.edits} AI plan changes a month`,
+  'Everything in Free',
+]
 
+/**
+ * Checkout for one prepaid pass. The price comes from the server (PAY-08) and is the amount
+ * Razorpay charges; access is granted on the server after the payment is captured.
+ */
 export default function SubscribePage() {
-  const router = useRouter();
-  const params = useParams();
-  const { user, isLoading: isSessionLoading } = useSession({ required: true });
-  const { handleError, handleSuccess, handleLoading, dismissToast } = useAPIError();
+  const router = useRouter()
+  const params = useParams<{ plan: string | string[] }>()
+  const { user, isLoading: isSessionLoading } = useSession({ required: true })
+  const plansQuery = usePlans()
+  const { handleError, handleSuccess, handleLoading, dismissToast } = useAPIError()
 
-  const planParam = Array.isArray((params as any).plan) ? (params as any).plan?.[0] : (params as any).plan;
-  const planKey = (planParam || "premium") as keyof typeof PLANS;
-  const plan = PLANS[planKey] || PLANS.premium;
+  const planParam = Array.isArray(params.plan) ? params.plan[0] : params.plan
+  const planType = isPlanType(planParam) ? planParam : 'premium'
+  const offer = plansQuery.data?.plans.find((p) => p.type === planType)
 
-  const planType: PlanType = planKey === "premium-yearly" ? "premium-yearly" : "premium";
-  const formatInrFromPaise = (paise: number) =>
-    new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      maximumFractionDigits: 0,
-      minimumFractionDigits: 0,
-    }).format(paise / 100);
+  const [isProcessing, setIsProcessing] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [paidNotice, setPaidNotice] = useState(false)
 
-  const [selectedRegion, setSelectedRegion] = useState<
-    "india" | "international"
-  >("india");
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
+  const waitForPremium = async (timeoutMs = 20000) => {
+    const start = Date.now()
+    while (Date.now() - start < timeoutMs) {
+      try {
+        const res = await fetch('/api/v1/subscription/status', { credentials: 'include' })
+        if (res.ok && (await res.json())?.data?.isPremium) return true
+      } catch {
+        // Keep waiting through a brief network problem.
+      }
+      await new Promise((r) => setTimeout(r, 1500))
+    }
+    return false
+  }
 
-  const billedPaise = decidePricing({
-    planType,
-    lockedTier: selectedRegion,
-  }).amountPaise;
-  const billedLabel = formatInrFromPaise(billedPaise);
-
-  const handleSubscribe = async () => {
-    if (!user?.id) return;
-
-    const toastId = handleLoading("Creating payment order...");
-    setIsProcessing(true);
-    setError(null);
+  const handlePay = async () => {
+    if (!user?.id) return
+    const toastId = handleLoading('Preparing payment…')
+    setIsProcessing(true)
+    setError(null)
 
     try {
-      // Step 1: Create Razorpay order
-      const { data: orderData, error: orderError } = await apiWrapper.post<any>(
-        "/api/v1/subscription/create",
-        {
-          displayRegion: selectedRegion,
-          planType: planKey,
-        }
-      );
-
-      dismissToast(toastId);
-
+      const { data: orderData, error: orderError } = await apiWrapper.post<any>('/api/v1/subscription/create', { planType })
+      dismissToast(toastId)
       if (orderError) {
-        await handleError(orderError);
-        setIsProcessing(false);
-        return;
+        await handleError(orderError)
+        setIsProcessing(false)
+        return
       }
+      const order = orderData.data
+      if (typeof window === 'undefined' || !window.Razorpay) throw new Error('The payment window did not load. Reload the page and try again.')
 
-      const data = orderData;
-
-      // Step 2: Open Razorpay checkout
-      if (typeof window !== "undefined" && window.Razorpay) {
-        const options = {
-          key: data.data.keyId,
-          amount: data.data.amount,
-          currency: data.data.currency,
-          name: "GuideMeCoach",
-          description: data.data.plan.name,
-          image: `${window.location.origin}/brand/guidemecoach-mark.png`,
-          order_id: data.data.orderId,
-          prefill: {
-            name: data.data.userDetails.name,
-            email: data.data.userDetails.email,
+      const razorpay = new window.Razorpay({
+        key: order.keyId,
+        amount: order.amount,
+        currency: order.currency,
+        name: 'GuideMeCoach',
+        description: order.plan.name,
+        image: `${window.location.origin}/brand/guidemecoach-mark.png`,
+        order_id: order.orderId,
+        prefill: { name: order.userDetails.name, email: order.userDetails.email },
+        theme: { color: '#FFB224' },
+        handler: async (response: any) => {
+          const verifyToastId = handleLoading('Confirming payment…')
+          const { error: verifyError } = await apiWrapper.post<any>('/api/v1/subscription/verify', {
+            razorpay_order_id: response.razorpay_order_id,
+            razorpay_payment_id: response.razorpay_payment_id,
+            razorpay_signature: response.razorpay_signature,
+          })
+          dismissToast(verifyToastId)
+          if (verifyError) {
+            await handleError(verifyError)
+            setIsProcessing(false)
+            return
+          }
+          setPaidNotice(true)
+          if (await waitForPremium()) handleSuccess('Premium is on.')
+          router.push('/pricing?from=payment')
+        },
+        modal: {
+          ondismiss: () => {
+            setIsProcessing(false)
+            setError('Payment cancelled. Nothing was charged.')
           },
-          theme: {
-            color: "#FFB224", // brand marigold (action-fill token)
-          },
-          handler: async function (response: any) {
-            // Payment successful - verify on backend
-            const verifyToastId = handleLoading("Verifying payment...");
-            
-            const { data: verifyData, error: verifyError } = await apiWrapper.post<any>(
-              "/api/v1/subscription/verify",
-              {
-                razorpay_order_id: response.razorpay_order_id,
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_signature: response.razorpay_signature,
-                planType: planKey,
-              }
-            );
-
-            dismissToast(verifyToastId);
-
-              if (verifyError) {
-                await handleError(verifyError);
-                setIsProcessing(false);
-                return;
-              }
-
-              // Webhook is the canonical source of truth; verification just confirms signature.
-              // Poll subscription status briefly so the user doesn't land on Pricing before activation.
-              const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-              const waitForPremium = async (timeoutMs = 20000) => {
-                const start = Date.now();
-                while (Date.now() - start < timeoutMs) {
-                  try {
-                    const res = await fetch("/api/user/subscription/status", {
-                      credentials: "include",
-                    });
-                    if (res.ok) {
-                      const json = await res.json();
-                      if (json?.data?.isPremium) return true;
-                    }
-                  } catch {
-                    // ignore transient errors while waiting
-                  }
-                  await sleep(1500);
-                }
-                return false;
-              };
-
-              handleSuccess("Payment verified. Activating your subscription...");
-              setSuccess(true);
-
-              const activated = await waitForPremium();
-              if (activated) {
-                handleSuccess("Subscription activated! You're now premium.");
-              }
-
-              router.push("/pricing?from=payment");
-            },
-            modal: {
-              ondismiss: function () {
-                setIsProcessing(false);
-                setError("Payment cancelled");
-            },
-          },
-        };
-
-        const razorpay = new window.Razorpay(options);
-        razorpay.on('payment.failed', function (response: any) {
-          setError(`Payment failed: ${response.error.description}`);
-          setIsProcessing(false);
-        });
-        razorpay.open();
-      } else {
-        throw new Error("Razorpay SDK not loaded");
-      }
+        },
+      })
+      razorpay.on('payment.failed', (response: any) => {
+        setError(`Payment failed: ${response.error.description}`)
+        setIsProcessing(false)
+      })
+      razorpay.open()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "An error occurred");
-      setIsProcessing(false);
+      setError(err instanceof Error ? err.message : 'Something went wrong. Try again.')
+      setIsProcessing(false)
     }
-  };
+  }
 
-  if (isSessionLoading) {
+  if (isSessionLoading || plansQuery.isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-info/40 mx-auto mb-4"></div>
-          <p className="text-muted">Loading...</p>
-        </div>
+      <div className="mx-auto max-w-reading space-y-6 px-4 py-10" aria-busy="true">
+        <span className="sr-only">Loading checkout</span>
+        <Skeleton className="h-11 w-64" />
+        <Skeleton className="h-80" />
       </div>
-    );
+    )
   }
 
   return (
-    <div className="min-h-screen py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-2xl mx-auto">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <h1 className="text-3xl sm:text-4xl font-bold text-fg mb-2">
-            Upgrade to {plan.name}
-          </h1>
-          <p className="text-muted">
-            Get access to premium AI features
+    <div className="mx-auto max-w-reading space-y-6 px-4 py-10">
+      <header>
+        <h1 className="font-display text-display text-fg">{offer?.name ?? 'Premium'}</h1>
+        <p className="mt-2 text-lg text-muted">One payment. Nothing renews.</p>
+      </header>
+
+      {paidNotice && (
+        <Notice tone="success" title="Payment received" live>
+          <p>Turning Premium on. This usually takes a few seconds.</p>
+        </Notice>
+      )}
+      {error && (
+        <Notice tone="danger" title="Not paid" live>
+          <p>{error}</p>
+        </Notice>
+      )}
+
+      {!offer ? (
+        <ErrorState title="Prices could not be loaded" onRetry={() => plansQuery.refetch()} retrying={plansQuery.isFetching}>
+          <p>Check your connection and try again.</p>
+        </ErrorState>
+      ) : (
+        <Panel>
+          <p className="flex items-baseline gap-2">
+            <span className="font-display text-metric tabular text-fg">{offer.price}</span>
+            <span className="text-muted">for {offer.months === 12 ? 'one year' : 'one month'}</span>
           </p>
-        </div>
+          {offer.saving && <p className="mt-1 text-sm font-semibold text-action">{offer.saving}</p>}
+          <p className="mt-2 text-sm text-muted">{plansQuery.data?.reason}</p>
 
-        {/* Success Message */}
-        {success && (
-          <div className="mb-6 p-4 bg-success/10 border border-success/50 rounded-lg">
-            <p className="text-success">
-               Subscription successful! Redirecting to dashboard...
-            </p>
-          </div>
-        )}
-
-        {/* Error Message */}
-        {error && (
-          <div className="mb-6 p-4 bg-danger/10 border border-danger/50 rounded-lg">
-            <p className="text-danger">{error}</p>
-          </div>
-        )}
-
-        {/* Regional Pricing Selector */}
-        <div className="mb-8">
-          <PricingRegionSelector
-            defaultRegion="india"
-            onRegionChange={setSelectedRegion}
-          />
-        </div>
-
-        {/* Plan Card */}
-        <div className="bg-surface rounded-lg shadow-lg p-8 mb-8">
-          <div className="mb-6">
-            <h2 className="text-2xl font-bold text-fg mb-2">
-              {plan.name}
-            </h2>
-	            <div className="flex items-baseline gap-2 mb-4">
-	              <span className="text-5xl font-bold text-fg">
-	                {selectedRegion === "india"
-	                  ? plan.currencyIndia
-	                  : plan.currencyInternational}
-	                {selectedRegion === "india"
-	                  ? plan.priceIndia
-	                  : plan.priceInternational}
-	              </span>
-	              <span className="text-muted">
-	                per {plan.period}
-	              </span>
-	            </div>
-	            {selectedRegion === "international" && (
-	              <p className="text-xs text-muted">
-	                Billed in INR via Razorpay: <span className="font-semibold">{billedLabel}</span> (your bank converts)
-	              </p>
-	            )}
-	          </div>
-
-          {/* Features List */}
-          <div className="mb-8 space-y-3">
-            <p className="text-sm font-semibold text-muted uppercase tracking-wide mb-4">
-              Includes:
-            </p>
-            {plan.features.map((feature, idx) => (
-              <div key={idx} className="flex items-start gap-3">
-                <svg
-                  className="h-5 w-5 text-success mt-0.5 flex-shrink-0"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                <span className="text-fg">
-                  {feature}
-                </span>
-              </div>
+          <ul className="mt-6 space-y-3 border-t border-line pt-6">
+            {INCLUDED.map((item) => (
+              <li key={item} className="flex items-start gap-3 text-fg">
+                <Check className="mt-0.5 h-5 w-5 shrink-0 text-success" aria-hidden="true" />
+                {item}
+              </li>
             ))}
+          </ul>
+
+          <div className="mt-6 space-y-3">
+            <Button fullWidth size="lg" onClick={handlePay} loading={isProcessing}>
+              Pay {offer.price}
+            </Button>
+            <p className="text-sm text-muted">
+              If you already have Premium, this pass starts when the current one ends, so you lose no days. We email you before
+              it ends. {plansQuery.data?.refundPolicy}
+            </p>
           </div>
+        </Panel>
+      )}
 
-          {/* CTA Button */}
-          <button
-            onClick={handleSubscribe}
-            disabled={isProcessing}
-            className="w-full bg-action-fill hover:bg-action-fill/90 disabled:bg-line text-on-action font-semibold py-3 px-4 rounded-lg transition-colors mb-4"
-          >
-            {isProcessing ? "Processing..." : "Subscribe Now"}
-          </button>
+      <ButtonLink href="/pricing" variant="quiet">
+        Compare passes
+      </ButtonLink>
 
-          <p className="text-center text-sm text-muted">
-            One payment for one {plan.period}. It does not renew automatically.
-          </p>
-        </div>
-
-        {/* FAQ Section */}
-        <div className="bg-surface rounded-lg shadow-lg p-8">
-          <h3 className="text-lg font-bold text-fg mb-6">
-            Frequently Asked Questions
-          </h3>
-
-          <div className="space-y-6">
-            <div>
-              <h4 className="font-semibold text-fg mb-2">
-                Will I be charged again?
-              </h4>
-              <p className="text-muted">
-                No. You pay once for one month or one year, and Premium ends on that date. We never charge you again automatically.
-              </p>
-            </div>
-
-	            <div>
-	              <h4 className="font-semibold text-fg mb-2">
-	                Is there a free trial?
-	              </h4>
-	              <p className="text-muted">
-	                No. You pay the full price when you upgrade, and Premium starts as soon as the payment is confirmed. You can use the free plan for as long as you like.
-	              </p>
-	            </div>
-
-            <div>
-              <h4 className="font-semibold text-fg mb-2">
-                What payment methods do you accept?
-              </h4>
-              <p className="text-muted">
-                We accept all major credit and debit cards through secure
-                payment processing.
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Load Razorpay SDK */}
-      <Script
-        src="https://checkout.razorpay.com/v1/checkout.js"
-        strategy="afterInteractive"
-      />
+      <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="afterInteractive" />
     </div>
-  );
+  )
 }

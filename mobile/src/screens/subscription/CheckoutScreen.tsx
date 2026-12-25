@@ -16,86 +16,21 @@ import { lightColors, darkColors } from '../../theme/colors';
 import { apiClient } from '../../services/api';
 import { useAuthStore } from '../../store/auth';
 import ScreenHeader from '../../components/ScreenHeader';
+import { usePassOffers } from '../../hooks/usePassOffers';
 
 type CheckoutRouteParams = {
   Checkout: {
     planId: 'premium' | 'premium-yearly';
-    displayRegion?: 'india' | 'international';
   };
 };
 
-interface PlanDetails {
-  id: string;
-  name: string;
-  period: string;
-  features: string[];
-  savings?: string;
-}
-
-const PLAN_DETAILS: Record<string, PlanDetails> = {
-  premium: {
-    id: 'premium',
-    name: 'Premium Monthly',
-    period: '/month',
-    features: [
-      'AI Workout Planner (2/month)',
-      'AI Chat Support (25 messages/month)',
-      'AI Weekly Insights (1/week)',
-      'AI Plan Edits (3/month)',
-      'Priority support',
-      'Ad-free experience',
-    ],
-  },
-  'premium-yearly': {
-    id: 'premium-yearly',
-    name: 'Premium Yearly',
-    period: '/year',
-    features: [
-      'All Premium features included',
-      'Priority support',
-      'Early access to new features',
-      'Save ₹1,089/year vs monthly',
-    ],
-    savings: 'Save 30% vs monthly',
-  },
-};
-
-const DISPLAY_PRICES: Record<
-  'india' | 'international',
-  Record<'premium' | 'premium-yearly', string>
-> = {
-  india: {
-    premium: '₹299',
-    'premium-yearly': '₹2,499',
-  },
-  international: {
-    premium: '$5',
-    'premium-yearly': '$49',
-  },
-};
-
-const BILLED_PAISE: Record<
-  'india' | 'international',
-  Record<'premium' | 'premium-yearly', number>
-> = {
-  india: {
-    premium: 29900,
-    'premium-yearly': 249900,
-  },
-  international: {
-    premium: 41500,
-    'premium-yearly': 406700,
-  },
-};
-
-function formatInrFromPaise(paise: number): string {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 0,
-    minimumFractionDigits: 0,
-  }).format(paise / 100);
-}
+const INCLUDED = [
+  '2 AI workout plans a month',
+  '25 messages a month with the AI coach',
+  '4 AI progress reviews a month',
+  '3 AI plan changes a month',
+  'Everything in Free',
+];
 
 export default function CheckoutScreen() {
   const { theme } = useThemeStore();
@@ -104,16 +39,12 @@ export default function CheckoutScreen() {
   const route = useRoute<RouteProp<CheckoutRouteParams, 'Checkout'>>();
   const { user } = useAuthStore();
 
-  const planId = route.params?.planId || 'premium';
-  const plan = PLAN_DETAILS[planId];
+  const planId = route.params?.planId === 'premium-yearly' ? 'premium-yearly' : 'premium';
+  const offersQuery = usePassOffers();
+  const plan = offersQuery.data?.plans.find((p) => p.type === planId);
 
   const [isProcessing, setIsProcessing] = useState(false);
-  const [selectedRegion, setSelectedRegion] = useState<'india' | 'international'>(
-    route.params?.displayRegion || 'india'
-  );
   const checkoutLogoUrl = process.env.EXPO_PUBLIC_RAZORPAY_LOGO_URL;
-  const displayPrice = DISPLAY_PRICES[selectedRegion]?.[planId] || DISPLAY_PRICES.india.premium;
-  const billedLabel = formatInrFromPaise(BILLED_PAISE[selectedRegion]?.[planId] || BILLED_PAISE.india.premium);
   const isExpoGo = (Constants as any)?.appOwnership === 'expo';
 
   useEffect(() => {
@@ -141,10 +72,7 @@ export default function CheckoutScreen() {
       // Step 1: Create Razorpay order on backend
       const orderResponse: any = await apiClient.request('/v1/subscription/create', {
         method: 'POST',
-        body: JSON.stringify({
-          planType: planId,
-          displayRegion: selectedRegion,
-        }),
+        body: JSON.stringify({ planType: planId }),
       });
 
       if (!orderResponse?.data) {
@@ -155,7 +83,7 @@ export default function CheckoutScreen() {
 
       // Step 2: Open Razorpay checkout
       const options = {
-        description: plan.name,
+        description: plan?.name ?? 'GuideMeCoach Premium',
         ...(checkoutLogoUrl ? { image: checkoutLogoUrl } : {}),
         currency: currency,
         key: keyId,
@@ -206,7 +134,6 @@ export default function CheckoutScreen() {
             razorpay_order_id: paymentData.razorpay_order_id,
             razorpay_payment_id: paymentData.razorpay_payment_id,
             razorpay_signature: paymentData.razorpay_signature,
-            planType: planId,
           }),
         }
       );
@@ -407,8 +334,20 @@ export default function CheckoutScreen() {
   if (!plan) {
     return (
       <View style={styles.container}>
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <Text style={{ color: colors.text }}>Invalid plan selected</Text>
+        <ScreenHeader title="Checkout" onBackPress={() => navigation.goBack()} />
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
+          {offersQuery.isLoading ? (
+            <ActivityIndicator color={colors.primary} accessibilityLabel="Loading price" />
+          ) : (
+            <>
+              <Text style={{ color: colors.text, textAlign: 'center', marginBottom: 16 }}>
+                The price could not be loaded. Check your connection and try again.
+              </Text>
+              <TouchableOpacity onPress={() => offersQuery.refetch()} accessibilityRole="button">
+                <Text style={{ color: colors.primary, fontWeight: '700' }}>Try again</Text>
+              </TouchableOpacity>
+            </>
+          )}
         </View>
       </View>
     );
@@ -425,25 +364,17 @@ export default function CheckoutScreen() {
           <View style={styles.planCard}>
             <View style={styles.planHeader}>
               <Text style={styles.planName}>{plan.name}</Text>
-              {plan.savings && (
-                <View style={styles.savingsBadge}>
-                  <Text style={styles.savingsText}>{plan.savings}</Text>
-                </View>
-              )}
             </View>
 
             <View style={styles.priceRow}>
-              <Text style={styles.price}>{displayPrice}</Text>
-              <Text style={styles.period}>{plan.period}</Text>
+              <Text style={styles.price}>{plan.price}</Text>
+              <Text style={styles.period}>for one {plan.period}</Text>
             </View>
-            {selectedRegion === 'international' && (
-              <Text style={styles.disclaimer}>
-                Billed in INR via Razorpay: {billedLabel} (your bank converts)
-              </Text>
-            )}
+            {plan.saving ? <Text style={styles.disclaimer}>{plan.saving}</Text> : null}
+            <Text style={styles.disclaimer}>{offersQuery.data?.reason}</Text>
 
             <View style={styles.featuresList}>
-              {plan.features.map((feature, index) => (
+              {INCLUDED.map((feature, index) => (
                 <View key={index} style={styles.featureItem}>
                   <MaterialCommunityIcons
                     name="check-circle"
@@ -455,48 +386,6 @@ export default function CheckoutScreen() {
               ))}
             </View>
           </View>
-        </View>
-
-        {/* Region Selector */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Billing Region</Text>
-          <View style={styles.regionSelector}>
-            <TouchableOpacity
-              style={[
-                styles.regionButton,
-                selectedRegion === 'india' && styles.regionButtonActive,
-              ]}
-              onPress={() => setSelectedRegion('india')}
-            >
-              <Text
-                style={[
-                  styles.regionButtonText,
-                  selectedRegion === 'india' && styles.regionButtonTextActive,
-                ]}
-              >
-                India
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                styles.regionButton,
-                selectedRegion === 'international' && styles.regionButtonActive,
-              ]}
-              onPress={() => setSelectedRegion('international')}
-            >
-              <Text
-                style={[
-                  styles.regionButtonText,
-                  selectedRegion === 'international' && styles.regionButtonTextActive,
-                ]}
-              >
-                International
-              </Text>
-            </TouchableOpacity>
-          </View>
-          <Text style={styles.disclaimer}>
-            * Final price is decided server-side based on your detected country at checkout. Razorpay charges in INR; USD is display-only.
-          </Text>
         </View>
 
         {/* Trust Badges */}
@@ -539,13 +428,13 @@ export default function CheckoutScreen() {
           ) : (
             <>
               <MaterialCommunityIcons name="lock" size={24} color="#fff" />
-              <Text style={styles.paymentButtonText}>Complete Payment</Text>
+              <Text style={styles.paymentButtonText}>Pay {plan.price}</Text>
             </>
           )}
         </TouchableOpacity>
 
         <Text style={styles.secureText}>
-           Secured by Razorpay • 256-bit SSL Encryption
+          Payment by Razorpay. We never see or store your card details.
         </Text>
 
         {/* FAQ */}
@@ -560,26 +449,22 @@ export default function CheckoutScreen() {
           </View>
 
           <View style={styles.faqItem}>
-            <Text style={styles.faqQuestion}>What payment methods are accepted?</Text>
-            <Text style={styles.faqAnswer}>
-              We accept all major credit/debit cards, UPI, Net Banking, and popular
-              wallets through Razorpay.
-            </Text>
+            <Text style={styles.faqQuestion}>Can I get a refund?</Text>
+            <Text style={styles.faqAnswer}>{offersQuery.data?.refundPolicy}</Text>
           </View>
 
           <View style={styles.faqItem}>
             <Text style={styles.faqQuestion}>When does Premium end?</Text>
             <Text style={styles.faqAnswer}>
-              After one month or one year, depending on the plan you choose. Buy again whenever
-              you want to continue.
+              After one month or one year, depending on the pass. We email you before it ends.
+              A pass bought while Premium is active starts when the current one ends.
             </Text>
           </View>
 
           <View style={styles.faqItem}>
-            <Text style={styles.faqQuestion}>Is my payment information secure?</Text>
+            <Text style={styles.faqQuestion}>Who handles the payment?</Text>
             <Text style={styles.faqAnswer}>
-              Absolutely. We use Razorpay's secure payment gateway with bank-level
-              encryption. We never store your card details.
+              Razorpay. Your card or UPI details go to Razorpay, not to us.
             </Text>
           </View>
         </View>

@@ -12,99 +12,35 @@ import { useNavigation } from '@react-navigation/native';
 import { useThemeStore } from '../../store/theme';
 import ScreenHeader from '../../components/ScreenHeader';
 import { lightColors, darkColors } from '../../theme/colors';
+import { usePassOffers } from '../../hooks/usePassOffers';
 
 interface PricingPlan {
   id: 'free' | 'premium' | 'premium-yearly';
   name: string;
-  priceIndia: string;
-  priceInternational: string;
+  price: string;
   period: string;
   description: string;
   features: string[];
   highlighted: boolean;
-  savings?: string;
+  saving?: string | null;
 }
 
-const PRICING_PLANS: PricingPlan[] = [
-  {
-    id: 'free',
-    name: 'Free',
-    priceIndia: '₹0',
-    priceInternational: '$0',
-    period: '/month',
-    description: 'Perfect for getting started',
-    features: [
-      'Browse 500+ exercises',
-      'Log workouts',
-      'Track progress',
-      'View statistics',
-      'No AI features',
-    ],
-    highlighted: false,
-  },
-  {
-    id: 'premium',
-    name: 'Premium',
-    priceIndia: '₹299',
-    priceInternational: '$5',
-    period: '/month',
-    description: 'AI-powered personalization',
-    features: [
-      'All Free features',
-      'AI Workout Planner (2/month)',
-      'AI Chat Support (25 messages/month)',
-      'AI Weekly Insights (1/week)',
-      'AI Plan Edits (3/month)',
-      'Priority support',
-      'Ad-free experience',
-    ],
-    highlighted: true,
-  },
-  {
-    id: 'premium-yearly',
-    name: 'Premium Yearly',
-    priceIndia: '₹2,499',
-    priceInternational: '$49',
-    period: '/year',
-    description: 'Best value - save up to 30%',
-    features: [
-      'All Premium features',
-      'All AI features included',
-      'Priority support',
-      'Early access to new features',
-      'Save ₹1,089/year vs monthly',
-    ],
-    highlighted: false,
-    savings: 'Save 30%',
-  },
+const FREE_FEATURES = ['Browse the exercise library, with instructions', 'Log your workouts', 'Track your progress'];
+const PREMIUM_FEATURES = [
+  '2 AI workout plans a month',
+  '25 messages a month with the AI coach',
+  '4 AI progress reviews a month',
+  '3 AI plan changes a month',
+  'Everything in Free',
 ];
-
-const BILLED_PAISE = {
-  india: {
-    premium: 29900,
-    'premium-yearly': 249900,
-  },
-  international: {
-    premium: 41500,
-    'premium-yearly': 406700,
-  },
-} as const;
-
-function formatInrFromPaise(paise: number): string {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 0,
-    minimumFractionDigits: 0,
-  }).format(paise / 100);
-}
 
 export default function PricingScreen() {
   const { theme } = useThemeStore();
   const colors = theme === 'dark' ? darkColors : lightColors;
   const navigation = useNavigation<any>();
   const [billingPeriod, setBillingPeriod] = useState<'monthly' | 'yearly'>('monthly');
-  const [selectedRegion, setSelectedRegion] = useState<'india' | 'international'>('india');
+  const offersQuery = usePassOffers();
+  const offers = offersQuery.data;
 
   const handleSelectPlan = (plan: PricingPlan) => {
     if (plan.id === 'free') {
@@ -114,7 +50,7 @@ export default function PricingScreen() {
 
     // Navigate to checkout
     // @ts-ignore - navigation type mismatch with dynamic routes
-    navigation.navigate('Checkout', { planId: plan.id, displayRegion: selectedRegion });
+    navigation.navigate('Checkout', { planId: plan.id });
   };
 
   const styles = StyleSheet.create({
@@ -336,9 +272,23 @@ export default function PricingScreen() {
 	    },
 	  });
 
-  const displayedPlans = billingPeriod === 'monthly'
-    ? PRICING_PLANS.filter(p => p.id !== 'premium-yearly')
-    : PRICING_PLANS.filter(p => p.id === 'free' || p.id === 'premium-yearly');
+  const passType = billingPeriod === 'monthly' ? 'premium' : 'premium-yearly';
+  const offer = offers?.plans.find((p) => p.type === passType);
+  const displayedPlans: PricingPlan[] = offer
+    ? [
+        { id: 'free', name: 'Free', price: '0', period: '', description: 'The exercise library and your own log.', features: FREE_FEATURES, highlighted: false },
+        {
+          id: offer.type,
+          name: offer.name,
+          price: offer.price,
+          period: 'one payment',
+          description: offer.type === 'premium' ? 'AI planning and coaching for one month.' : 'The same as monthly, for 12 months.',
+          features: PREMIUM_FEATURES,
+          highlighted: true,
+          saving: offer.saving,
+        },
+      ]
+    : [];
 
   return (
     <View style={styles.container}>
@@ -347,9 +297,9 @@ export default function PricingScreen() {
       <ScrollView style={styles.scrollContent} showsVerticalScrollIndicator={false}>
 	        {/* Header */}
 	        <View style={styles.header}>
-	          <Text style={styles.title}>Simple, Transparent Pricing</Text>
+	          <Text style={styles.title}>Premium passes</Text>
 	          <Text style={styles.subtitle}>
-	            Unlock AI-powered workout planning and personalized guidance
+	            AI workout plans and an AI coach. Pay once; nothing renews.
 	          </Text>
 
           {/* Billing Toggle */}
@@ -388,63 +338,20 @@ export default function PricingScreen() {
             </TouchableOpacity>
           </View>
 
-	          {billingPeriod === 'yearly' && (
-	            <View style={styles.savingsBadge}>
-	              <Text style={styles.savingsBadgeText}>Save 17%</Text>
-	            </View>
+	          {offers ? (
+	            <Text style={styles.regionDisclaimer}>{offers.reason} The price shown is the price you pay.</Text>
+	          ) : offersQuery.isError ? (
+	            <TouchableOpacity onPress={() => offersQuery.refetch()} accessibilityRole="button">
+	              <Text style={styles.regionDisclaimer}>Prices could not be loaded. Tap to try again.</Text>
+	            </TouchableOpacity>
+	          ) : (
+	            <Text style={styles.regionDisclaimer}>Loading prices…</Text>
 	          )}
-
-	          {/* Region Toggle */}
-	          <View style={styles.regionToggle}>
-	            <TouchableOpacity
-	              style={[
-	                styles.toggleButton,
-	                selectedRegion === 'india' && styles.toggleButtonActive,
-	              ]}
-	              onPress={() => setSelectedRegion('india')}
-	            >
-	              <Text
-	                style={[
-	                  styles.toggleButtonText,
-	                  selectedRegion === 'india' && styles.toggleButtonTextActive,
-	                ]}
-	              >
-	                India
-	              </Text>
-	            </TouchableOpacity>
-	            <TouchableOpacity
-	              style={[
-	                styles.toggleButton,
-	                selectedRegion === 'international' && styles.toggleButtonActive,
-	              ]}
-	              onPress={() => setSelectedRegion('international')}
-	            >
-	              <Text
-	                style={[
-	                  styles.toggleButtonText,
-	                  selectedRegion === 'international' && styles.toggleButtonTextActive,
-	                ]}
-	              >
-	                International
-	              </Text>
-	            </TouchableOpacity>
-	          </View>
-	          <Text style={styles.regionDisclaimer}>
-	            Razorpay charges in INR. USD prices are a display preview and are billed as INR equivalents (your bank converts).
-	          </Text>
 	        </View>
 
 	        {/* Pricing Cards */}
 	        {displayedPlans.map((plan) => {
-	          const displayPrice =
-	            selectedRegion === 'india' ? plan.priceIndia : plan.priceInternational;
-	          const billedPaise =
-	            plan.id === 'free'
-	              ? null
-	              : selectedRegion === 'india'
-	                ? BILLED_PAISE.india[plan.id as 'premium' | 'premium-yearly']
-	                : BILLED_PAISE.international[plan.id as 'premium' | 'premium-yearly'];
-	          const billedLabel = billedPaise ? formatInrFromPaise(billedPaise) : null;
+	          const displayPrice = plan.id === 'free' ? 'Free' : plan.price;
 
 	          return (
 	            <View
@@ -456,7 +363,7 @@ export default function PricingScreen() {
 	            >
 	              {plan.highlighted && (
 	                <View style={styles.popularBadge}>
-	                  <Text style={styles.popularBadgeText}>Most Popular</Text>
+	                  <Text style={styles.popularBadgeText}>Premium</Text>
 	                </View>
 	              )}
 
@@ -467,11 +374,7 @@ export default function PricingScreen() {
 	                <Text style={styles.price}>{displayPrice}</Text>
 	                <Text style={styles.period}>{plan.period}</Text>
 	              </View>
-	              {selectedRegion === 'international' && billedLabel && (
-	                <Text style={styles.billedNote}>
-	                  Billed in INR via Razorpay: {billedLabel} (bank converts)
-	                </Text>
-	              )}
+	              {plan.saving ? <Text style={styles.billedNote}>{plan.saving}</Text> : null}
 
 	              <TouchableOpacity
 	                style={[
@@ -521,7 +424,7 @@ export default function PricingScreen() {
           <View style={styles.faqItem}>
             <Text style={styles.faqQuestion}>Do you offer refunds?</Text>
             <Text style={styles.faqAnswer}>
-              We offer a 7-day money-back guarantee if you're not satisfied.
+              {offers?.refundPolicy ?? 'Yes. Ask within 7 days of paying and we will refund you in full.'}
             </Text>
           </View>
 

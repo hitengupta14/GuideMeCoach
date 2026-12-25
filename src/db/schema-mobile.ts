@@ -119,7 +119,8 @@ export const paymentOrders = pgTable(
     userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
     razorpayOrderId: text('razorpay_order_id').notNull().unique(),
     planType: varchar('plan_type', { length: 20 }).notNull(), // premium, premium-yearly
-    amountPaise: integer('amount_paise').notNull(),
+    // Minor units of `currency` (paise or cents). The column keeps its original name.
+    amountMinor: integer('amount_paise').notNull(),
     currency: varchar('currency', { length: 3 }).notNull(),
     status: varchar('status', { length: 20 }).default('created').notNull(), // created, paid
     razorpayPaymentId: text('razorpay_payment_id').unique(),

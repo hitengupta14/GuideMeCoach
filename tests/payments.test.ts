@@ -23,7 +23,7 @@ after(() => client.end())
 async function order(planType: PlanType = 'premium', userId?: string) {
   const owner = userId ?? (await createUser()).id
   const orderId = `order_${randomUUID()}`
-  await recordPaymentOrder({ userId: owner, razorpayOrderId: orderId, planType, amountPaise: PRICE[planType], currency: 'INR' })
+  await recordPaymentOrder({ userId: owner, razorpayOrderId: orderId, planType, amountMinor: PRICE[planType], currency: 'INR' })
   const payment = {
     id: `pay_${randomUUID()}`, order_id: orderId, status: 'captured', amount: PRICE[planType], currency: 'INR', method: 'upi',
   }

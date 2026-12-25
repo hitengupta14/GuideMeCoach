@@ -7,7 +7,7 @@ import { paymentOrders, payments } from '@/db/schema-mobile'
 import { isEntitlementsAvailable } from '@/lib/entitlements'
 import { sendPaymentSuccessEmail } from '@/lib/email'
 import { logger } from '@/lib/logger'
-import { decidePricing, type PlanType, type PricingTier } from '@/lib/pricing'
+import { LEGACY_PRICES, PLAN_PRICES, PLAN_TYPES, TIER_CURRENCY, isPlanType, type PlanType, type PricingTier } from '@/lib/plans'
 import { getRazorpayInstance } from '@/lib/razorpay'
 
 /**
@@ -57,10 +57,6 @@ type OrderRow = typeof paymentOrders.$inferSelect
 
 const rejected = (reason: string) => ({ outcome: 'rejected' as const, reason })
 
-function isPlanType(value: unknown): value is PlanType {
-  return value === 'premium' || value === 'premium-yearly'
-}
-
 function isNotFound(error: unknown) {
   const status = Number((error as any)?.statusCode)
   return status === 400 || status === 404
@@ -70,7 +66,7 @@ export async function recordPaymentOrder(input: {
   userId: string
   razorpayOrderId: string
   planType: PlanType
-  amountPaise: number
+  amountMinor: number
   currency: string
   metadata?: Record<string, unknown>
 }) {
@@ -106,11 +102,15 @@ async function recoverOrder(orderId: string, gateway: PaymentGateway): Promise<O
   const planType = order.notes?.planType
   if (typeof userId !== 'string' || !isPlanType(planType)) return null
 
-  const tiers: PricingTier[] = ['india', 'international']
-  const tier = tiers.find((t) => {
-    const price = decidePricing({ planType, lockedTier: t })
-    return price.amountPaise === Number(order.amount) && price.currency === order.currency
-  })
+  const known: Array<{ planType: PlanType; amount: number; currency: string; tier: PricingTier }> = [
+    ...(['india', 'international'] as PricingTier[]).flatMap((t) =>
+      PLAN_TYPES.map((p) => ({ planType: p, amount: PLAN_PRICES[t][p], currency: TIER_CURRENCY[t], tier: t }))
+    ),
+    ...LEGACY_PRICES,
+  ]
+  const tier = known.find(
+    (k) => k.planType === planType && k.amount === Number(order.amount) && k.currency === order.currency
+  )?.tier
   if (!tier) return null
 
   const [user] = await db.select({ id: users.id }).from(users).where(eq(users.id, userId)).limit(1)
@@ -120,7 +120,7 @@ async function recoverOrder(orderId: string, gateway: PaymentGateway): Promise<O
     userId,
     razorpayOrderId: orderId,
     planType,
-    amountPaise: Number(order.amount),
+    amountMinor: Number(order.amount),
     currency: order.currency,
     metadata: { tier, recovered: true },
   })
@@ -167,7 +167,7 @@ export async function activatePayment(
         ? { outcome: 'already_applied' as const, userId: order.userId }
         : rejected('Order was already paid by a different payment')
     }
-    if (Number(payment.amount) !== order.amountPaise || payment.currency !== order.currency) {
+    if (Number(payment.amount) !== order.amountMinor || payment.currency !== order.currency) {
       return rejected('Amount or currency does not match the order')
     }
 
@@ -210,14 +210,14 @@ export async function activatePayment(
         provider: 'razorpay',
         razorpayPaymentId: paymentId,
         razorpayOrderId: orderId,
-        amount: String(order.amountPaise),
+        amount: String(order.amountMinor),
         currency: order.currency,
         status: 'succeeded',
         description: `Razorpay payment (${planType})`,
         metadata: details,
         detectedCountry: country,
         chargedCurrency: order.currency,
-        chargedAmount: (order.amountPaise / 100).toFixed(2),
+        chargedAmount: (order.amountMinor / 100).toFixed(2),
       })
       .onConflictDoNothing({ target: payments.razorpayPaymentId })
       .returning({ id: payments.id })
@@ -282,7 +282,7 @@ export async function activatePayment(
       startDate: now,
       endDate: endsAt,
       planName: planType,
-      amount: order.amountPaise,
+      amount: order.amountMinor,
       currency: order.currency,
       razorpayOrderId: orderId,
       notes: 'Razorpay payment captured',
@@ -293,7 +293,8 @@ export async function activatePayment(
       userId,
       planType,
       endsAt,
-      amountPaise: order.amountPaise,
+      amountMinor: order.amountMinor,
+      currency: order.currency,
       email: user.email,
       name: user.name,
     }
@@ -308,7 +309,8 @@ export async function activatePayment(
       email: result.email,
       name: result.name || 'User',
       planType: result.planType,
-      amount: result.amountPaise,
+      amount: result.amountMinor,
+      currency: result.currency,
       subscriptionEndsAt: result.endsAt.toISOString(),
     })
   } catch (error) {

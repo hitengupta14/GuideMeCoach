@@ -10,6 +10,7 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useThemeStore } from '../store/theme';
+import { usePassOffers } from '../hooks/usePassOffers';
 
 type AIFeature = 'planner' | 'chat' | 'insights' | 'edits';
 
@@ -75,6 +76,8 @@ const FEATURE_MESSAGES: Record<AIFeature, FeatureMessage> = {
 
 export default function UpgradeModal({ visible, feature, onClose }: UpgradeModalProps) {
   const { colors } = useThemeStore();
+  const offersQuery = usePassOffers();
+  const monthlyPrice = offersQuery.data?.plans.find((p) => p.type === 'premium')?.price;
   const navigation = useNavigation<any>();
 
   const message = FEATURE_MESSAGES[feature];
@@ -254,10 +257,10 @@ export default function UpgradeModal({ visible, feature, onClose }: UpgradeModal
 
               {/* Pricing */}
               <View style={styles.pricingContainer}>
-                <Text style={styles.pricingLabel}>Starting at</Text>
+                <Text style={styles.pricingLabel}>From</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-                  <Text style={styles.pricingAmount}>₹299</Text>
-                  <Text style={styles.pricingPeriod}>/month</Text>
+                  <Text style={styles.pricingAmount}>{monthlyPrice ?? '…'}</Text>
+                  <Text style={styles.pricingPeriod}> for a month</Text>
                 </View>
               </View>
 
