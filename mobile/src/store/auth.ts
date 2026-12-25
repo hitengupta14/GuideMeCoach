@@ -128,7 +128,9 @@ export const useAuthStore = create<AuthState>((set) => ({
           })
           .catch(() => {});
       }
-    } catch {}
+    } catch {
+      // Signing out goes ahead locally even if the server call fails.
+    }
     apiClient.clearToken();
     clearSession();
     set({
@@ -193,7 +195,9 @@ apiClient.setAuthUpdateHandler(async (tokens) => {
   if (!tokens) {
     try {
       await clearSession();
-    } catch {}
+    } catch {
+      // Secure storage may already be empty; the in-memory session is cleared next.
+    }
     useAuthStore.setState({ user: null, token: null, refreshToken: null, biometricsEnabled: false, error: null });
     queryClient.invalidateQueries();
     return;
@@ -202,7 +206,9 @@ apiClient.setAuthUpdateHandler(async (tokens) => {
   const user = useAuthStore.getState().user;
   try {
     await saveSession(tokens.accessToken, tokens.refreshToken, user);
-  } catch {}
+  } catch {
+    // Keep the new tokens in memory; the person signs in again after a restart.
+  }
   useAuthStore.setState({ token: tokens.accessToken, refreshToken: tokens.refreshToken });
   queryClient.invalidateQueries();
 });

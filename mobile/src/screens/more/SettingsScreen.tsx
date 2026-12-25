@@ -30,7 +30,9 @@ export default function SettingsScreen() {
           if (parsed && typeof parsed === 'object') {
             setSettings((current) => ({ ...current, ...parsed }));
           }
-        } catch {}
+        } catch {
+          // Unreadable saved settings: keep the defaults.
+        }
       })
       .catch(() => {});
   }, []);

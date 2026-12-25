@@ -1,4 +1,4 @@
-export type AdminRole = 'super_admin' | 'content_admin' | 'support_admin' | (string & {});
+export type AdminRole = 'super_admin' | 'content_admin' | 'support_admin' | (string & Record<never, never>);
 
 export function getAdminPermissions(role: AdminRole | null | undefined) {
   switch (role) {

@@ -23,7 +23,6 @@ function debugLog(...args: any[]) {
   if (AUTH_DEBUG) console.log(...args);
 }
 
-// @ts-ignore - expo-auth-session internal type issue
 export function useGoogleAuth(): any {
   const isExpoGo = (Constants as any)?.appOwnership === 'expo';
   // In development with Expo Go, use the Expo proxy redirect. In standalone builds, use the app scheme.

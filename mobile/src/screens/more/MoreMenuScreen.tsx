@@ -6,7 +6,7 @@ import ScreenHeader from '../../components/ScreenHeader';
 import { spacing, typography, borderRadius, shadows } from '../../theme/spacing';
 import { useAuthStore } from '../../store/auth';
 import { CAN_BUY_IN_APP } from '../../lib/purchase';
-import { WEARABLES_ENABLED } from '../../lib/features';
+import { ADMIN_IN_APP, WEARABLES_ENABLED } from '../../lib/features';
 
 const baseSections = [
   {
@@ -66,7 +66,7 @@ export default function MoreMenuScreen({ navigation }: any) {
       ...baseSections.map((s) => ({ title: s.title, items: [...s.items] })),
     ];
 
-    if (isAdmin) {
+    if (isAdmin && ADMIN_IN_APP) {
       next.push({
         title: 'Admin',
         items: [{ title: 'Admin Dashboard', icon: 'shield-account-outline', route: 'AdminHome' }],

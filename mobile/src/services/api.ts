@@ -78,7 +78,9 @@ export const apiClient = {
         let data: any = null;
         try {
           data = await response.json();
-        } catch {}
+        } catch {
+          // Not JSON (an empty or HTML error body): handled by the status check below.
+        }
 
         if (!response.ok) {
           debugWarn(' Session refresh failed', {
@@ -161,7 +163,9 @@ export const apiClient = {
       let data: any = null;
       try {
         data = await response.json();
-      } catch {}
+      } catch {
+        // Not JSON (an empty or HTML error body): handled by the status check below.
+      }
 
       const isRefreshableEndpoint = ![
         '/auth/login',

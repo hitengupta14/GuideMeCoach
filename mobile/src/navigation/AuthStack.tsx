@@ -1,5 +1,4 @@
 import React from 'react';
-// @ts-ignore - packages installed correctly
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import LoginScreen from '../screens/auth/LoginScreen';
 import SignupScreen from '../screens/auth/SignupScreen';

@@ -1,7 +1,5 @@
 import React from 'react';
-// @ts-ignore - packages installed correctly  
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-// @ts-ignore - packages installed correctly
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useThemeStore } from '../store/theme';
@@ -40,28 +38,17 @@ import ToolsScreen from '../screens/more/ToolsScreen';
 import PlansScreen from '../screens/more/PlansScreen';
 import AIHubScreen from '../screens/more/AIHubScreen';
 import ProgressV2Screen from '../screens/more/ProgressV2Screen';
-import AdminHomeScreen from '../screens/admin/AdminHomeScreen';
-import AdminSystemHealthScreen from '../screens/admin/AdminSystemHealthScreen';
-import AdminExerciseApprovalScreen from '../screens/admin/AdminExerciseApprovalScreen';
-import AdminExerciseEditorScreen from '../screens/admin/AdminExerciseEditorScreen';
-import AdminActivityLogsScreen from '../screens/admin/AdminActivityLogsScreen';
-import AdminAiLogsScreen from '../screens/admin/AdminAiLogsScreen';
-import AdminAnalyticsScreen from '../screens/admin/AdminAnalyticsScreen';
-import AdminAiMonitoringScreen from '@screens/admin/AdminAiMonitoringScreen';
-import AdminMetricsScreen from '@screens/admin/AdminMetricsScreen';
-import AdminSettingsScreen from '../screens/admin/AdminSettingsScreen';
-import AdminUsersListScreen from '../screens/admin/AdminUsersListScreen';
-import AdminUserDetailScreen from '../screens/admin/AdminUserDetailScreen';
-import AdminSubscriptionsScreen from '../screens/admin/AdminSubscriptionsScreen';
-import AdminEmailCampaignsScreen from '../screens/admin/AdminEmailCampaignsScreen';
-import AdminCreateEmailCampaignScreen from '../screens/admin/AdminCreateEmailCampaignScreen';
-import AdminAdminUsersScreen from '../screens/admin/AdminAdminUsersScreen';
-import AdminAuditLogsScreen from '../screens/admin/AdminAuditLogsScreen';
 import PrivacyScreen from '../screens/legal/PrivacyScreen';
 import TermsScreen from '../screens/legal/TermsScreen';
 import MedicalDisclaimerScreen from '../screens/legal/MedicalDisclaimerScreen';
+import type { AdminScreen } from './adminScreens';
 
 const Tab = createBottomTabNavigator();
+// Store builds set EXPO_PUBLIC_INCLUDE_ADMIN=0 (eas.json). The value is inlined at build time, so
+// this require, and every admin screen with it, is dropped from those bundles (MOB-03).
+const ADMIN_SCREENS: AdminScreen[] =
+  process.env.EXPO_PUBLIC_INCLUDE_ADMIN !== '0' ? require('./adminScreens').ADMIN_SCREENS : [];
+
 const Stack = createNativeStackNavigator();
 
 function HomeStack() {
@@ -189,24 +176,10 @@ function MoreStack() {
       <Stack.Screen name="Terms" component={TermsScreen} options={{ headerShown: false }} />
       <Stack.Screen name="MedicalDisclaimer" component={MedicalDisclaimerScreen} options={{ headerShown: false }} />
 
-      {/* Admin */}
-      <Stack.Screen name="AdminHome" component={AdminHomeScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="AdminUsers" component={AdminUsersListScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="AdminUserDetail" component={AdminUserDetailScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="AdminSubscriptions" component={AdminSubscriptionsScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="AdminEmailCampaigns" component={AdminEmailCampaignsScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="AdminCreateEmailCampaign" component={AdminCreateEmailCampaignScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="AdminAdminUsers" component={AdminAdminUsersScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="AdminSystemHealth" component={AdminSystemHealthScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="AdminExerciseApproval" component={AdminExerciseApprovalScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="AdminExerciseEditor" component={AdminExerciseEditorScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="AdminActivityLogs" component={AdminActivityLogsScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="AdminAiLogs" component={AdminAiLogsScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="AdminAnalytics" component={AdminAnalyticsScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="AdminAiMonitoring" component={AdminAiMonitoringScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="AdminAuditLogs" component={AdminAuditLogsScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="AdminMetrics" component={AdminMetricsScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="AdminSettings" component={AdminSettingsScreen} options={{ headerShown: false }} />
+      {/* Admin: left out of store builds (MOB-03); see navigation/adminScreens.ts. */}
+      {ADMIN_SCREENS.map(({ name, component }) => (
+        <Stack.Screen key={name} name={name} component={component} options={{ headerShown: false }} />
+      ))}
     </Stack.Navigator>
   );
 }
