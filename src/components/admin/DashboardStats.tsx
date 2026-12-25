@@ -12,13 +12,18 @@ import {
 interface Stats {
   totalUsers: number
   activeUsers: number
+  /** Active paid passes. */
   premiumUsers: number
+  /** Active free grants from support. */
+  grantedPremiumUsers: number
   newUsersThisWeek: number
   totalWorkouts: number
   workoutsThisWeek: number
   totalExercises: number
   aiRequestsToday: number
 }
+
+const percentOf = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0)
 
 export default function DashboardStats({ stats }: { stats: Stats }) {
   const cards = [
@@ -33,15 +38,15 @@ export default function DashboardStats({ stats }: { stats: Stats }) {
     {
       title: 'Active Users (30d)',
       value: stats.activeUsers.toLocaleString(),
-      change: `${Math.round((stats.activeUsers / stats.totalUsers) * 100)}% of total`,
+      change: `${percentOf(stats.activeUsers, stats.totalUsers)}% of total`,
       icon: UserGroupIcon,
       color: 'bg-green-500',
       trend: 'up',
     },
     {
-      title: 'Premium Users',
+      title: 'Paid Premium now',
       value: stats.premiumUsers.toLocaleString(),
-      change: `${Math.round((stats.premiumUsers / stats.totalUsers) * 100)}% conversion`,
+      change: `${percentOf(stats.premiumUsers, stats.totalUsers)}% of accounts; ${stats.grantedPremiumUsers} free grants not counted`,
       icon: BoltIcon,
       color: 'bg-purple-500',
       trend: 'up',
@@ -63,7 +68,7 @@ export default function DashboardStats({ stats }: { stats: Stats }) {
       trend: 'up',
     },
     {
-      title: 'AI Requests Today',
+      title: 'AI requests (24 h)',
       value: stats.aiRequestsToday.toLocaleString(),
       change: 'Monitor costs',
       icon: BoltIcon,

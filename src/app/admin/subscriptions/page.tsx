@@ -1,90 +1,52 @@
+import { and, eq, gt, isNull, lte, or } from 'drizzle-orm'
 import { db } from '@/db'
-import { users } from '@/db/schema'
-import { eq } from 'drizzle-orm'
+import { entitlements, users } from '@/db/schema'
+import BillingOverview from '@/components/admin/BillingOverview'
 import SubscriptionManagementTable from '@/components/admin/SubscriptionManagementTable'
 
-export default async function SubscriptionsPage() {
-  const premiumUsers = (await db
+/**
+ * Billing: revenue for a chosen period, payments with refunds, and the people who have Premium
+ * now (ADM-03). Premium comes from active entitlements, not the old users.isPremium flag.
+ */
+export default async function BillingPage() {
+  const now = new Date()
+  const premiumUsers = await db
     .select({
       id: users.id,
       email: users.email,
       name: users.name,
-      isPremium: users.isPremium,
-      subscriptionEndsAt: users.subscriptionEndsAt,
+      subscriptionEndsAt: entitlements.endsAt,
       status: users.status,
       createdAt: users.createdAt,
+      source: entitlements.source,
     })
-    .from(users)
-    .where(eq(users.isPremium, true)))
-    .map(user => ({
-      ...user,
-      isPremium: !!user.isPremium,
-    }))
-
-  const now = new Date()
-
-  const activeSubscriptions = premiumUsers.filter(
-    u => u.subscriptionEndsAt && new Date(u.subscriptionEndsAt) > now && u.status === 'active'
-  ).length
-
-  const expiredSubscriptions = premiumUsers.filter(
-    u => u.subscriptionEndsAt && new Date(u.subscriptionEndsAt) <= now
-  ).length
-
-  const blockedSubscriptions = premiumUsers.filter(
-    u => u.status === 'blocked'
-  ).length
+    .from(entitlements)
+    .innerJoin(users, eq(users.id, entitlements.userId))
+    .where(
+      and(
+        eq(entitlements.feature, 'premium'),
+        lte(entitlements.startsAt, now),
+        or(isNull(entitlements.endsAt), gt(entitlements.endsAt, now))
+      )
+    )
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-          Subscription Management
-        </h1>
-        <p className="text-gray-600 dark:text-gray-400 mt-2">
-          Manage user subscriptions and premium access.
+    <div className="space-y-8">
+      <header>
+        <h1 className="font-display text-title text-fg">Billing</h1>
+        <p className="mt-1 max-w-reading text-muted">
+          Revenue, refunds and Premium passes, from Razorpay payments. Premium is sold as prepaid passes that do not renew.
         </p>
-      </div>
+      </header>
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
-          <h3 className="text-sm font-semibold text-gray-600 dark:text-gray-400">
-            Total Premium Users
-          </h3>
-          <p className="text-3xl font-bold text-gray-900 dark:text-white mt-2">
-            {premiumUsers.length}
-          </p>
-        </div>
+      <BillingOverview />
 
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
-          <h3 className="text-sm font-semibold text-gray-600 dark:text-gray-400">
-            Active Subscriptions
-          </h3>
-          <p className="text-3xl font-bold text-green-600 dark:text-green-400 mt-2">
-            {activeSubscriptions}
-          </p>
-        </div>
-
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
-          <h3 className="text-sm font-semibold text-gray-600 dark:text-gray-400">
-            Expired Subscriptions
-          </h3>
-          <p className="text-3xl font-bold text-red-600 dark:text-red-400 mt-2">
-            {expiredSubscriptions}
-          </p>
-        </div>
-
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
-          <h3 className="text-sm font-semibold text-gray-600 dark:text-gray-400">
-            Blocked Premium Users
-          </h3>
-          <p className="text-3xl font-bold text-orange-600 dark:text-orange-400 mt-2">
-            {blockedSubscriptions}
-          </p>
-        </div>
-      </div>
-
-      <SubscriptionManagementTable users={premiumUsers} />
+      <section aria-labelledby="premium-people" className="space-y-3">
+        <h2 id="premium-people" className="font-display text-heading text-fg">
+          People with Premium now ({premiumUsers.length})
+        </h2>
+        <SubscriptionManagementTable users={premiumUsers.map((u) => ({ ...u, isPremium: true }))} />
+      </section>
     </div>
   )
 }

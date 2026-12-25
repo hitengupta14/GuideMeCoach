@@ -23,6 +23,8 @@ interface SubscriptionUser {
   subscriptionEndsAt: Date | null
   status: string
   createdAt: Date | null
+  /** Where the access came from: a payment, or a free grant from support. */
+  source?: string | null
 }
 
 interface Props {
@@ -68,7 +70,7 @@ export default function SubscriptionManagementTable({ users }: Props) {
       )
 
       if (response.ok) {
-        alert('Subscription cancelled successfully')
+        alert('Premium ended. No money was refunded.')
         setActionModal({ type: null, userId: null, reason: '' })
         router.refresh()
       } else {
@@ -105,10 +107,10 @@ export default function SubscriptionManagementTable({ users }: Props) {
                 User
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                Subscription Status
+                Premium
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                Expires On
+                Ends on
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                 User Status
@@ -163,9 +165,9 @@ export default function SubscriptionManagementTable({ users }: Props) {
                         </>
                       ) : (
                         <>
-                          <div className="w-2 h-2 bg-green-500 rounded-full" />
+                          <div className="w-2 h-2 bg-green-500 rounded-full" aria-hidden="true" />
                           <span className="text-sm font-medium text-green-600 dark:text-green-400">
-                            Active
+                            {user.source === 'admin_grant' ? 'Free grant' : 'Paid pass'}
                           </span>
                         </>
                       )}
@@ -212,10 +214,11 @@ export default function SubscriptionManagementTable({ users }: Props) {
                             reason: '',
                           })
                         }
-                        className="p-2 text-yellow-600 hover:bg-yellow-50 dark:hover:bg-yellow-900/20 rounded-lg transition-colors"
-                        title="Cancel subscription"
+                        className="inline-flex h-11 w-11 items-center justify-center text-yellow-700 hover:bg-yellow-50 dark:text-yellow-400 dark:hover:bg-yellow-900/20 rounded-lg transition-colors"
+                        aria-label={`End Premium now for ${user.email}`}
+                        title="End Premium now"
                       >
-                        <NoSymbolIcon className="w-4 h-4" />
+                        <NoSymbolIcon className="w-5 h-5" aria-hidden="true" />
                       </button>
                     </div>
                   </td>
@@ -231,11 +234,11 @@ export default function SubscriptionManagementTable({ users }: Props) {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6 max-w-md w-full mx-4">
             <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-              Cancel Subscription
+              End Premium now
             </h3>
             <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-              This will immediately cancel the user's premium subscription. They
-              will be downgraded to the free tier.
+              Premium stops immediately and the person moves to the free plan. This does not refund any money: to refund,
+              use Refund on the payment in the list above.
             </p>
 
             <textarea
@@ -256,14 +259,14 @@ export default function SubscriptionManagementTable({ users }: Props) {
                 className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
                 disabled={isLoading}
               >
-                Cancel
+                Keep Premium
               </button>
               <button
                 onClick={handleCancelSubscription}
                 disabled={isLoading}
                 className="px-4 py-2 bg-yellow-600 text-white rounded-lg text-sm font-medium hover:bg-yellow-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {isLoading ? 'Processing...' : 'Cancel Subscription'}
+                {isLoading ? 'Ending…' : 'End Premium'}
               </button>
             </div>
           </div>

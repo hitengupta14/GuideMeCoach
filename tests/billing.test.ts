@@ -3,7 +3,7 @@
 import { createUser, noContext, request, webhookRequest } from './helpers'
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { client, db } from '@/db'
 import { entitlements, notificationPreferences, subscriptionHistory, users } from '@/db/schema'
 import { billingReminders, paymentAdjustments, payments } from '@/db/schema-mobile'
@@ -21,6 +21,8 @@ import { startRefund } from '@/lib/payment-adjustments'
 import { POST as webhook } from '@/app/api/webhooks/razorpay/route'
 import { POST as adminRefund } from '@/app/api/admin/payments/[paymentId]/refund/route'
 import { GET as receipt } from '@/app/api/v1/subscription/invoices/[paymentId]/route'
+import { GET as billingRoute } from '@/app/api/admin/billing/route'
+import { getDashboardStats } from '@/lib/admin-stats'
 
 after(() => client.end())
 
@@ -267,4 +269,85 @@ test('the receipt states the exact amount and currency, any refund, and no tax',
   const { id: other } = await createUser()
   const denied = await receipt(await request(`/api/v1/subscription/invoices/${row.id}`, { userId: other }), { params: Promise.resolve({ paymentId: row.id }) })
   assert.equal(denied.status, 404)
+})
+
+// ---- Revenue (ADM-03) ------------------------------------------------------------------------
+
+test('revenue for a period matches hand totals, per currency, on India days', async () => {
+  // March 2020, chosen so no other test's payments fall inside it.
+  // The test database persists between runs, so clear what earlier runs of this test left there.
+  const oldFixtures = sql`${users.createdAt} < '2021-01-01'`
+  const fixtureUsers = db.select({ id: users.id }).from(users).where(oldFixtures)
+  const fixturePayments = db.select({ id: payments.id }).from(payments).where(inArray(payments.userId, fixtureUsers))
+  await db.delete(paymentAdjustments).where(inArray(paymentAdjustments.paymentId, fixturePayments))
+  await db.delete(payments).where(inArray(payments.userId, fixtureUsers))
+  await db.delete(entitlements).where(inArray(entitlements.userId, fixtureUsers))
+  await db.delete(users).where(oldFixtures)
+  const at = (iso: string) => new Date(iso)
+  const person = async (createdAt: string) => (await createUser({ createdAt: at(createdAt) })).id
+  const pay = async (userId: string, amountMinor: number, currency: string, createdAt: string, status = 'succeeded') => {
+    const [row] = await db
+      .insert(payments)
+      .values({ userId, provider: 'razorpay', razorpayPaymentId: `pay_${randomUUID()}`, amount: String(amountMinor), amountMinor, currency, status, createdAt: at(createdAt) })
+      .returning()
+    return row
+  }
+  const adjust = async (paymentId: string, kind: string, status: string, amountMinor: number, currency: string, when: string) =>
+    db.insert(paymentAdjustments).values({ paymentId, kind, status, amountMinor, currency, razorpayId: `x_${randomUUID()}`, createdAt: at(when), updatedAt: at(when) })
+
+  const a = await person('2020-03-01T06:00:00Z') // signed up in March, paid
+  const b = await person('2019-06-01T06:00:00Z')
+  const c = await person('2019-06-01T06:00:00Z')
+  const d = await person('2020-03-03T06:00:00Z') // signed up in March, paid in dollars
+  const e = await person('2020-03-04T06:00:00Z') // signed up in March, payment failed
+  const f = await person('2019-06-01T06:00:00Z') // paid in February, refunded in March
+
+  const pa = await pay(a, 29_900, 'INR', '2020-03-05T06:00:00Z', 'partially_refunded')
+  await adjust(pa.id, 'refund', 'processed', 10_000, 'INR', '2020-03-10T06:00:00Z')
+  await pay(b, 249_900, 'INR', '2020-03-31T17:30:00Z') // 23:00 on 31 March in India: inside
+  await pay(c, 29_900, 'INR', '2020-03-31T19:00:00Z') // 00:30 on 1 April in India: outside
+  const pd = await pay(d, 500, 'USD', '2020-03-15T06:00:00Z', 'dispute_lost')
+  await adjust(pd.id, 'dispute', 'lost', 500, 'USD', '2020-03-20T06:00:00Z')
+  await pay(e, 29_900, 'INR', '2020-03-12T06:00:00Z', 'failed')
+  const pf = await pay(f, 29_900, 'INR', '2020-02-20T06:00:00Z', 'refunded')
+  await adjust(pf.id, 'refund', 'processed', 29_900, 'INR', '2020-03-02T06:00:00Z')
+  await adjust(pf.id, 'refund', 'pending', 5_000, 'INR', '2020-03-03T06:00:00Z') // not counted
+
+  const { id: adminId } = await createUser({ isAdmin: true, adminRole: 'super_admin' })
+  const res = await billingRoute(await request('/api/admin/billing?from=2020-03-01&to=2020-03-31', { userId: adminId }), noContext)
+  assert.equal(res.status, 200)
+  const { summary, payments: listed, period } = (await res.json()).data
+  assert.deepEqual(period, { from: '2020-03-01', to: '2020-03-31', timeZone: 'Asia/Kolkata' })
+  assert.deepEqual(summary.totals, [
+    // ₹299 + ₹2,499 taken; ₹100 + ₹299 refunded (the February payment's refund counts in March).
+    { currency: 'INR', payments: 2, grossMinor: 279_800, refundsMinor: 39_900, disputesLostMinor: 0, netMinor: 239_900 },
+    { currency: 'USD', payments: 1, grossMinor: 500, refundsMinor: 0, disputesLostMinor: 500, netMinor: 0 },
+  ])
+  assert.deepEqual(
+    [summary.failedPayments, summary.payingPeople, summary.firstTimeBuyers, summary.signups, summary.signupsWhoBought],
+    [1, 3, 3, 3, 2]
+  )
+  assert.equal(listed.length, 4) // a, b, d and the failed one; not the 1 April payment
+  assert.equal(listed.find((p: any) => p.status === 'failed').email.endsWith('@example.test'), true)
+
+  // Not for people without the billing permission.
+  const { id: contentAdmin } = await createUser({ isAdmin: true, adminRole: 'content_admin' })
+  assert.equal((await billingRoute(await request('/api/admin/billing', { userId: contentAdmin }), noContext)).status, 403)
+  assert.equal((await billingRoute(await request('/api/admin/billing?from=2020-04-01&to=2020-03-01', { userId: adminId }), noContext)).status, 400)
+})
+
+test('the dashboard counts paid passes apart from free grants', async () => {
+  // A moment in 2020 so passes from other tests (which start now) are not active then.
+  const now = new Date('2020-06-15T06:00:00Z')
+  await db.delete(entitlements).where(sql`${entitlements.endsAt} < '2021-01-01'`) // left by earlier runs
+  const pass = async (source: string) => {
+    const { id } = await createUser()
+    await db.insert(entitlements).values({ userId: id, feature: 'premium', source, startsAt: new Date('2020-06-01T00:00:00Z'), endsAt: new Date('2020-07-01T00:00:00Z'), metadata: { planType: 'premium' } })
+  }
+  await pass('razorpay_webhook')
+  await pass('razorpay_webhook')
+  await pass('admin_grant')
+  const stats = await getDashboardStats(now)
+  assert.equal(stats.premiumUsers, 2)
+  assert.equal(stats.grantedPremiumUsers, 1)
 })

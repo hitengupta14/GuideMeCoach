@@ -57,7 +57,7 @@ export default function AdminSidebar({ role }: AdminSidebarProps) {
       show: permissions.canViewAnalytics 
     },
     { 
-      name: 'Subscriptions', 
+      name: 'Billing', 
       href: '/admin/subscriptions', 
       icon: BanknotesIcon, 
       show: permissions.canManageSubscriptions 
