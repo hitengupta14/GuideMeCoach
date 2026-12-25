@@ -396,6 +396,72 @@ Known gaps:
 
 **Exit:** admin revenue matches Razorpay for a chosen period; campaigns can pause, resume and respect unsubscribes.
 
+### Stage 7 status (25 December 2026, done; committed locally, not deployed)
+
+Decisions from the product owner:
+- Premium is a prepaid pass. It does not renew.
+- Customers outside India pay in US dollars.
+- The business is not registered for GST, so documents are payment receipts with no tax lines.
+
+Done:
+
+- **PAY-08 one price list.** `src/lib/plans.ts` holds every price.
+  - ₹299 a month and ₹2,499 a year in India; $5 and $49 elsewhere.
+  - The server picks the currency from the request's country, or from the tier a person first paid in, and the pages show that price.
+  - The pay button says the exact amount. If Razorpay refuses dollars, checkout fails with a clear message. It never charges rupees instead.
+- **PAY-07 honest passes.**
+  - "Premium until <date>. It does not renew." Cancel and resume no longer pretend to do anything.
+  - Reminder emails go out 7 days and 1 day before a pass ends, once each (`billing_reminders`). Free grants get none.
+- **PAY-06 refunds, disputes, failed payments.**
+  - Razorpay refund, dispute and failed-payment events are recorded (`payment_adjustments`). Amounts are kept in minor units (`payments.amount_minor`, `refunded_minor`).
+  - A full refund or a lost dispute removes the access that payment gave, once.
+  - Admins can refund from Billing; the refund goes through Razorpay and is logged.
+- **PAY-10 receipts.** The PDF is a "Payment receipt": exact amount and currency, any refund, the status, and no tax lines.
+- **ADM-03 revenue view.** Admin → Billing shows, for a chosen period in India days:
+  - money taken, refunded, lost to disputes, and net, per currency, never mixed;
+  - failed payments, first-time buyers, and signups who bought;
+  - the period's payments, with a refund action.
+  - The dashboard counts paid passes apart from free grants, and only finished workouts.
+- **ADM-01 campaigns.**
+  - Drafts, a test send to yourself, then a queue (`email_campaign_recipients`). It sends in small batches while the page is open, and a daily job continues anything left.
+  - Pause, resume, cancel and retry-failed. Claims use SKIP LOCKED and each send has an idempotency key, so nobody gets an email twice.
+  - Every email has a signed unsubscribe link and one-click List-Unsubscribe. There is a News emails switch in Settings, and consent is checked again before each send.
+  - "Sent" only when every email was accepted.
+- **ADM-02 settings.** Maintenance mode is enforced by the proxy: a maintenance page, and 503 from the API. Admins, sign-in, webhooks, jobs and unsubscribe links keep working. The rate-limit field, which nothing read, is gone.
+- **UX-06 admin on phones.** The menu becomes a drawer below the lg breakpoint. Also fixed:
+  - the header's Sign out did nothing;
+  - Email Campaigns showed to admins who could not open it.
+
+Checked:
+
+- 177 of 177 tests. Among them:
+  - Revenue for March 2020 matches hand totals per currency, including a refund of a February payment counted in March, a payment at 23:00 India time on the last day (counted) and one at 00:30 the next day (not counted), and a lost dispute in dollars.
+  - Refunds (full and partial), disputes and failed payments, through the webhook.
+  - A campaign interrupted mid-batch resumes and emails each person exactly once.
+  - Someone who unsubscribes during a campaign is skipped; failures give "Some failed", and retry sends only those.
+  - Forged unsubscribe tokens are refused.
+  - Maintenance blocks people and the API but not admins, webhooks, jobs or sign-in.
+- Web and phone type checks, lint (no errors) and a production build.
+- Browser runs against a scratch database:
+  - admin dashboard, Billing, Users, Campaigns and Settings on a 390 px phone and on desktop, with no sideways scrolling and no axe findings;
+  - the pricing page;
+  - unsubscribe with a bad link and with a real one-click request;
+  - maintenance on and off on the running server;
+  - a campaign started from the page, which, with the network blocked, ended "Failed, 0 sent of 7" with a retry button.
+
+Not checked:
+
+- **Revenue against the real Razorpay dashboard.** Production has no payments yet, so the exit check was done against hand-worked fixtures. Compare one period with Razorpay after the first real payments.
+- A real dollar payment. It needs international payments turned on in Razorpay.
+- Real refund and dispute webhooks from Razorpay; these were simulated with signed test events.
+- Campaign emails through Resend. In tests they went to a stand-in.
+
+Known gaps:
+
+- Campaigns send while the admin page is open. If it is closed, the daily job carries on once a day, because Vercel Hobby only allows daily jobs.
+- With maintenance on, pages show the maintenance page with status 200 (a rewrite); the API returns 503.
+- Pass reminders depend on the daily job. The "1 day left" email goes out at the first run in the last 24 hours, which can be only a few hours before the end.
+
 ## Stage 8: Performance
 
 **Goal:** stay quick with real data.

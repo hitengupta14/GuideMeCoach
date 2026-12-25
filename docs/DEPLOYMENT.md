@@ -84,6 +84,35 @@ The Stage 6 code reads these columns, so apply 0009 (start-up does it) before or
 - `vercel.json` moves the daily reminder job to `30 12 * * *` (18:00 in India). On a plan that allows hourly cron jobs, change it to `30 * * * *` so each person gets their reminder at their chosen hour. The job sends at most one reminder per person per day either way.
 - Reminders need `CRON_SECRET` set in Vercel. Without it, the job refuses every call.
 
+## Stage 7 (migrations 0010 to 0012)
+
+Take a fresh `npm run db:backup` first. Start-up applies the migrations. The steps to undo each one are at the top of its file.
+
+- `0010_stage7_billing_reminders` adds `billing_reminders`.
+- `0011_stage7_refunds_and_minor_units` adds `payment_adjustments` and `payments.refunded_minor`. It adds `payments.amount_minor` and fills it from the old amount columns before making it required. The old columns stay.
+- `0012_stage7_campaign_queue` adds `email_campaign_recipients`, two columns on `email_campaigns`, and `notification_preferences.marketing_emails` (default on).
+
+The Stage 7 code reads these, so apply them before or with the deploy.
+
+In Razorpay:
+
+- **Turn on international payments and USD** before people outside India try to pay. Until then their checkout fails with a clear message.
+- **Add these webhook events** to the existing webhook:
+  - `payment.failed`
+  - `refund.created`, `refund.processed`, `refund.failed`
+  - `payment.dispute.created`, `payment.dispute.under_review`, `payment.dispute.action_required`, `payment.dispute.won`, `payment.dispute.lost`, `payment.dispute.closed`
+
+In Vercel:
+
+- `vercel.json` adds a daily job at `/api/cron/email-campaigns` (04:00 UTC). It carries on campaigns left sending. Like the others, it needs `CRON_SECRET`.
+- Campaign unsubscribe links use `NEXT_PUBLIC_APP_URL`. Check it is the live address.
+
+Behaviour that changed:
+
+- `POST /api/admin/emails/campaigns` now saves a draft. Sending is started from the campaign's own route or the admin page.
+- `apiRateLimit` is no longer a setting. Stored copies drop it the next time settings are read or saved.
+- Maintenance mode (Admin → Settings) takes effect within 30 seconds. Admins keep full access.
+
 ## Account deletion
 
 Deleting an account (by the person, or by an admin) removes workouts, plans, pain, soreness, measurements, medical history, chat, AI usage, favourites, achievements, wearable data, videos, push tokens and sessions, and anonymises the user row. These are kept:
