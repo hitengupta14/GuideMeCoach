@@ -1,8 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { and, eq } from 'drizzle-orm'
+import { z } from 'zod'
 import { db } from '@/db'
-import { weeklyCheckins } from '@/db/schema'
+import { weeklyCheckins, workoutPlans } from '@/db/schema'
 import { verifySession } from '@/lib/auth-helpers'
-import { analyzeRecentPerformance, calculateAdjustments, getAdjustmentMessage } from '@/lib/planner/adaptive'
+import {
+  analyzeRecentPerformance,
+  applyProposal,
+  changesPlan,
+  completedOnPlan,
+  proposeAdjustment,
+  type PerformanceSummary,
+  type PlanChange,
+  type Proposal,
+} from '@/lib/planner/adaptive'
 
 function getWeekStartUtc(date: Date): Date {
   const d = new Date(date)
@@ -13,10 +24,42 @@ function getWeekStartUtc(date: Date): Date {
   return d
 }
 
+const checkinSchema = z.object({
+  feltStrongerOrLighter: z.boolean(),
+  planEasyToFollow: z.number().int().min(1).max(5),
+  hadPainOrDiscomfort: z.boolean(),
+})
+
+type StoredAdjustments = NonNullable<typeof weeklyCheckins.$inferSelect.adjustments>
+
+function storedPerformance(p: PerformanceSummary) {
+  return {
+    averageRPE: p.averageRPE,
+    averageEnergy: p.averageEnergy,
+    completionRate: p.completionRate,
+    missedWorkouts: p.expectedSessions === null ? null : Math.max(0, p.expectedSessions - p.completedSessions),
+    plannedPerWeek: p.plannedPerWeek,
+    completedSessions: p.completedSessions,
+    expectedSessions: p.expectedSessions,
+    windowDays: p.windowDays,
+  }
+}
+
+/** Plain-language summary of what accepting would do. */
+function describe(proposal: Proposal, preview: { changes: PlanChange[]; workouts: number } | null, hasPlan: boolean): string {
+  if (!changesPlan(proposal)) return proposal.reason
+  if (!hasPlan) return `${proposal.reason} Start a plan to have suggestions like this applied for you.`
+  if (!preview || preview.workouts === 0) return proposal.reason
+  const what =
+    proposal.volumeChange < 0 ? 'fewer sets' : proposal.volumeChange > 0 ? 'one extra set per workout' : 'a reminder to leave 2–3 reps in reserve'
+  return `${proposal.reason} Suggested change: ${what} for your next ${preview.workouts} workouts. Your plan stays as it is unless you apply it.`
+}
+
 /**
  * POST /api/feedback/weekly-checkin
- * User submits short weekly feedback: felt stronger? plan easy to follow? any pain?
- * System calculates adaptive adjustments and returns message.
+ * Saves this week's check-in and returns a suggestion built from the person's own record. The
+ * suggestion is stored as a proposal; nothing in the plan changes until it is accepted with
+ * POST /api/feedback/weekly-checkin/:id.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -25,113 +68,82 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const body = await request.json()
-    const { feltStrongerOrLighter, planEasyToFollow, hadPainOrDiscomfort } = body
-
-    // Validate: feltStrongerOrLighter (boolean), planEasyToFollow (1-5), hadPainOrDiscomfort (boolean)
-    if (typeof feltStrongerOrLighter !== 'boolean' || typeof hadPainOrDiscomfort !== 'boolean') {
+    const parsed = checkinSchema.safeParse(await request.json().catch(() => null))
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: 'feltStrongerOrLighter and hadPainOrDiscomfort must be boolean' },
+        { error: 'Send feltStrongerOrLighter and hadPainOrDiscomfort as true or false, and planEasyToFollow as 1-5' },
         { status: 400 }
       )
     }
-
-    if (typeof planEasyToFollow !== 'number' || planEasyToFollow < 1 || planEasyToFollow > 5) {
-      return NextResponse.json({ error: 'planEasyToFollow must be 1-5' }, { status: 400 })
-    }
-
-    // Analyze recent workout data
-    const performanceData = await analyzeRecentPerformance(userId, 14)
-
-    // Calculate adjustments using both feedback and workout data
-    const adjustments = calculateAdjustments(performanceData)
-
-    // Augment adjustment logic with user feedback
-    if (hadPainOrDiscomfort) {
-      // Override: reduce intensity if user reports pain
-      adjustments.volumeChange = Math.min(adjustments.volumeChange, -0.15)
-      adjustments.intensityChange = 'reduce'
-      adjustments.reason = 'You reported pain or discomfort. Reducing intensity to prevent injury.'
-    } else if (!feltStrongerOrLighter && planEasyToFollow <= 2) {
-      // User feels no progress and plan is hard to follow → reduce
-      adjustments.volumeChange = -0.2
-      adjustments.intensityChange = 'reduce'
-      adjustments.reason = 'Plan seems challenging without results. Simplifying to improve consistency.'
-    } else if (feltStrongerOrLighter && planEasyToFollow >= 4) {
-      // User feels progress and plan is easy → increase
-      adjustments.volumeChange = Math.max(adjustments.volumeChange, 0.1)
-      adjustments.intensityChange = 'increase'
-      adjustments.reason = 'Great progress and plan is manageable! Increasing intensity.'
-    }
-
-    const message = getAdjustmentMessage(adjustments)
-
+    const feedback = parsed.data
     const now = new Date()
     const weekStart = getWeekStartUtc(now)
 
-    await db
+    const performance = await analyzeRecentPerformance(userId, 14, now)
+    const proposal = proposeAdjustment(performance, feedback)
+
+    const activePlan = await db.query.workoutPlans.findFirst({
+      where: and(eq(workoutPlans.userId, userId), eq(workoutPlans.isActive, true)),
+      columns: { id: true, planData: true },
+    })
+    const preview =
+      activePlan?.planData && performance.plannedPerWeek && changesPlan(proposal)
+        ? applyProposal(activePlan.planData as never, proposal, await completedOnPlan(userId, activePlan.id), performance.plannedPerWeek)
+        : null
+    const canApply = Boolean(preview && preview.workouts > 0 && (preview.changes.length > 0 || proposal.intensityChange !== 'maintain'))
+
+    const adjustments: StoredAdjustments = {
+      kind: proposal.kind,
+      shouldDeload: proposal.shouldDeload,
+      volumeChange: proposal.volumeChange,
+      intensityChange: proposal.intensityChange,
+      reason: proposal.reason,
+      ...(proposal.careAdvice ? { careAdvice: proposal.careAdvice } : {}),
+      status: canApply ? 'proposed' : 'info',
+      planId: canApply ? activePlan!.id : null,
+      ...(canApply ? { preview: { workouts: preview!.workouts, changes: preview!.changes } } : {}),
+    }
+
+    // A suggestion already applied this week stays applied: saving again updates the answers only,
+    // so the same change can never be applied twice.
+    const [existing] = await db
+      .select({ adjustments: weeklyCheckins.adjustments, performanceData: weeklyCheckins.performanceData })
+      .from(weeklyCheckins)
+      .where(and(eq(weeklyCheckins.userId, userId), eq(weeklyCheckins.weekStart, weekStart)))
+      .limit(1)
+    const alreadyApplied = existing?.adjustments?.status === 'accepted'
+
+    const values = alreadyApplied
+      ? { ...feedback, updatedAt: now }
+      : { ...feedback, adjustments, performanceData: storedPerformance(performance), updatedAt: now }
+
+    const [row] = await db
       .insert(weeklyCheckins)
-      .values({
-        userId,
-        weekStart,
-        feltStrongerOrLighter,
-        planEasyToFollow,
-        hadPainOrDiscomfort,
-        adjustments: {
-          shouldDeload: adjustments.shouldDeload,
-          volumeChange: adjustments.volumeChange,
-          intensityChange: adjustments.intensityChange,
-          reason: adjustments.reason,
-        },
-        performanceData: {
-          averageRPE: performanceData.averageRPE,
-          averageEnergy: performanceData.averageEnergy,
-          completionRate: performanceData.completionRate,
-          missedWorkouts: performanceData.missedWorkouts,
-        },
-        createdAt: now,
-        updatedAt: now,
-      })
-      .onConflictDoUpdate({
-        target: [weeklyCheckins.userId, weeklyCheckins.weekStart],
-        set: {
-          feltStrongerOrLighter,
-          planEasyToFollow,
-          hadPainOrDiscomfort,
-          adjustments: {
-            shouldDeload: adjustments.shouldDeload,
-            volumeChange: adjustments.volumeChange,
-            intensityChange: adjustments.intensityChange,
-            reason: adjustments.reason,
-          },
-          performanceData: {
-            averageRPE: performanceData.averageRPE,
-            averageEnergy: performanceData.averageEnergy,
-            completionRate: performanceData.completionRate,
-            missedWorkouts: performanceData.missedWorkouts,
-          },
-          updatedAt: now,
-        },
-      })
+      .values({ userId, weekStart, ...feedback, adjustments, performanceData: storedPerformance(performance), createdAt: now, updatedAt: now })
+      .onConflictDoUpdate({ target: [weeklyCheckins.userId, weeklyCheckins.weekStart], set: values })
+      .returning({ id: weeklyCheckins.id, adjustments: weeklyCheckins.adjustments })
+
+    const saved = row.adjustments as StoredAdjustments
+    const message = alreadyApplied
+      ? `Check-in updated. You already applied this week's suggestion: ${saved.reason}`
+      : describe(proposal, preview, Boolean(activePlan))
 
     return NextResponse.json({
-      feedback: {
-        feltStrongerOrLighter,
-        planEasyToFollow,
-        hadPainOrDiscomfort,
-      },
-      adjustments: {
-        shouldDeload: adjustments.shouldDeload,
-        volumeChange: adjustments.volumeChange,
-        intensityChange: adjustments.intensityChange,
-        reason: adjustments.reason,
-      },
+      checkinId: row.id,
+      feedback,
+      adjustments: saved,
+      // Only when the person can still accept it: the exact sets that would change.
+      proposal: !alreadyApplied && canApply ? { changes: preview!.changes, workouts: preview!.workouts } : null,
       message,
+      careAdvice: saved.careAdvice ?? null,
       performanceData: {
-        averageRPE: performanceData.averageRPE.toFixed(1),
-        averageEnergy: performanceData.averageEnergy.toFixed(1),
-        completionRate: (performanceData.completionRate * 100).toFixed(0) + '%',
-        missedWorkouts: performanceData.missedWorkouts,
+        plannedPerWeek: performance.plannedPerWeek,
+        completedSessions: performance.completedSessions,
+        expectedSessions: performance.expectedSessions,
+        windowDays: performance.windowDays,
+        averageRPE: performance.averageRPE === null ? null : performance.averageRPE.toFixed(1),
+        averageEnergy: performance.averageEnergy === null ? null : performance.averageEnergy.toFixed(1),
+        completionRate: performance.completionRate === null ? null : `${Math.round(performance.completionRate * 100)}%`,
       },
     })
   } catch (error) {

@@ -425,17 +425,33 @@ export const weeklyCheckins = pgTable(
     planEasyToFollow: integer('plan_easy_to_follow').notNull(), // 1-5
     hadPainOrDiscomfort: boolean('had_pain_or_discomfort').notNull(),
 
+    // A suggestion, not a change: the plan is edited only when the person accepts it (AI-07).
+    // Rows written before AI-07 have only the first four fields.
     adjustments: jsonb('adjustments').$type<{
       shouldDeload: boolean
       volumeChange: number
       intensityChange: string
       reason: string
+      kind?: string
+      careAdvice?: string
+      /** 'info' = nothing to change; 'proposed' = waiting for the person; then accepted or dismissed. */
+      status?: 'info' | 'proposed' | 'accepted' | 'dismissed'
+      planId?: string | null
+      decidedAt?: string
+      /** What accepting would change, as shown when it was proposed. */
+      preview?: { workouts: number; changes: Array<{ dayName: string; exerciseName: string; setsFrom: number; setsTo: number }> }
+      appliedChanges?: Array<{ dayName: string; exerciseName: string; setsFrom: number; setsTo: number }>
     }>(),
+    // Measured values only: null where there was not enough logged to say (older rows hold numbers).
     performanceData: jsonb('performance_data').$type<{
-      averageRPE: number
-      averageEnergy: number
-      completionRate: number
-      missedWorkouts: number
+      averageRPE: number | null
+      averageEnergy: number | null
+      completionRate: number | null
+      missedWorkouts: number | null
+      plannedPerWeek?: number | null
+      completedSessions?: number
+      expectedSessions?: number | null
+      windowDays?: number
     }>(),
 
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),

@@ -767,7 +767,8 @@ export async function getAdaptiveWorkoutRecommendations(context: {
   currentStreak: number
   goal: string
   experienceLevel: string
-  workoutPlanDays: number
+  /** Days a week in the active plan; null when there is none. */
+  workoutPlanDays: number | null
   medicalConditions?: string[]
   painAreas?: string[]
   availableEquipment?: string[]
@@ -817,7 +818,7 @@ STATS:
 - Average RPE: ${avgRPE.toFixed(1)}/10
 - Average Recovery: ${context.averageRecovery}/10
 - Current Streak: ${context.currentStreak} days
-- Training Days/Week: ${context.workoutPlanDays}
+- Planned Training Days/Week: ${context.workoutPlanDays ?? 'no active plan'}
 - Goal: ${context.goal}
 - Experience: ${context.experienceLevel}
 

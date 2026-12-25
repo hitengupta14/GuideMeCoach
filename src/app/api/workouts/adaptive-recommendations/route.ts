@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySession } from '@/lib/auth-helpers'
 import { db } from '@/db'
-import { users, workoutSessions, workoutLogs } from '@/db/schema'
+import { users, workoutPlans, workoutSessions, workoutLogs } from '@/db/schema'
 import { eq, and, desc, gte, inArray, sql } from 'drizzle-orm'
 import { logger } from '@/lib/logger'
 import { getAdaptiveWorkoutRecommendations, getOpenAIModel, isOpenAIConfigured } from '@/lib/ai'
@@ -10,6 +10,7 @@ import { checkQuota, logAIUsage, releaseQuota, reserveQuota } from '@/lib/ai-quo
 import { getPremiumStatus } from '@/lib/entitlements'
 import { withApiTelemetry } from '@/lib/api-telemetry'
 import { hashAIRequest, getCachedAIResponse, cacheAIResponse } from '@/lib/ai-cache'
+import { plannedDaysPerWeek } from '@/lib/planner/adaptive'
 
 function difficultyToNumber(difficulty: string | null): number {
   if (!difficulty) return 5
@@ -158,10 +159,15 @@ async function getAdaptiveRecommendations(request: NextRequest) {
       // Premium users get AI-powered recommendations with medical conditions
       if (userIsPremium && isOpenAIConfigured()) {
         const goal = (user.goals?.[0] as string) || 'muscle_gain'
-        const planDays = Math.max(3, Math.min(6, Math.round((user.timeAvailability || 60) / 20)))
+        // The person's own schedule: days a week in their active plan (null without one).
+        const activePlan = await db.query.workoutPlans.findFirst({
+          where: and(eq(workoutPlans.userId, userId), eq(workoutPlans.isActive, true)),
+          columns: { planData: true },
+        })
+        const planDays = activePlan ? plannedDaysPerWeek(activePlan.planData) : null
 
         const cacheKey = hashAIRequest('insights.adaptive', {
-          v: 1,
+          v: 2, // 2: planDays from the active plan
           userId,
           goal,
           experienceLevel: user.experienceLevel || 'intermediate',

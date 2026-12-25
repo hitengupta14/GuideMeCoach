@@ -14,13 +14,19 @@ type WeeklyCheckinRow = {
     volumeChange: number
     intensityChange: string
     reason: string
+    careAdvice?: string
+    status?: 'info' | 'proposed' | 'accepted' | 'dismissed'
+    preview?: { workouts: number; changes: PlanChange[] }
   } | null
-  performanceData?: {
-    averageRPE: number
-    averageEnergy: number
-    completionRate: number
-    missedWorkouts: number
-  } | null
+}
+
+type PlanChange = { dayName: string; exerciseName: string; setsFrom: number; setsTo: number }
+type Pending = { checkinId: string; changes: PlanChange[]; workouts: number }
+
+const STATUS_LABEL: Record<string, string> = {
+  proposed: 'Suggestion waiting',
+  accepted: 'Applied to plan',
+  dismissed: 'Plan kept',
 }
 
 export default function WeeklyCheckinCard() {
@@ -31,6 +37,9 @@ export default function WeeklyCheckinCard() {
   const [submitting, setSubmitting] = useState(false)
   const [resultMessage, setResultMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [careAdvice, setCareAdvice] = useState<string | null>(null)
+  const [pending, setPending] = useState<Pending | null>(null)
+  const [deciding, setDeciding] = useState(false)
 
   const [history, setHistory] = useState<WeeklyCheckinRow[]>([])
   const [loadingHistory, setLoadingHistory] = useState(true)
@@ -57,6 +66,11 @@ export default function WeeklyCheckinCard() {
       const json = await res.json().catch(() => null)
       if (res.ok && json?.success && Array.isArray(json?.data)) {
         setHistory(json.data)
+        // A suggestion from this week still waiting for a decision can be acted on after a reload.
+        const latest = json.data[0] as WeeklyCheckinRow | undefined
+        const waiting = latest?.adjustments?.status === 'proposed' ? latest.adjustments.preview : undefined
+        const thisWeek = latest?.weekStart && Date.now() - new Date(latest.weekStart).getTime() < 7 * 86_400_000
+        setPending((current) => current ?? (latest && waiting && thisWeek ? { checkinId: latest.id, ...waiting } : null))
       }
     } finally {
       setLoadingHistory(false)
@@ -71,6 +85,8 @@ export default function WeeklyCheckinCard() {
     setSubmitting(true)
     setResultMessage(null)
     setError(null)
+    setCareAdvice(null)
+    setPending(null)
     try {
       const res = await csrfFetch('/api/feedback/weekly-checkin', {
         method: 'POST',
@@ -84,11 +100,35 @@ export default function WeeklyCheckinCard() {
       const json = await res.json().catch(() => null)
       if (!res.ok) throw new Error(json?.error || 'Failed to submit check-in')
       setResultMessage(typeof json?.message === 'string' ? json.message : 'Check-in saved.')
+      setCareAdvice(typeof json?.careAdvice === 'string' ? json.careAdvice : null)
+      setPending(json?.proposal && json?.checkinId ? { checkinId: json.checkinId, ...json.proposal } : null)
       await loadHistory()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to submit check-in')
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  const decide = async (decision: 'accept' | 'dismiss') => {
+    if (!pending) return
+    setDeciding(true)
+    setError(null)
+    try {
+      const res = await csrfFetch(`/api/feedback/weekly-checkin/${pending.checkinId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ decision }),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok) throw new Error(json?.error || 'Could not save your decision')
+      setResultMessage(typeof json?.message === 'string' ? json.message : 'Saved.')
+      setPending(null)
+      await loadHistory()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save your decision')
+    } finally {
+      setDeciding(false)
     }
   }
 
@@ -197,6 +237,47 @@ export default function WeeklyCheckinCard() {
         </div>
       )}
 
+      {careAdvice && (
+        <p role="note" className="mt-3 rounded-lg border border-caution/50 bg-caution/10 px-4 py-3 text-sm text-fg">
+          {careAdvice}
+        </p>
+      )}
+
+      {pending && (
+        <div className="mt-4 rounded-lg border border-line p-4" aria-labelledby="checkin-proposal-title">
+          <h3 id="checkin-proposal-title" className="text-sm font-bold text-fg">
+            What would change in your next {pending.workouts} workouts
+          </h3>
+          {pending.changes.length > 0 ? (
+            <ul className="mt-2 space-y-1 text-sm text-fg">
+              {pending.changes.map((c, i) => (
+                <li key={i}>
+                  {c.dayName}: {c.exerciseName}, {c.setsFrom} → {c.setsTo} sets
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-sm text-muted">The same sets, with a note on each exercise to leave 2–3 reps in reserve.</p>
+          )}
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button
+              onClick={() => decide('accept')}
+              disabled={deciding}
+              className="rounded-lg bg-action-fill px-4 py-2 text-sm font-semibold text-on-action hover:bg-action-fill/90 disabled:opacity-60"
+            >
+              Apply to my plan
+            </button>
+            <button
+              onClick={() => decide('dismiss')}
+              disabled={deciding}
+              className="rounded-lg border border-line px-4 py-2 text-sm font-semibold text-fg disabled:opacity-60"
+            >
+              Keep my plan
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="mt-6">
         <h3 className="text-sm font-bold text-fg mb-2">History</h3>
         {loadingHistory ? (
@@ -216,6 +297,9 @@ export default function WeeklyCheckinCard() {
                   </p>
                   <p className="text-xs text-muted">
                     Easy: {row.planEasyToFollow}/5 • Pain: {row.hadPainOrDiscomfort ? 'Yes' : 'No'}
+                    {row.adjustments?.status && STATUS_LABEL[row.adjustments.status]
+                      ? ` • ${STATUS_LABEL[row.adjustments.status]}`
+                      : ''}
                   </p>
                 </div>
                 {row.adjustments?.reason && (
