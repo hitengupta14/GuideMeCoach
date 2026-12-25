@@ -10,6 +10,7 @@ import { logAIUsage, releaseQuota, reserveQuota } from '@/lib/ai-quota'
 import { verifySession } from '@/lib/auth-helpers'
 import { hashAIRequest, getCachedAIResponse, cacheAIResponse } from '@/lib/ai-cache'
 import { getPremiumStatus } from '@/lib/entitlements'
+import { MAX_PAGE_SIZE, afterCursor, decodeCursor, encodeCursor, pageOf, pageSize } from '@/lib/pagination'
 import { withApiTelemetry } from '@/lib/api-telemetry'
 import { checkRedFlags } from '@/lib/coach/red-flags'
 import { buildCoachContext } from '@/lib/coach/context'
@@ -48,13 +49,29 @@ async function getMessages(request: NextRequest) {
       return NextResponse.json({ error: 'Conversation not found' }, { status: 404 })
     }
 
-    const messages = await db
+    // The latest messages, at most 50 a page, returned oldest first for display (PERF-02).
+    // ?cursor= (from nextCursor) goes further back. Without ?paged=1 the reply is the plain array
+    // older clients expect; with it, { items, hasMore, nextCursor }.
+    const size = pageSize(searchParams, MAX_PAGE_SIZE)
+    const cursor = decodeCursor(searchParams.get('cursor'))
+    if (cursor === null) return NextResponse.json({ error: 'Invalid cursor' }, { status: 400 })
+
+    const newestFirst = await db
       .select()
       .from(chatMessages)
-      .where(eq(chatMessages.conversationId, conversationId))
-      .orderBy(chatMessages.createdAt)
+      .where(
+        and(
+          eq(chatMessages.conversationId, conversationId),
+          cursor ? afterCursor(chatMessages.createdAt, chatMessages.id, cursor) : undefined
+        )
+      )
+      .orderBy(desc(chatMessages.createdAt), desc(chatMessages.id))
+      .limit(size + 1)
 
-    return NextResponse.json(messages)
+    const page = pageOf(newestFirst, size, (row) => encodeCursor(row.createdAt, row.id))
+    const items = page.items.slice().reverse()
+    if (searchParams.get('paged') !== '1') return NextResponse.json(items)
+    return NextResponse.json({ ...page, items })
   } catch (error) {
     logger.error('Error fetching messages', error as Error)
     return NextResponse.json({ error: 'Failed to fetch messages' }, { status: 500 })

@@ -27,28 +27,50 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
   const [isStreaming, setIsStreaming] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  // Messages load 50 at a time; earlier ones are added above on request (PERF-02).
+  const [earlierCursor, setEarlierCursor] = useState<string | null>(null)
+  const [loadingEarlier, setLoadingEarlier] = useState(false)
 
-  // Auto-scroll to bottom
+  // Keep the newest message in view (not when earlier ones are added above).
+  const lastMessageId = messages[messages.length - 1]?.id
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages])
+  }, [lastMessageId, streamingMessage])
 
   const fetchMessages = useCallback(async (conversationIdOverride?: string) => {
     const cid = conversationIdOverride ?? conversationId
     if (!cid || cid === 'null') return
     
     try {
-      const response = await fetch(`/api/chat/messages?conversationId=${cid}`)
+      const response = await fetch(`/api/chat/messages?paged=1&conversationId=${encodeURIComponent(cid)}`)
       if (!response.ok) {
         console.error('Error fetching messages:', response.statusText)
         return
       }
       const data = await response.json()
-      setMessages(data)
+      setMessages(data.items ?? [])
+      setEarlierCursor(data.hasMore ? data.nextCursor : null)
     } catch (error) {
       console.error('Error fetching messages:', error)
     }
   }, [conversationId])
+
+  const loadEarlier = async () => {
+    if (!conversationId || !earlierCursor) return
+    setLoadingEarlier(true)
+    try {
+      const response = await fetch(`/api/chat/messages?paged=1&conversationId=${encodeURIComponent(conversationId)}&cursor=${encodeURIComponent(earlierCursor)}`)
+      if (!response.ok) return
+      const data = await response.json()
+      setMessages((prev) => {
+        const seen = new Set(prev.map((m) => m.id))
+        return [...(data.items ?? []).filter((m: Message) => !seen.has(m.id)), ...prev]
+      })
+      setEarlierCursor(data.hasMore ? data.nextCursor : null)
+    } finally {
+      setLoadingEarlier(false)
+    }
+  }
 
   // Fetch messages if conversation exists
   useEffect(() => {
@@ -227,6 +249,7 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
             setConversationId(null)
             setTopic(null)
             setMessages([])
+            setEarlierCursor(null)
           }}
           className="px-4 py-2 text-sm bg-raised hover:bg-line rounded-lg transition-colors"
         >
@@ -241,7 +264,20 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
             <p>Ask me anything about fitness, form, or training!</p>
           </div>
         ) : (
-          messages.map((message) => (
+          <>
+          {earlierCursor && (
+            <div className="text-center">
+              <button
+                type="button"
+                onClick={loadEarlier}
+                disabled={loadingEarlier}
+                className="min-h-11 px-4 text-sm font-semibold text-fg underline disabled:opacity-60"
+              >
+                {loadingEarlier ? 'Loading…' : 'Show earlier messages'}
+              </button>
+            </div>
+          )}
+          {messages.map((message) => (
             <div
               key={message.id}
               className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
@@ -262,7 +298,8 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
                 )}
               </div>
             </div>
-          ))
+          ))}
+          </>
         )}
         {isStreaming && streamingMessage && (
           <div className="flex justify-start">

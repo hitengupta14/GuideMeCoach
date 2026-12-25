@@ -347,8 +347,10 @@ export const apiClient = {
     });
   },
 
-  async listWorkoutSessions() {
-    return this.request('/workouts/sessions', { method: 'GET' });
+  /** Newest first, 50 a page; pass nextCursor from the last page for older ones. */
+  async listWorkoutSessions(cursor?: string | null) {
+    const query = cursor ? `&cursor=${encodeURIComponent(cursor)}` : '';
+    return this.request(`/workouts/sessions?paged=1${query}`, { method: 'GET' });
   },
 
   async getWorkoutSession(sessionId: string) {
@@ -783,8 +785,10 @@ export const apiClient = {
     return this.request('/chat/conversations', { method: 'POST', body: JSON.stringify(payload) });
   },
 
-  async listMessages(conversationId: string) {
-    return this.request(`/chat/messages?conversationId=${encodeURIComponent(conversationId)}`, { method: 'GET' });
+  /** The latest 50 messages, oldest first; pass nextCursor for the 50 before those. */
+  async listMessages(conversationId: string, cursor?: string | null) {
+    const query = cursor ? `&cursor=${encodeURIComponent(cursor)}` : '';
+    return this.request(`/chat/messages?paged=1&conversationId=${encodeURIComponent(conversationId)}${query}`, { method: 'GET' });
   },
 
   async addMessage(conversationId: string, content: string) {

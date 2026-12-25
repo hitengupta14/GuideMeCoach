@@ -73,13 +73,33 @@ export default function ChatScreen() {
     },
   });
 
-  const messages: any[] = Array.isArray(data) ? data : [];
+  // Messages come 50 at a time; earlier ones are added above on request (PERF-02).
+  const page: any = data;
+  const latest: any[] = Array.isArray(page) ? page : Array.isArray(page?.items) ? page.items : [];
+  const [earlier, setEarlier] = useState<{ items: any[]; cursor: string | null; hasMore: boolean } | null>(null);
+  const [loadingEarlier, setLoadingEarlier] = useState(false);
+  useEffect(() => setEarlier(null), [conversationId]);
+  const earlierCursor = earlier ? earlier.cursor : page?.nextCursor ?? null;
+  const canLoadEarlier = earlier ? earlier.hasMore : Boolean(page?.hasMore);
+  const loadEarlier = async () => {
+    if (!earlierCursor) return;
+    setLoadingEarlier(true);
+    try {
+      const older: any = await apiClient.listMessages(conversationId, earlierCursor);
+      setEarlier((prev) => ({ items: [...(older?.items ?? []), ...(prev?.items ?? [])], cursor: older?.nextCursor ?? null, hasMore: Boolean(older?.hasMore) }));
+    } finally {
+      setLoadingEarlier(false);
+    }
+  };
+  const seen = new Set(latest.map((m) => m.id));
+  const messages: any[] = [...(earlier?.items ?? []).filter((m) => !seen.has(m.id)), ...latest];
+  const lastId = latest[latest.length - 1]?.id;
 
   useEffect(() => {
-    // Keep the latest message in view.
+    // Keep the latest message in view (not when earlier ones are added above).
     const id = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
     return () => clearTimeout(id);
-  }, [messages.length, isTyping]);
+  }, [lastId, isTyping]);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -113,6 +133,16 @@ export default function ChatScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+          {canLoadEarlier && (
+            <TouchableOpacity
+              onPress={loadEarlier}
+              disabled={loadingEarlier}
+              accessibilityRole="button"
+              style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md, marginBottom: spacing.md }}
+            >
+              <Text style={{ color: colors.primary, fontWeight: '600' }}>{loadingEarlier ? 'Loading…' : 'Show earlier messages'}</Text>
+            </TouchableOpacity>
+          )}
           {messages.map((m) => (
             <View
               key={m.id}

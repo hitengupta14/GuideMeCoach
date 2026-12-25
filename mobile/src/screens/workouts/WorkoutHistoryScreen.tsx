@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, RefreshControl } from 'react-native';
+import { ActivityIndicator, View, Text, StyleSheet, FlatList, TouchableOpacity, RefreshControl } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import ScreenHeader from '../../components/ScreenHeader';
 import { useThemeStore } from '../../store/theme';
 import { apiClient } from '../../services/api';
@@ -43,19 +43,25 @@ function formatDuration(minutes: unknown): string {
 export default function WorkoutHistoryScreen({ navigation }: any) {
   const { colors } = useThemeStore();
 
+  // 50 sessions a page, newest first; older pages load as the list nears its end (PERF-02).
   const {
     data,
     isLoading,
     isFetching,
     error,
     refetch,
-  } = useQuery({
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
     queryKey: ['workout-sessions'],
-    queryFn: () => apiClient.listWorkoutSessions(),
+    queryFn: ({ pageParam }) => apiClient.listWorkoutSessions(pageParam) as Promise<any>,
+    initialPageParam: null as string | null,
+    getNextPageParam: (last: any) => (last?.hasMore ? last.nextCursor : undefined),
   });
 
   const sessions = useMemo(() => {
-    const list = Array.isArray(data) ? data : [];
+    const list = (data?.pages ?? []).flatMap((p: any) => (Array.isArray(p) ? p : p?.items ?? []));
     return list
       .slice()
       .sort((a: any, b: any) => {
@@ -94,6 +100,11 @@ export default function WorkoutHistoryScreen({ navigation }: any) {
         <FlatList
           data={sessions}
           keyExtractor={(item: any) => String(item?.id)}
+          onEndReached={() => {
+            if (hasNextPage && !isFetchingNextPage) fetchNextPage();
+          }}
+          onEndReachedThreshold={0.5}
+          ListFooterComponent={isFetchingNextPage ? <ActivityIndicator style={{ marginVertical: 16 }} color={colors.primary} accessibilityLabel="Loading older sessions" /> : null}
           contentContainerStyle={styles.listContent}
           refreshControl={
             <RefreshControl

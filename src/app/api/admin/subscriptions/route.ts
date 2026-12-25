@@ -1,53 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { and, eq, gt, isNull, lte, or } from 'drizzle-orm'
-import { db } from '@/db'
-import { entitlements, users } from '@/db/schema'
 import { requireAdmin } from '@/lib/admin-auth'
 import { withApiTelemetry } from '@/lib/api-telemetry'
+import { listPremiumPeople } from '@/lib/premium-people'
 
 /**
- * People with Premium now, from active entitlements (ADM-03). The old version read the
- * users.isPremium flag, which also counted free grants and missed expiry.
+ * People with Premium now, from active entitlements (ADM-03), a page at a time (PERF-02):
+ * ?page= (from 1), ?limit= (at most 50, default 25), ?search= (name or email).
+ * The response keeps data.users and data.stats; stats cover everyone, not just the page.
  */
 export const GET = withApiTelemetry(
   async (request: NextRequest) => {
     const admin = await requireAdmin(request, { permission: 'canManageSubscriptions' })
     if (admin instanceof NextResponse) return admin
 
-    const now = new Date()
-    const rows = await db
-      .select({
-        id: users.id,
-        email: users.email,
-        name: users.name,
-        subscriptionEndsAt: entitlements.endsAt,
-        source: entitlements.source,
-        status: users.status,
-        createdAt: users.createdAt,
-        updatedAt: users.updatedAt,
-      })
-      .from(entitlements)
-      .innerJoin(users, eq(users.id, entitlements.userId))
-      .where(
-        and(
-          eq(entitlements.feature, 'premium'),
-          lte(entitlements.startsAt, now),
-          or(isNull(entitlements.endsAt), gt(entitlements.endsAt, now))
-        )
-      )
-
-    const premiumUsers = rows.map((u) => ({ ...u, isPremium: true }))
+    const params = request.nextUrl.searchParams
+    const result = await listPremiumPeople({
+      search: params.get('search') ?? undefined,
+      page: Number.parseInt(params.get('page') ?? '1', 10) || 1,
+      pageSize: Number.parseInt(params.get('limit') ?? '25', 10) || 25,
+    })
     return NextResponse.json({
       success: true,
       data: {
-        users: premiumUsers,
-        stats: {
-          totalPremiumUsers: premiumUsers.length,
-          activeSubscriptions: premiumUsers.filter((u) => u.source !== 'admin_grant' && u.status === 'active').length,
-          grantedPremiumUsers: premiumUsers.filter((u) => u.source === 'admin_grant').length,
-          expiredSubscriptions: 0,
-          blockedPremiumUsers: premiumUsers.filter((u) => u.status === 'blocked').length,
-        },
+        users: result.users,
+        stats: result.stats,
+        pagination: { page: result.page, pageSize: result.pageSize, matching: result.matching, hasMore: result.hasMore },
       },
     })
   },

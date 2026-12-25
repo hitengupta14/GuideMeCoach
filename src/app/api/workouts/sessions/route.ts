@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/db'
 import { workoutSessions } from '@/db/schema'
-import { and, eq } from 'drizzle-orm'
+import { and, desc, eq } from 'drizzle-orm'
 import { verifySession } from '@/lib/auth-helpers'
+import { MAX_PAGE_SIZE, afterCursor, decodeCursor, encodeCursor, pageOf, pageSize } from '@/lib/pagination'
 
 // Start a new workout session
 export async function POST(request: NextRequest) {
@@ -72,12 +73,28 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const sessions = await db
+    // Newest first, at most 50 a page (PERF-02). Without ?paged=1 the reply is the plain array
+    // older clients expect (the newest page); with it, { items, hasMore, nextCursor }.
+    const params = request.nextUrl.searchParams
+    const size = pageSize(params, MAX_PAGE_SIZE)
+    const cursor = decodeCursor(params.get('cursor'))
+    if (cursor === null) return NextResponse.json({ error: 'Invalid cursor' }, { status: 400 })
+
+    const rows = await db
       .select()
       .from(workoutSessions)
-      .where(eq(workoutSessions.userId, authUserId))
+      .where(
+        and(
+          eq(workoutSessions.userId, authUserId),
+          cursor ? afterCursor(workoutSessions.createdAt, workoutSessions.id, cursor) : undefined
+        )
+      )
+      .orderBy(desc(workoutSessions.createdAt), desc(workoutSessions.id))
+      .limit(size + 1)
 
-    return NextResponse.json(sessions)
+    const page = pageOf(rows, size, (row) => encodeCursor(row.createdAt, row.id))
+    if (params.get('paged') !== '1') return NextResponse.json(page.items)
+    return NextResponse.json(page)
   } catch (error) {
     console.error('Error fetching sessions:', error)
     return NextResponse.json({ error: 'Failed to fetch sessions' }, { status: 500 })

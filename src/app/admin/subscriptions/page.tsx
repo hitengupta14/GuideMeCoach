@@ -1,34 +1,18 @@
-import { and, eq, gt, isNull, lte, or } from 'drizzle-orm'
-import { db } from '@/db'
-import { entitlements, users } from '@/db/schema'
+import Link from 'next/link'
 import BillingOverview from '@/components/admin/BillingOverview'
 import SubscriptionManagementTable from '@/components/admin/SubscriptionManagementTable'
+import { listPremiumPeople } from '@/lib/premium-people'
 
 /**
  * Billing: revenue for a chosen period, payments with refunds, and the people who have Premium
- * now (ADM-03). Premium comes from active entitlements, not the old users.isPremium flag.
+ * now (ADM-03). The Premium list is searched and paged on the server (PERF-02).
  */
-export default async function BillingPage() {
-  const now = new Date()
-  const premiumUsers = await db
-    .select({
-      id: users.id,
-      email: users.email,
-      name: users.name,
-      subscriptionEndsAt: entitlements.endsAt,
-      status: users.status,
-      createdAt: users.createdAt,
-      source: entitlements.source,
-    })
-    .from(entitlements)
-    .innerJoin(users, eq(users.id, entitlements.userId))
-    .where(
-      and(
-        eq(entitlements.feature, 'premium'),
-        lte(entitlements.startsAt, now),
-        or(isNull(entitlements.endsAt), gt(entitlements.endsAt, now))
-      )
-    )
+export default async function BillingPage(props: { searchParams: Promise<{ q?: string; page?: string }> }) {
+  const { q = '', page: pageParam } = await props.searchParams
+  const page = Math.max(Number.parseInt(pageParam ?? '1', 10) || 1, 1)
+  const result = await listPremiumPeople({ search: q, page })
+  const link = (p: number) => `/admin/subscriptions?${new URLSearchParams({ ...(q ? { q } : {}), page: String(p) })}#premium-people`
+  const first = (page - 1) * result.pageSize + 1
 
   return (
     <div className="space-y-8">
@@ -43,9 +27,29 @@ export default async function BillingPage() {
 
       <section aria-labelledby="premium-people" className="space-y-3">
         <h2 id="premium-people" className="font-display text-heading text-fg">
-          People with Premium now ({premiumUsers.length})
+          People with Premium now ({result.stats.totalPremiumUsers})
         </h2>
-        <SubscriptionManagementTable users={premiumUsers.map((u) => ({ ...u, isPremium: true }))} />
+        <form method="get" action="/admin/subscriptions#premium-people" role="search" className="flex flex-wrap gap-2">
+          <label htmlFor="premium-search" className="sr-only">Search by name or email</label>
+          <input
+            id="premium-search"
+            name="q"
+            defaultValue={q}
+            placeholder="Search by name or email"
+            className="block min-h-11 w-full max-w-sm rounded-control border border-border-strong bg-surface px-3 text-base text-fg"
+          />
+          <button type="submit" className="min-h-11 rounded-control border border-border-strong bg-surface px-4 font-semibold text-fg">
+            Search
+          </button>
+        </form>
+        <SubscriptionManagementTable users={result.users} />
+        <nav aria-label="Premium list pages" className="flex flex-wrap items-center gap-3 text-sm text-muted">
+          <span>
+            {result.matching === 0 ? 'No one matches.' : `${first}–${first + result.users.length - 1} of ${result.matching}${q ? ' matching' : ''}`}
+          </span>
+          {page > 1 && <Link className="underline min-h-11 inline-flex items-center" href={link(page - 1)}>Previous page</Link>}
+          {result.hasMore && <Link className="underline min-h-11 inline-flex items-center" href={link(page + 1)}>Next page</Link>}
+        </nav>
       </section>
     </div>
   )

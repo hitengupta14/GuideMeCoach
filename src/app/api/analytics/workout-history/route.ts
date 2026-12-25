@@ -1,9 +1,10 @@
 import { db } from '@/db'
-import { workoutSessions, workoutLogs, exercises, users } from '@/db/schema'
-import { eq, desc, and } from 'drizzle-orm'
+import { workoutSessions } from '@/db/schema'
+import { eq, desc, and, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { verifySession } from '@/lib/auth-helpers'
 import { isCompletedSession } from '@/lib/workout-sessions'
+import { pageOffset, pageSize } from '@/lib/pagination'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,12 +15,13 @@ export async function GET(req: NextRequest) {
     if (!userId) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 })
     }
-    const { limit = '30', offset = '0' } = Object.fromEntries(
-      new URL(req.url).searchParams
-    )
+    const params = new URL(req.url).searchParams
+    const limit = pageSize(params, 30)
+    const offset = pageOffset(params)
 
-    // Get workout sessions with counts
-    const sessions = await db
+    // One query: the exercise count is a subquery over both ways a workout is recorded (logs and
+    // sets). This used to run one query per session (PERF-01) and counted logs only.
+    const rows = await db
       .select({
         id: workoutSessions.id,
         dayName: workoutSessions.dayName,
@@ -28,30 +30,27 @@ export async function GET(req: NextRequest) {
         difficulty: workoutSessions.difficulty,
         completedAt: workoutSessions.completedAt,
         notes: workoutSessions.notes,
+        exerciseCount: sql<number>`(select count(*)::int from (
+          select exercise_id from workout_logs where session_id = "workout_sessions"."id"
+          union
+          select exercise_id from workout_sets where session_id = "workout_sessions"."id"
+        ) as done)`,
       })
       .from(workoutSessions)
       .where(and(eq(workoutSessions.userId, userId), isCompletedSession))
-      .orderBy(desc(workoutSessions.completedAt))
-      .limit(parseInt(limit as string))
-      .offset(parseInt(offset as string))
+      .orderBy(desc(workoutSessions.completedAt), desc(workoutSessions.id))
+      .limit(limit + 1)
+      .offset(offset)
 
-    // Get exercise counts for each session
-    const sessionsWithCounts = await Promise.all(
-      sessions.map(async (session) => {
-        const logs = await db
-          .select()
-          .from(workoutLogs)
-          .where(eq(workoutLogs.sessionId, session.id))
-        return {
-          ...session,
-          exerciseCount: logs.length,
-        }
-      })
-    )
+    const hasMore = rows.length > limit
+    const sessions = hasMore ? rows.slice(0, limit) : rows
 
     return Response.json({
-      sessions: sessionsWithCounts,
+      sessions,
+      // The number on this page (kept for older clients), and whether another page follows.
       total: sessions.length,
+      hasMore,
+      nextOffset: hasMore ? offset + limit : null,
     })
   } catch (error) {
     console.error('Workout history error:', error)
