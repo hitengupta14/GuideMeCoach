@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/db'
 import { painEntries, workoutSessions } from '@/db/schema'
 import { and, desc, eq } from 'drizzle-orm'
+import { careAdviceFor } from '@/lib/recovery/assess'
 import { verifySession } from '@/lib/auth-helpers'
 
 export const dynamic = 'force-dynamic'
@@ -101,7 +102,9 @@ export async function POST(request: NextRequest) {
       })
       .returning()
 
-    return NextResponse.json({ entry: created }, { status: 201 })
+    // Warning signs or strong pain get care advice straight away, not only on the recovery tab (AI-09).
+    const careAdvice = careAdviceFor(redFlags, Math.max(0, ...Object.values(joints).map(Number)))
+    return NextResponse.json({ entry: created, careAdvice }, { status: 201 })
   } catch (error) {
     console.error('Pain entries POST error:', error)
     return NextResponse.json({ error: 'Failed to save pain entry' }, { status: 500 })

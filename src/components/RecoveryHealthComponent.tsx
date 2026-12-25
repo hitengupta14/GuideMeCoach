@@ -5,8 +5,11 @@ import { useAPIError } from '@/hooks/useAPIError'
 import { apiWrapper } from '@/lib/api-wrapper'
 
 interface RecoveryData {
-  recoveryScore: number
-  status: 'excellent' | 'good' | 'fair' | 'poor'
+  /** Null when there is no basis for a number: no data yet, or warning signs logged. */
+  recoveryScore: number | null
+  status: 'not_enough_data' | 'see_professional' | 'pain' | 'excellent' | 'good' | 'fair' | 'poor'
+  headline: string
+  careAdvice: string | null
   factors: Array<{ factor: string; impact: number; value: any }>
   recommendations: string[]
   summary?: {
@@ -67,6 +70,7 @@ export default function RecoveryHealthComponent() {
     unusual_weakness: false,
   })
   const [painNotes, setPainNotes] = useState('')
+  const [painCareAdvice, setPainCareAdvice] = useState<string | null>(null)
   const [painEntries, setPainEntries] = useState<any[]>([])
   const [painLoading, setPainLoading] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -141,7 +145,7 @@ export default function RecoveryHealthComponent() {
       .filter(([, v]) => v)
       .map(([k]) => k)
 
-    const { data, error } = await apiWrapper.post<{ entry: any }>(
+    const { data, error } = await apiWrapper.post<{ entry: any; careAdvice?: string | null }>(
       '/api/recovery/pain',
       {
         joints: painAreas,
@@ -157,6 +161,7 @@ export default function RecoveryHealthComponent() {
 
     if (data?.entry) {
       handleSuccess('Pain check-in saved')
+      setPainCareAdvice(data.careAdvice ?? null)
       setPainNotes('')
       setPainRedFlags({
         chest_pain: false,
@@ -167,6 +172,8 @@ export default function RecoveryHealthComponent() {
         unusual_weakness: false,
       })
       await fetchPainEntries()
+      // Pain changes the recovery status, so it is fetched again.
+      await fetchRecoveryData()
     }
   }
 
@@ -191,14 +198,16 @@ export default function RecoveryHealthComponent() {
     }
   }
 
-  const getRecoveryColor = (score: number) => {
+  const getRecoveryColor = (score: number | null) => {
+    if (score === null) return 'bg-surface border-line'
     if (score >= 80) return 'bg-success/10 border-success/50'
     if (score >= 60) return 'bg-caution/10 border-caution/50'
     if (score >= 40) return 'bg-caution/10 border-caution/50'
     return 'bg-danger/10 border-danger/50'
   }
 
-  const getRecoveryTextColor = (score: number) => {
+  const getRecoveryTextColor = (score: number | null) => {
+    if (score === null) return 'text-muted'
     if (score >= 80) return 'text-success'
     if (score >= 60) return 'text-caution'
     if (score >= 40) return 'text-caution'
@@ -248,16 +257,24 @@ export default function RecoveryHealthComponent() {
           {activeTab === 'recovery' && recoveryData && (
             <div className="space-y-6">
               {/* Score Card */}
+              {recoveryData.careAdvice && (
+                <div role="alert" className="rounded-lg border-2 border-danger/50 bg-danger/10 p-4 text-sm text-fg">
+                  <p className="font-bold">{recoveryData.headline}</p>
+                  <p className="mt-1">{recoveryData.careAdvice}</p>
+                </div>
+              )}
               <div className={`rounded-lg p-8 border-2 text-center ${getRecoveryColor(recoveryData.recoveryScore)}`}>
                 <h2 className={`text-sm font-medium mb-2 ${getRecoveryTextColor(recoveryData.recoveryScore)}`}>
                   Recovery Status
                 </h2>
-                <div className="text-5xl font-bold text-fg mb-2">
-                  {recoveryData.recoveryScore}
-                  <span className="text-2xl">/100</span>
-                </div>
-                <p className={`text-lg font-semibold capitalize ${getRecoveryTextColor(recoveryData.recoveryScore)}`}>
-                  {recoveryData.status}
+                {recoveryData.recoveryScore !== null && (
+                  <div className="text-5xl font-bold text-fg mb-2">
+                    {recoveryData.recoveryScore}
+                    <span className="text-2xl">/100</span>
+                  </div>
+                )}
+                <p className={`text-lg font-semibold ${getRecoveryTextColor(recoveryData.recoveryScore)}`}>
+                  {recoveryData.headline}
                 </p>
               </div>
 
@@ -291,21 +308,21 @@ export default function RecoveryHealthComponent() {
                     <div
                       key={idx}
                       className={`p-3 rounded-lg border-l-4 ${
-                        factor.impact >= 0
+                        factor.impact > 0
                           ? 'border-success/50 bg-success/10'
-                          : 'border-danger/50 bg-danger/10'
+                          : factor.impact < 0
+                            ? 'border-danger/50 bg-danger/10'
+                            : 'border-line bg-surface'
                       }`}
                     >
                       <div className="flex justify-between items-center">
                         <p className="font-medium text-fg">{factor.factor}</p>
-                        <span
-                          className={`text-sm font-bold ${
-                            factor.impact >= 0 ? 'text-success' : 'text-danger'
-                          }`}
-                        >
-                          {factor.impact > 0 ? '+' : ''}
-                          {factor.impact}
-                        </span>
+                        {factor.impact !== 0 && (
+                          <span className={`text-sm font-bold ${factor.impact > 0 ? 'text-success' : 'text-danger'}`}>
+                            {factor.impact > 0 ? '+' : ''}
+                            {factor.impact}
+                          </span>
+                        )}
                       </div>
                       <p className="text-sm text-muted mt-1">{factor.value}</p>
                     </div>
@@ -460,6 +477,12 @@ export default function RecoveryHealthComponent() {
               >
                 Save Pain Check-in
               </button>
+
+              {painCareAdvice && (
+                <p role="alert" className="rounded-lg border-2 border-danger/50 bg-danger/10 p-4 text-sm text-fg">
+                  {painCareAdvice}
+                </p>
+              )}
 
               <div className="border-t border-line pt-6">
                 <h3 className="font-bold text-fg mb-3">Recent Check-ins</h3>

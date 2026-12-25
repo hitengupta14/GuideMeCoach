@@ -53,8 +53,16 @@ export default function RecoveryScreen() {
       ) : scoreData ? (
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[typography.heading3, { color: colors.text, marginBottom: spacing.sm }]}>Recovery Score</Text>
-          <Text style={[styles.score, { color: colors.text }]}>{scoreData.recoveryScore}/100</Text>
-          <Text style={[typography.body3, { color: colors.textSecondary }]}>Status: {scoreData.status}</Text>
+          {scoreData.careAdvice ? (
+            <Text accessibilityRole="alert" style={[typography.body3, { color: colors.error, marginBottom: spacing.sm }]}>
+              {scoreData.careAdvice}
+            </Text>
+          ) : null}
+          {/* No number when there is nothing to base it on, or when warning signs were logged (AI-09). */}
+          {typeof scoreData.recoveryScore === 'number' ? (
+            <Text style={[styles.score, { color: colors.text }]}>{scoreData.recoveryScore}/100</Text>
+          ) : null}
+          <Text style={[typography.body3, { color: colors.textSecondary }]}>{scoreData.headline ?? scoreData.status}</Text>
           {scoreData.summary && (
             <View style={styles.rowWrap}>
               {renderFactor('Workouts (7d)', scoreData.summary.workoutsThisWeek)}
