@@ -157,7 +157,7 @@ export default function AnalyticsDashboard() {
         </PanelBody>
       </Panel>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
         <Panel title="Workouts per week">
           <PanelBody query={streak} what="Weekly activity" height="h-64">
             {() =>
@@ -207,7 +207,7 @@ export default function AnalyticsDashboard() {
         </Panel>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
         <Panel title="Personal records" description="Estimated one-rep max from your best set.">
           <PanelBody query={prs} what="Personal records">
             {() =>

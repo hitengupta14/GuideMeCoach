@@ -120,8 +120,12 @@ export function ExerciseCard({ exercise, onFavoriteChange }: ExerciseCardProps) 
               <p className="text-xs text-muted">
                 {Object.entries(exercise.benefits)
                   .filter(([, v]) => v)
-                  .map(([key]) => key.replace(/([A-Z])/g, ' $1').trim())
-                  .join(' • ')}
+                  // muscleGrowth → "Muscle growth"
+                  .map(([key]) => {
+                    const words = key.replace(/([A-Z])/g, ' $1').trim().toLowerCase()
+                    return words.charAt(0).toUpperCase() + words.slice(1)
+                  })
+                  .join(', ')}
               </p>
             </div>
           )}

@@ -442,7 +442,8 @@ export default function WorkoutSummaryPage() {
                     <div className="flex-1">
                       <div className="font-bold text-fg">{l.exerciseName}</div>
                       <div className="text-sm text-fg mt-1">
-                        {l.completedSets ?? l.plannedSets ?? '–'} sets •{' '}
+                        {l.completedSets ?? l.plannedSets ?? '–'}{' '}
+                        {(l.completedSets ?? l.plannedSets) === 1 ? 'set' : 'sets'} •{' '}
                         {l.completedReps ?? l.plannedReps ?? '–'} reps
                         {l.weight ? ` • ${l.weight} kg` : ''}
                         {l.rpe ? ` • RPE ${l.rpe}` : ''}

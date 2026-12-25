@@ -61,6 +61,8 @@ export default function AIPlannerForm() {
   const [savedPlanId, setSavedPlanId] = useState<string | null>(null)
   const [activating, setActivating] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // A mistake in the form is fixed here; only a refusal or failure points to the Custom Planner.
+  const [formMistake, setFormMistake] = useState(false)
 
   const equipmentOptions = [
     'barbell', 'dumbbells', 'kettlebells', 'resistance_bands',
@@ -81,12 +83,14 @@ export default function AIPlannerForm() {
     e.preventDefault()
     setLoading(true)
     setError(null)
+    setFormMistake(false)
     setGeneratedPlan(null)
     setPlanMeta(null)
     setSavedPlanId(null)
 
     try {
       if (formData.equipment.length === 0) {
+        setFormMistake(true)
         throw new Error('Please select your available equipment (or choose "None").')
       }
 
@@ -96,6 +100,7 @@ export default function AIPlannerForm() {
           : undefined
 
       if (typeof weight === 'number' && (!Number.isFinite(weight) || weight <= 0)) {
+        setFormMistake(true)
         throw new Error('Please enter a valid weight in kg (or leave it blank).')
       }
 
@@ -124,7 +129,8 @@ export default function AIPlannerForm() {
           )
         }
 
-        throw new Error(details || data?.error || 'Failed to generate plan')
+        // `message` is the sentence written for people (for example the monthly limit and when it resets).
+        throw new Error(details || data?.message || data?.error || 'Failed to generate plan')
       }
 
       const data = await response.json()
@@ -334,11 +340,13 @@ export default function AIPlannerForm() {
         {error && (
           <div className="mt-6 p-4 bg-danger/10 border border-danger/50 rounded-lg">
             <p className="text-danger">{error}</p>
-            <div className="mt-3">
-              <Link href="/planner/unified?mode=custom" className="text-sm font-semibold text-action hover:underline">
-                Switch to Custom Planner →
-              </Link>
-            </div>
+            {!formMistake && (
+              <div className="mt-3">
+                <Link href="/planner/unified?mode=custom" className="text-sm font-semibold text-action hover:underline">
+                  Switch to Custom Planner →
+                </Link>
+              </div>
+            )}
           </div>
         )}
 

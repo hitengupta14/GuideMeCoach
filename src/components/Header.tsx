@@ -66,10 +66,12 @@ export function Header() {
             <AccountMenu name={user.name} email={user.email} isAdmin={Boolean(user.isAdmin)} />
           ) : (
             <>
-              <Link href="/auth/login" className="hidden min-h-11 items-center rounded-control px-3 font-semibold text-fg hover:bg-raised sm:inline-flex">
+              {/* Phones have room for one: returning people need Log in here, and the home page
+                  and every Premium gate already offer sign-up. */}
+              <Link href="/auth/login" className="inline-flex min-h-11 items-center rounded-control px-3 font-semibold text-fg hover:bg-raised">
                 Log in
               </Link>
-              <ButtonLink href="/auth/signup">Sign up</ButtonLink>
+              <ButtonLink href="/auth/signup" className="hidden sm:inline-flex">Sign up</ButtonLink>
             </>
           )}
         </div>

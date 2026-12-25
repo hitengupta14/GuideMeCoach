@@ -28,6 +28,7 @@ export function Footer() {
             <ul className="space-y-2 text-sm">
               <li><Link href="/exercises" className="hover:text-fg transition">Exercise Library</Link></li>
               <li><Link href="/body-map" className="hover:text-fg transition">Body Map</Link></li>
+              <li><Link href="/pricing" className="hover:text-fg transition">Pricing</Link></li>
               <li><Link href="/terms" className="hover:text-fg transition">Terms</Link></li>
               <li><Link href="/privacy" className="hover:text-fg transition">Privacy</Link></li>
               <li><Link href="/medical-disclaimer" className="hover:text-fg transition">Medical Disclaimer</Link></li>

@@ -39,6 +39,26 @@ interface CompletionData {
   isComplete?: boolean
 }
 
+/** The basics that unlock the app (src/lib/profile-completion.ts), named as the form labels them. */
+function missingBasics(data: Partial<User>): string[] {
+  const missing: string[] = []
+  if (!data.name?.trim()) missing.push('full name')
+  if (!data.age) missing.push('age')
+  if (!data.gender) missing.push('gender')
+  if (!data.height) missing.push('height')
+  if (!data.currentWeight && !data.weight) missing.push('current weight')
+  if (!data.experienceLevel) missing.push('experience level')
+  if (!data.goals || data.goals.length === 0) missing.push('at least one goal')
+  return missing
+}
+
+const Required = () => (
+  <>
+    <span className="text-danger font-bold" aria-hidden="true"> *</span>
+    <span className="sr-only"> (required)</span>
+  </>
+)
+
 function ProfilePageContent() {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
@@ -129,6 +149,15 @@ function ProfilePageContent() {
     e.preventDefault()
     if (!user) return
 
+    // Saving without the basics would look like success while the app stays locked.
+    const missing = missingBasics(formData)
+    if (missing.length > 0) {
+      const text = `Please add your ${missing.join(', ')}.`
+      setMessage(text)
+      toast.error(text)
+      return
+    }
+
     try {
       const response = await csrfFetch(`/api/users/${user.id}/profile`, {
         method: 'PUT',
@@ -146,13 +175,17 @@ function ProfilePageContent() {
       // During sign-up, the basics unlock the app: move on to Today instead of staying here.
       if (isOnboarding && latest?.isComplete) {
         toast.success('Profile saved. Welcome!')
-        router.replace('/today')
+        // A full load: links prefetched while the profile was incomplete still hold the
+        // redirect back here, and a client navigation would follow it.
+        window.location.assign('/today')
         return
       }
-      setMessage('Profile updated successfully!')
-      setTimeout(() => setMessage(''), 3000)
+      setMessage('')
+      // A toast, because on a phone the top of the page is out of view after saving.
+      toast.success('Profile saved.')
     } catch (error) {
       setMessage('Error updating profile. Please try again.')
+      toast.error('Your profile was not saved. Please try again.')
       console.error('Error updating profile:', error)
     }
   }
@@ -186,7 +219,7 @@ function ProfilePageContent() {
               </Link>
             ) : null}
           </div>
-          {isOnboarding ? (
+          {isOnboarding && !completion?.isComplete ? (
             <div className="rounded-lg border border-action-fill/40 bg-action-fill/10 px-4 py-3 text-sm text-action">
               Please complete the required basics to unlock the rest of the app:
               name, age, height, weight, gender, experience level, and goals.
@@ -195,7 +228,7 @@ function ProfilePageContent() {
         </div>
 
         {message && (
-          <div className={`p-4 rounded-xl mb-6 font-medium text-lg ${message.includes('Error') ? 'bg-danger/10 text-danger border border-danger/50' : 'bg-success/10 text-success border-success/50'}`}>
+          <div className={`p-4 rounded-xl mb-6 font-medium text-lg ${message.includes('Error') || message.startsWith('Please add') ? 'bg-danger/10 text-danger border border-danger/50' : 'bg-success/10 text-success border-success/50'}`}>
             {message}
           </div>
         )}
@@ -268,7 +301,7 @@ function ProfilePageContent() {
             <h2 className="text-2xl font-bold text-fg mb-6 pb-4 border-b-2 border-action-fill/40">Basic Information</h2>
             <div className="grid md:grid-cols-2 gap-6">
               <div>
-                <label htmlFor="profile-full-name" className="block text-sm font-semibold text-fg mb-2">Full Name</label>
+                <label htmlFor="profile-full-name" className="block text-sm font-semibold text-fg mb-2">Full Name<Required /></label>
                 <input
                   id="profile-full-name"
                   type="text"
@@ -291,7 +324,7 @@ function ProfilePageContent() {
                 />
               </div>
               <div>
-                <label htmlFor="profile-age" className="block text-sm font-semibold text-fg mb-2">Age</label>
+                <label htmlFor="profile-age" className="block text-sm font-semibold text-fg mb-2">Age<Required /></label>
                 <input
                   id="profile-age"
                   type="number"
@@ -303,7 +336,7 @@ function ProfilePageContent() {
                 />
               </div>
               <div>
-                <label htmlFor="profile-gender" className="block text-sm font-semibold text-fg mb-2">Gender</label>
+                <label htmlFor="profile-gender" className="block text-sm font-semibold text-fg mb-2">Gender<Required /></label>
                 <select
                   id="profile-gender"
                   name="gender"
@@ -326,7 +359,7 @@ function ProfilePageContent() {
             <h2 className="text-2xl font-bold text-fg mb-6 pb-4 border-b-2 border-action-fill/40">Physical Measurements</h2>
             <div className="grid md:grid-cols-2 gap-6">
               <div>
-                <label htmlFor="profile-height-cm" className="block text-sm font-semibold text-fg mb-2">Height (cm)</label>
+                <label htmlFor="profile-height-cm" className="block text-sm font-semibold text-fg mb-2">Height (cm)<Required /></label>
                 <input
                   id="profile-height-cm"
                   type="number"
@@ -339,7 +372,7 @@ function ProfilePageContent() {
               </div>
               <div>
                 <label htmlFor="profile-current-weight-kg" className="block text-sm font-semibold text-fg mb-2">
-                  Current Weight (kg) <span className="text-danger font-bold">*</span>
+                  Current Weight (kg)<Required />
                 </label>
                 <input
                   id="profile-current-weight-kg"
@@ -374,7 +407,7 @@ function ProfilePageContent() {
             <h2 className="text-2xl font-bold text-fg mb-6 pb-4 border-b-2 border-action-fill/40">Fitness Information</h2>
             <div className="grid md:grid-cols-2 gap-6 mb-6">
               <div>
-                <label htmlFor="profile-experience-level" className="block text-sm font-semibold text-fg mb-2">Experience Level</label>
+                <label htmlFor="profile-experience-level" className="block text-sm font-semibold text-fg mb-2">Experience Level<Required /></label>
                 <select
                   id="profile-experience-level"
                   name="experienceLevel"
@@ -394,7 +427,7 @@ function ProfilePageContent() {
             {/* Fitness Goals */}
             <div>
               <p id="profile-goals" className="block text-sm font-semibold text-fg mb-4">
-                Fitness Goals <span className="text-danger font-bold" aria-hidden="true">*</span>
+                Fitness Goals<Required />
                 <span className="text-muted text-xs font-normal ml-2">(Select at least one)</span>
               </p>
               <div role="group" aria-labelledby="profile-goals" className="grid md:grid-cols-2 gap-3">
@@ -431,14 +464,14 @@ function ProfilePageContent() {
             <div className="flex gap-4 pt-6 border-t-2 border-line">
               <button
                 type="submit"
-                className="px-8 py-3 text-on-action rounded-lg transition-all font-bold shadow-md hover:shadow-lg bg-action-fill hover:bg-action-fill/90"
+                className="whitespace-nowrap px-8 py-3 text-on-action rounded-lg transition-all font-bold shadow-md hover:shadow-lg bg-action-fill hover:bg-action-fill/90"
               >
                  Save Changes
               </button>
               <button
                 type="button"
                 onClick={handleCancel}
-                className="px-8 py-3 bg-line text-fg rounded-lg hover:bg-line transition-all font-bold shadow-md hover:shadow-lg"
+                className="whitespace-nowrap px-8 py-3 bg-line text-fg rounded-lg hover:bg-line transition-all font-bold shadow-md hover:shadow-lg"
               >
                  Cancel
               </button>
