@@ -1,4 +1,4 @@
-package com.anonymous.guidemecoachmobile
+package com.guidemecoach.app
 
 import android.app.Application
 import android.content.res.Configuration

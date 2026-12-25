@@ -10,7 +10,7 @@
       "android"
     ],
     "android": {
-      "package": "com.anonymous.guidemecoachmobile",
+      "package": "com.guidemecoach.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0E1518"
@@ -22,7 +22,7 @@
       ]
     },
     "ios": {
-      "bundleIdentifier": "com.anonymous.guidemecoachmobile"
+      "bundleIdentifier": "com.guidemecoach.app"
     },
     "plugins": [
       "expo-font",

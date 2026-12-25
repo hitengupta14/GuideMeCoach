@@ -7,7 +7,7 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>$(DEVELOPMENT_LANGUAGE)</string>
     <key>CFBundleDisplayName</key>
-    <string>guidemecoach-mobile</string>
+    <string>GuideMeCoach</string>
     <key>CFBundleExecutable</key>
     <string>$(EXECUTABLE_NAME)</string>
     <key>CFBundleIdentifier</key>
@@ -28,7 +28,7 @@
         <key>CFBundleURLSchemes</key>
         <array>
           <string>guidemecoach</string>
-          <string>com.anonymous.guidemecoachmobile</string>
+          <string>com.guidemecoach.app</string>
         </array>
       </dict>
     </array>

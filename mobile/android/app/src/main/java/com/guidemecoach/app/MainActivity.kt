@@ -1,4 +1,4 @@
-package com.anonymous.guidemecoachmobile
+package com.guidemecoach.app
 
 import android.os.Build
 import android.os.Bundle

@@ -87,9 +87,9 @@ android {
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
-    namespace 'com.anonymous.guidemecoachmobile'
+    namespace 'com.guidemecoach.app'
     defaultConfig {
-        applicationId 'com.anonymous.guidemecoachmobile'
+        applicationId 'com.guidemecoach.app'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
