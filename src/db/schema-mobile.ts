@@ -9,6 +9,7 @@ import {
   varchar,
   index,
   boolean,
+  unique,
 } from 'drizzle-orm/pg-core';
 
 import { users } from './schema';
@@ -151,6 +152,22 @@ export const paymentWebhookEvents = pgTable(
   },
   (t) => ({
     statusIdx: index('payment_webhook_events_status_idx').on(t.status),
+  })
+);
+
+// Reminders before a prepaid pass ends (PAY-07). Saved before sending, one per pass end date and
+// kind, so a rerun of the job cannot email anyone twice.
+export const billingReminders = pgTable(
+  'billing_reminders',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+    passEndsAt: timestamp('pass_ends_at', { withTimezone: true }).notNull(),
+    kind: varchar('kind', { length: 10 }).notNull(), // 7d, 1d
+    sentAt: timestamp('sent_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => ({
+    oncePerPass: unique('billing_reminders_once').on(t.userId, t.passEndsAt, t.kind),
   })
 );
 

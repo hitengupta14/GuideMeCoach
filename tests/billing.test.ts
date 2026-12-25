@@ -3,10 +3,17 @@
 import { createUser, noContext, request } from './helpers'
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
-import { client } from '@/db'
+import { and, eq } from 'drizzle-orm'
+import { client, db } from '@/db'
+import { entitlements, notificationPreferences, subscriptionHistory } from '@/db/schema'
+import { billingReminders } from '@/db/schema-mobile'
 import { decidePricing } from '@/lib/pricing'
 import { formatMoney, planOffers, yearlySavingPercent } from '@/lib/plans'
 import { GET as plansRoute } from '@/app/api/v1/subscription/plans/route'
+import { POST as cancelRoute } from '@/app/api/v1/subscription/cancel/route'
+import { POST as oldCancelRoute } from '@/app/api/user/subscription/cancel/route'
+import { GET as statusRoute } from '@/app/api/v1/subscription/status/route'
+import { GET as reminderCron } from '@/app/api/cron/subscription-expiry/route'
 
 after(() => client.end())
 
@@ -50,4 +57,61 @@ test('the plans endpoint shows what the person would be charged', async () => {
   const { id } = await createUser({ pricingTier: 'india' })
   const travelling = await get({ 'x-vercel-ip-country': 'US' }, id)
   assert.deepEqual([travelling.currency, travelling.tier], ['INR', 'india'])
+})
+
+const DAY = 86_400_000
+async function passHolder(endsInMs: number, source = 'razorpay_webhook') {
+  const user = await createUser()
+  const now = new Date()
+  await db.insert(entitlements).values({ userId: user.id, feature: 'premium', source, startsAt: new Date(now.getTime() - DAY), endsAt: new Date(now.getTime() + endsInMs), metadata: { planType: 'premium' } })
+  return user.id
+}
+
+test('a pass never claims to renew, and cancel changes nothing but says why', async () => {
+  const userId = await passHolder(10 * DAY)
+  const status = (await (await statusRoute(await request('/api/v1/subscription/status', { userId }), noContext)).json()).data
+  assert.deepEqual([status.isPremium, status.willRenew, status.cancelAtPeriodEnd], [true, false, false])
+  assert.match(status.message, /^Premium until .* It does not renew\.$/)
+
+  for (const route of [cancelRoute, oldCancelRoute]) {
+    const res = await route(await request('/api/v1/subscription/cancel', { userId, method: 'POST' }), noContext)
+    const body = await res.json()
+    assert.equal(res.status, 200)
+    assert.match(body.message, /do not renew, so there is nothing to cancel/)
+    assert.equal(body.data.renews, false)
+  }
+  // Nothing was written, and access is unchanged.
+  assert.equal((await db.select().from(subscriptionHistory).where(eq(subscriptionHistory.userId, userId))).length, 0)
+  const after = (await (await statusRoute(await request('/api/v1/subscription/status', { userId }), noContext)).json()).data
+  assert.equal(after.isPremium, true)
+})
+
+test('pass reminders: one at 7 days, one on the last day, never twice, and not when turned off', async () => {
+  const cron = async () => (await reminderCron(await request('/api/cron/subscription-expiry', { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } }), noContext)).json()
+  const kinds = async (userId: string) => (await db.select().from(billingReminders).where(eq(billingReminders.userId, userId))).map((r) => r.kind)
+
+  const weekLeft = await passHolder(5 * DAY)
+  const lastDay = await passHolder(12 * 60 * 60 * 1000)
+  const farOff = await passHolder(20 * DAY)
+  const optedOut = await passHolder(3 * DAY)
+  await db.insert(notificationPreferences).values({ userId: optedOut, renewalReminders: false })
+  const granted = await passHolder(2 * DAY, 'admin_grant')
+
+  assert.equal((await reminderCron(await request('/api/cron/subscription-expiry'), noContext)).status, 401)
+  await cron()
+  assert.deepEqual(await kinds(weekLeft), ['7d'])
+  assert.deepEqual(await kinds(lastDay), ['1d'])
+  assert.deepEqual(await kinds(farOff), [])
+  assert.deepEqual(await kinds(optedOut), [])
+  assert.deepEqual(await kinds(granted), [])
+
+  // A second run the same day sends nothing new.
+  await cron()
+  assert.deepEqual(await kinds(weekLeft), ['7d'])
+
+  // On the last day the second reminder goes out, once.
+  await db.update(entitlements).set({ endsAt: new Date(Date.now() + 6 * 60 * 60 * 1000) }).where(and(eq(entitlements.userId, weekLeft), eq(entitlements.feature, 'premium')))
+  await cron()
+  await cron()
+  assert.equal((await kinds(weekLeft)).filter((k) => k === '1d').length, 1)
 })

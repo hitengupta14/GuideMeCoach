@@ -4,11 +4,11 @@
  */
 
 import { db } from '@/db';
-import { subscriptionHistory, users } from '@/db/schema';
-import { desc, eq } from 'drizzle-orm';
+import { users } from '@/db/schema';
+import { eq } from 'drizzle-orm';
 import { getPremiumStatus } from '@/lib/entitlements';
 
-export type SubscriptionStatus = 'active' | 'expired' | 'cancelled' | 'none';
+export type SubscriptionStatus = 'active' | 'expired' | 'none';
 export type PlanType = 'premium' | 'premium-yearly' | 'none';
 
 export interface UserSubscriptionStatus {
@@ -78,43 +78,11 @@ export async function getUserSubscriptionStatus(userId: string): Promise<UserSub
 
   const planType: PlanType = premium.isPremium ? (premium.planType === 'premium-yearly' ? 'premium-yearly' : 'premium') : 'none';
 
-  // Derive "cancel at period end" from subscription history.
-  // Cancellation is "in effect" if the most recent relevant action is a user-cancel.
-  let cancelAtPeriodEnd = false
-  let cancelledAt: Date | null = null
-
-  if (status === 'active') {
-    const recent = await db
-      .select({
-        action: subscriptionHistory.action,
-        cancelledBy: subscriptionHistory.cancelledBy,
-        cancelledAt: subscriptionHistory.cancelledAt,
-        createdAt: subscriptionHistory.createdAt,
-      })
-      .from(subscriptionHistory)
-      .where(eq(subscriptionHistory.userId, userId))
-      .orderBy(desc(subscriptionHistory.createdAt))
-      .limit(20)
-
-    for (const row of recent) {
-      const action = String(row.action || '')
-      const cancelledBy = row.cancelledBy ? String(row.cancelledBy) : null
-
-      if (action === 'cancelled' && cancelledBy === 'user') {
-        cancelAtPeriodEnd = true
-        cancelledAt = (row.cancelledAt as any) ? new Date(row.cancelledAt as any) : (row.createdAt as any) ? new Date(row.createdAt as any) : null
-        break
-      }
-
-      if (action === 'resumed' || action === 'purchased' || action === 'renewed' || action === 'upgraded' || action === 'downgraded') {
-        cancelAtPeriodEnd = false
-        cancelledAt = null
-        break
-      }
-    }
-  }
-
-  const willRenew = status === 'active' ? !cancelAtPeriodEnd : false
+  // Premium is a prepaid pass (PAY-07): it never renews, so there is nothing to cancel. The
+  // fields stay in the response for older app versions, always false.
+  const cancelAtPeriodEnd = false
+  const cancelledAt: Date | null = null
+  const willRenew = false
 
   return {
     isPremium: premium.isPremium && !isExpired,
@@ -162,18 +130,12 @@ export async function getPremiumAccessInfo(userId: string) {
 }
 
 function getStatusMessage(status: UserSubscriptionStatus): string {
-  if (status.status === 'active') {
-    if (status.cancelAtPeriodEnd) {
-      return `Premium active • Ends in ${status.daysRemaining} day${status.daysRemaining !== 1 ? 's' : ''}`
-    }
-    return `Premium active • Ends in ${status.daysRemaining} day${status.daysRemaining !== 1 ? 's' : ''}`;
-  } else if (status.isExpired) {
-    return 'Subscription expired • Upgrade to continue';
-  } else if (status.status === 'cancelled') {
-    return 'Subscription cancelled • Upgrade to continue';
-  } else {
-    return 'Not a premium member';
+  if (status.status === 'active' && status.subscriptionEndsAt) {
+    const until = status.subscriptionEndsAt.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })
+    return `Premium until ${until}. It does not renew.`
   }
+  if (status.isExpired) return 'Your Premium pass has ended. Buy another pass to use the AI features again.'
+  return 'You are on the free plan.'
 }
 
 /**

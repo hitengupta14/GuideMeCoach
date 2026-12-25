@@ -29,7 +29,7 @@ export function useSubscriptionStatus(token?: string | null) {
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['subscription-status', authKind],
     queryFn: async () => {
-      const response = await fetch('/api/user/subscription/status', {
+      const response = await fetch('/api/v1/subscription/status', {
         credentials: 'include',
         headers: token
           ? {

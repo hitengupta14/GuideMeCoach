@@ -1,18 +1,17 @@
 import { createHash } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/db'
-import { entitlements, users } from '@/db/schema'
 import { paymentWebhookEvents } from '@/db/schema-mobile'
 import { eq, sql } from 'drizzle-orm'
 import { verifyWebhookSignature } from '@/lib/razorpay'
 import { logger } from '@/lib/logger'
 import { withApiTelemetry } from '@/lib/api-telemetry'
-import { isEntitlementsAvailable } from '@/lib/entitlements'
 import { activatePayment, razorpayGateway, type RazorpayPayment } from '@/lib/payments'
 
 /**
  * Razorpay Webhook Handler
- * Grants access for captured payments only; see `src/lib/payments.ts`.
+ * Grants access for captured payments only; see `src/lib/payments.ts`. Premium is sold as
+ * prepaid passes, so there are no Razorpay Subscriptions events to handle (PAY-07).
  * 
  * Configure webhook URL in Razorpay Dashboard:
  * URL: https://yourdomain.com/api/webhooks/razorpay
@@ -119,7 +118,6 @@ async function handleEvent(
 
     case 'payment.captured':
     case 'order.paid':
-    case 'subscription.charged':
       if (!payment) return { status: 'rejected', reason: 'Event has no payment' }
       return applyPayment(payment)
 
@@ -128,15 +126,6 @@ async function handleEvent(
         status: 'ignored',
         reason: payload?.payment?.entity?.error_description || 'Payment failed',
       }
-
-    case 'subscription.activated':
-      await handleSubscriptionActivated(payload.subscription.entity)
-      return { status: 'processed' }
-
-    case 'subscription.cancelled':
-    case 'subscription.completed':
-      await handleSubscriptionCancelled(payload.subscription.entity)
-      return { status: 'processed' }
 
     default:
       return { status: 'ignored', reason: 'Event type is not used' }
@@ -150,124 +139,4 @@ async function applyPayment(payment: RazorpayPayment): Promise<Outcome> {
     return { status: 'ignored', reason: 'Payment is not captured yet' }
   }
   return { status: 'processed' }
-}
-
-async function handleSubscriptionActivated(subscription: any) {
-  const userId = subscription?.notes?.userId
-
-  if (!userId) {
-    logger.warn('Razorpay subscription missing userId; skipping', {
-      razorpaySubscriptionId: subscription?.id,
-    })
-    return
-  }
-
-  const now = new Date()
-  const endsAtSeconds = Number(subscription?.end_at || 0)
-  const endsAt = endsAtSeconds ? new Date(endsAtSeconds * 1000) : null
-
-  if (!endsAt) {
-    logger.warn('Razorpay subscription missing end_at; skipping', {
-      userId,
-      razorpaySubscriptionId: subscription?.id,
-    })
-    return
-  }
-
-  const [existingUser] = await db
-    .select({ subscriptionEndsAt: users.subscriptionEndsAt })
-    .from(users)
-    .where(eq(users.id, userId))
-    .limit(1)
-
-  if (!existingUser) {
-    logger.warn('Razorpay subscription user not found; skipping', { userId })
-    return
-  }
-
-  const nextEndsAt =
-    existingUser.subscriptionEndsAt && existingUser.subscriptionEndsAt.getTime() > endsAt.getTime()
-      ? existingUser.subscriptionEndsAt
-      : endsAt
-
-  const entitlementsAvailable = await isEntitlementsAvailable()
-  if (entitlementsAvailable) {
-    await db
-      .insert(entitlements)
-      .values({
-        userId,
-        feature: 'premium',
-        source: 'razorpay_webhook',
-        startsAt: now,
-        endsAt: nextEndsAt,
-        metadata: {
-          planType: subscription?.notes?.planType === 'premium-yearly' ? 'premium-yearly' : 'premium',
-          provider: 'razorpay',
-          razorpaySubscriptionId: subscription?.id,
-        },
-        createdAt: now,
-        updatedAt: now,
-      })
-      .onConflictDoUpdate({
-        target: [entitlements.userId, entitlements.feature],
-        set: {
-          source: 'razorpay_webhook',
-          startsAt: now,
-          endsAt: sql`CASE
-            WHEN ${entitlements.endsAt} IS NULL THEN NULL
-            WHEN ${entitlements.endsAt} < ${nextEndsAt} THEN ${nextEndsAt}
-            ELSE ${entitlements.endsAt}
-          END`,
-          metadata: {
-            planType: subscription?.notes?.planType === 'premium-yearly' ? 'premium-yearly' : 'premium',
-            provider: 'razorpay',
-            razorpaySubscriptionId: subscription?.id,
-          },
-          updatedAt: sql`now()`,
-        },
-      })
-  }
-
-  await db
-    .update(users)
-    .set({
-      isPremium: true,
-      subscriptionEndsAt: nextEndsAt,
-      updatedAt: now,
-    })
-    .where(eq(users.id, userId))
-
-  logger.info('Razorpay subscription activated', {
-    userId,
-    razorpaySubscriptionId: subscription?.id,
-  })
-}
-
-async function handleSubscriptionCancelled(subscription: any) {
-  const userId = subscription?.notes?.userId
-
-  if (!userId) {
-    logger.warn('Razorpay subscription cancellation missing userId; skipping', {
-      razorpaySubscriptionId: subscription?.id,
-    })
-    return
-  }
-
-  // When cancelled, keep premium until subscription ends naturally.
-  // Don't immediately revoke access - let subscriptionEndsAt handle it.
-  const now = new Date()
-
-  await db
-    .update(users)
-    .set({
-      pendingPlanType: null,
-      pendingPlanStartsAt: null,
-      updatedAt: now,
-    })
-    .where(eq(users.id, userId))
-
-  logger.info('Razorpay subscription cancelled', {
-    userId,
-    razorpaySubscriptionId: subscription?.id,
-  })
 }

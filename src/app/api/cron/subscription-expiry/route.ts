@@ -1,39 +1,47 @@
 /**
- * Cron Job: Check for expiring subscriptions and send reminder emails
- * 
- * Setup in Vercel:
- * - Add to vercel.json cron configuration
- * - Or use external cron service (cron-job.org, EasyCron) to hit this endpoint daily
- * 
- * Run daily at 9 AM UTC
+ * Cron job: remind people before their Premium pass ends (PAY-07).
+ *
+ * Passes do not renew, so this email is the only nudge to extend. Two reminders per pass:
+ * one when 7 or fewer days are left, and one on the last day. Each reminder is saved in
+ * billing_reminders before the email goes out, so running the job twice (or late) never sends
+ * the same reminder twice. People who turned off renewal reminders, and access an admin granted
+ * for free, get none.
+ *
+ * Scheduled daily in vercel.json.
  */
 
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/db'
-import { entitlements, users } from '@/db/schema'
-import { and, eq, gte, lte, isNotNull } from 'drizzle-orm'
+import { entitlements, notificationPreferences, users } from '@/db/schema'
+import { billingReminders } from '@/db/schema-mobile'
+import { and, eq, gt, isNotNull, lte, ne } from 'drizzle-orm'
 import { sendSubscriptionExpiryEmail } from '@/lib/email'
 import { logger } from '@/lib/logger'
 import { withApiTelemetry } from '@/lib/api-telemetry'
-import { isEntitlementsAvailable } from '@/lib/entitlements'
 
 export const dynamic = 'force-dynamic'
 
-// Verify cron secret to prevent unauthorized access
+const DAY = 24 * 60 * 60 * 1000
+
 function verifyCronSecret(request: NextRequest): boolean {
-  const authHeader = request.headers.get('authorization')
   const cronSecret = process.env.CRON_SECRET
   if (!cronSecret) {
-    // Fail closed if misconfigured.
     logger.error('CRON_SECRET is not set; rejecting cron request')
     return false
   }
-  
-  return authHeader === `Bearer ${cronSecret}`
+  return request.headers.get('authorization') === `Bearer ${cronSecret}`
+}
+
+/** Which reminder is due for a pass ending at `endsAt`, if any. */
+function reminderKind(endsAt: Date, now: Date): '7d' | '1d' | null {
+  const left = endsAt.getTime() - now.getTime()
+  if (left <= 0) return null
+  if (left <= DAY) return '1d'
+  if (left <= 7 * DAY) return '7d'
+  return null
 }
 
 async function subscriptionExpiryCron(request: NextRequest) {
-  // Verify authorization
   if (!verifyCronSecret(request)) {
     logger.warn('Unauthorized cron job access attempt')
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -41,134 +49,73 @@ async function subscriptionExpiryCron(request: NextRequest) {
 
   try {
     const now = new Date()
-    const threeDaysFromNow = new Date(now)
-    threeDaysFromNow.setDate(now.getDate() + 3)
-    
-    const sevenDaysFromNow = new Date(now)
-    sevenDaysFromNow.setDate(now.getDate() + 7)
-
-    // Find users with premium entitlements expiring in 3 or 7 days.
-    // Include a legacy fallback (users.isPremium/subscriptionEndsAt) so existing installs
-    // don't miss notifications before an entitlements backfill runs.
-    const entitlementsAvailable = await isEntitlementsAvailable().catch(() => false)
-
-    const [entitlementExpiring, legacyExpiring] = await Promise.all([
-      entitlementsAvailable
-        ? db
-            .select({
-              id: users.id,
-              email: users.email,
-              name: users.name,
-              subscriptionEndsAt: entitlements.endsAt,
-            })
-            .from(entitlements)
-            .innerJoin(users, eq(entitlements.userId, users.id))
-            .where(
-              and(
-                eq(entitlements.feature, 'premium'),
-                isNotNull(entitlements.endsAt),
-                gte(entitlements.endsAt, now), // Not yet expired
-                lte(entitlements.endsAt, sevenDaysFromNow) // Expires within 7 days
-              )
-            )
-        : Promise.resolve([]),
-      db
-        .select({
-          id: users.id,
-          email: users.email,
-          name: users.name,
-          subscriptionEndsAt: users.subscriptionEndsAt,
-        })
-        .from(users)
-        .where(
-          and(
-            eq(users.isPremium, true),
-            isNotNull(users.subscriptionEndsAt),
-            gte(users.subscriptionEndsAt, now),
-            lte(users.subscriptionEndsAt, sevenDaysFromNow)
-          )
-        ),
-    ])
-
-    const expiringUsersMap = new Map<
-      string,
-      { id: string; email: string | null; name: string | null; subscriptionEndsAt: Date | null }
-    >()
-    for (const row of [...legacyExpiring, ...entitlementExpiring]) {
-      expiringUsersMap.set(row.id, row)
-    }
-    const expiringUsers = Array.from(expiringUsersMap.values())
-
-    logger.info(`Found ${expiringUsers.length} users with expiring subscriptions`)
-
-    let emailsSent = 0
-    const results = []
-
-    for (const user of expiringUsers) {
-      if (!user.email || !user.subscriptionEndsAt) continue
-
-      const daysRemaining = Math.ceil(
-        (user.subscriptionEndsAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)
+    const ending = await db
+      .select({
+        userId: users.id,
+        email: users.email,
+        name: users.name,
+        endsAt: entitlements.endsAt,
+        optedOut: notificationPreferences.renewalReminders,
+      })
+      .from(entitlements)
+      .innerJoin(users, eq(entitlements.userId, users.id))
+      .leftJoin(notificationPreferences, eq(notificationPreferences.userId, users.id))
+      .where(
+        and(
+          eq(entitlements.feature, 'premium'),
+          ne(entitlements.source, 'admin_grant'),
+          isNotNull(entitlements.endsAt),
+          gt(entitlements.endsAt, now),
+          lte(entitlements.endsAt, new Date(now.getTime() + 7 * DAY)),
+          eq(users.status, 'active')
+        )
       )
 
-      // Send email for 7 days, 3 days, and 1 day reminders
-      if (daysRemaining === 7 || daysRemaining === 3 || daysRemaining === 1) {
-        try {
-          const success = await sendSubscriptionExpiryEmail({
-            email: user.email,
-            name: user.name || 'User',
-            daysRemaining,
-            subscriptionEndsAt: user.subscriptionEndsAt.toISOString(),
-          })
-
-          if (success) {
-            emailsSent++
-            results.push({
-              userId: user.id,
-              email: user.email.substring(0, 5) + '***',
-              daysRemaining,
-              status: 'sent',
-            })
-            logger.info('Subscription expiry email sent', {
-              userId: user.id,
-              daysRemaining,
-            })
-          } else {
-            results.push({
-              userId: user.id,
-              email: user.email.substring(0, 5) + '***',
-              daysRemaining,
-              status: 'failed',
-            })
-          }
-        } catch (error) {
-          logger.error('Failed to send expiry email', error as Error, {
-            userId: user.id,
-          })
-          results.push({
-            userId: user.id,
-            email: user.email.substring(0, 5) + '***',
-            daysRemaining,
-            status: 'error',
-            error: (error as Error).message,
-          })
-        }
+    let sent = 0
+    let skipped = 0
+    let failed = 0
+    for (const row of ending) {
+      const kind = reminderKind(row.endsAt!, now)
+      // A null preference means the person never changed it; reminders are on by default.
+      if (!kind || !row.email || row.optedOut === false) {
+        skipped++
+        continue
+      }
+      // Claim the reminder first; if it is already there, it was sent before.
+      const claimed = await db
+        .insert(billingReminders)
+        .values({ userId: row.userId, passEndsAt: row.endsAt!, kind })
+        .onConflictDoNothing()
+        .returning({ id: billingReminders.id })
+      if (claimed.length === 0) {
+        skipped++
+        continue
+      }
+      let ok = false
+      try {
+        ok = await sendSubscriptionExpiryEmail({
+          email: row.email,
+          name: row.name || 'there',
+          daysRemaining: Math.max(1, Math.ceil((row.endsAt!.getTime() - now.getTime()) / DAY)),
+          subscriptionEndsAt: row.endsAt!.toISOString(),
+        })
+      } catch (error) {
+        logger.error('Failed to send pass reminder', error as Error, { userId: row.userId, kind })
+      }
+      if (ok) {
+        sent++
+      } else {
+        // Release the claim so the next run tries again.
+        failed++
+        await db.delete(billingReminders).where(eq(billingReminders.id, claimed[0].id))
       }
     }
 
-    return NextResponse.json({
-      success: true,
-      message: `Checked ${expiringUsers.length} users, sent ${emailsSent} emails`,
-      emailsSent,
-      totalExpiring: expiringUsers.length,
-      results,
-    })
+    logger.info('Pass reminders done', { checked: ending.length, sent, skipped, failed })
+    return NextResponse.json({ success: true, checked: ending.length, sent, skipped, failed })
   } catch (error) {
-    logger.error('Subscription expiry cron job failed', error as Error)
-    return NextResponse.json(
-      { error: 'Cron job failed', details: (error as Error).message },
-      { status: 500 }
-    )
+    logger.error('Pass reminder cron job failed', error as Error)
+    return NextResponse.json({ error: 'Cron job failed' }, { status: 500 })
   }
 }
 

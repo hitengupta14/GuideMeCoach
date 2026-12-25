@@ -15,8 +15,10 @@ Object.assign(process.env, {
   RAZORPAY_WEBHOOK_SECRET: 'unit-webhook-secret',
   CRON_SECRET: 'unit-cron-secret',
 })
+// Empty, not deleted: src/db/index.ts loads .env with dotenv, which fills in any variable that is
+// missing but never overwrites one that is set. Deleting them let the real keys back in.
 for (const key of ['RESEND_API_KEY', 'OPENAI_API_KEY', 'SENTRY_DSN', 'NEXT_PUBLIC_SENTRY_DSN', 'DATADOG_API_KEY', 'MEDICAL_PLANS_ENABLED']) {
-  delete process.env[key]
+  process.env[key] = ''
 }
 
 export const TEST_DATABASE_URL = url
