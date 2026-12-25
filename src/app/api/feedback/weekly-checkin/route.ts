@@ -4,6 +4,9 @@ import { z } from 'zod'
 import { db } from '@/db'
 import { weeklyCheckins, workoutPlans } from '@/db/schema'
 import { verifySession } from '@/lib/auth-helpers'
+import { awardAchievements } from '@/lib/achievements/service'
+import { dayKey, weekStartKey, zonedTime } from '@/lib/metrics/training'
+import { getUserTimeZone } from '@/lib/metrics/user-time'
 import {
   analyzeRecentPerformance,
   applyProposal,
@@ -14,15 +17,6 @@ import {
   type PlanChange,
   type Proposal,
 } from '@/lib/planner/adaptive'
-
-function getWeekStartUtc(date: Date): Date {
-  const d = new Date(date)
-  d.setUTCHours(0, 0, 0, 0)
-  const day = d.getUTCDay() // 0=Sun..6=Sat
-  const diff = (day + 6) % 7 // days since Monday
-  d.setUTCDate(d.getUTCDate() - diff)
-  return d
-}
 
 const checkinSchema = z.object({
   feltStrongerOrLighter: z.boolean(),
@@ -77,7 +71,9 @@ export async function POST(request: NextRequest) {
     }
     const feedback = parsed.data
     const now = new Date()
-    const weekStart = getWeekStartUtc(now)
+    // Monday 00:00 in the person's own zone (WRK-05); it used to be Monday in UTC.
+    const tz = await getUserTimeZone(userId)
+    const weekStart = zonedTime(weekStartKey(dayKey(now, tz)), 0, tz)
 
     const performance = await analyzeRecentPerformance(userId, 14, now)
     const proposal = proposeAdjustment(performance, feedback)
@@ -123,6 +119,8 @@ export async function POST(request: NextRequest) {
       .onConflictDoUpdate({ target: [weeklyCheckins.userId, weeklyCheckins.weekStart], set: values })
       .returning({ id: weeklyCheckins.id, adjustments: weeklyCheckins.adjustments })
 
+    // A check-in can earn the check-in badge (WRK-04); it never blocks saving.
+    await awardAchievements(userId).catch((error) => console.error('Awarding achievements failed', error))
     const saved = row.adjustments as StoredAdjustments
     const message = alreadyApplied
       ? `Check-in updated. You already applied this week's suggestion: ${saved.reason}`

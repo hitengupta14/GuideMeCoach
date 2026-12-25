@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/db'
 import { workoutSessions } from '@/db/schema'
 import { and, eq } from 'drizzle-orm'
+import { awardAchievements } from '@/lib/achievements/service'
 import { verifySession } from '@/lib/auth-helpers'
 
 // Get a workout session by id (must belong to the authenticated user)
@@ -86,7 +87,17 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
       return NextResponse.json({ error: 'Session not found' }, { status: 404 })
     }
 
-    return NextResponse.json(updated[0])
+    // A finished workout can earn badges (WRK-04). Badges never block saving the workout.
+    let newAchievements: Array<{ slug: string; name: string }> = []
+    if (updated[0].status === 'completed') {
+      newAchievements = await awardAchievements(userId)
+        .then((r) => r.newlyEarned.map((a) => ({ slug: a.slug, name: a.name })))
+        .catch((error) => {
+          console.error('Awarding achievements failed', error)
+          return []
+        })
+    }
+    return NextResponse.json({ ...updated[0], newAchievements })
   } catch (error) {
     console.error('Error updating session:', error)
     return NextResponse.json({ error: 'Failed to update session' }, { status: 500 })

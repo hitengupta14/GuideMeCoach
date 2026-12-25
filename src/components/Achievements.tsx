@@ -1,139 +1,142 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { Award, Dumbbell, Flame, Scale, Trophy } from 'lucide-react'
-import { csrfFetch } from '@/lib/csrf-client'
+import { Award, CalendarCheck, Check, Dumbbell, Flag, Medal, RotateCcw, Star, TrendingUp, Trophy, Weight, type LucideIcon } from 'lucide-react'
 
-interface Badge {
+interface Achievement {
   id: string
+  slug: string
   name: string
   description: string
   icon: string
-  criteria: {
-    type: string
-    value: number
-  }
-  earned: boolean
-  earnedAt?: string
+  target: number
+  value: number
+  progress: number
+  isEarned: boolean
+  earnedAt: string | null
 }
 
-interface AchievementsProps {
-  userId: string
+const ICONS: Record<string, LucideIcon> = {
+  flag: Flag,
+  dumbbell: Dumbbell,
+  medal: Medal,
+  calendar: CalendarCheck,
+  trend: TrendingUp,
+  star: Star,
+  trophy: Trophy,
+  weight: Weight,
+  return: RotateCcw,
+  check: Check,
 }
 
-const getBadgeIcon = (badge: Badge) => {
-  switch (badge.criteria.type) {
-    case 'weight_loss':
-      return Scale
-    case 'days_streak':
-      return Flame
-    case 'workout_count':
-      return Dumbbell
-    case 'milestone':
-      return Trophy
-    default:
-      return Award
-  }
-}
-
-export default function Achievements({ userId }: AchievementsProps) {
-  const [badges, setBadges] = useState<Badge[]>([])
+/** Achievements from the one rule set (WRK-04). Opening the page also awards anything already earned. */
+export default function Achievements(_props: { userId: string }) {
+  const [achievements, setAchievements] = useState<Achievement[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
-  const fetchBadges = useCallback(async () => {
+  const load = useCallback(async () => {
     setLoading(true)
+    setError(null)
     try {
-      // First check for new badges
-      await csrfFetch('/api/badges/check', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId }),
-      })
-
-      // Then fetch all badges
-      const response = await fetch(`/api/badges/check?userId=${userId}`)
-      const data = await response.json()
-      setBadges(data)
-    } catch (error) {
-      console.error('Error fetching badges:', error)
+      const res = await fetch('/api/engagement/achievements', { credentials: 'include' })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !Array.isArray(json?.achievements)) throw new Error(json?.error || 'Achievements did not load')
+      setAchievements(json.achievements)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Achievements did not load')
     } finally {
       setLoading(false)
     }
-  }, [userId])
+  }, [])
 
   useEffect(() => {
-    fetchBadges()
-  }, [fetchBadges])
+    load()
+  }, [load])
 
   if (loading) {
-    return <div className="text-center py-8">Loading achievements...</div>
+    return (
+      <p className="py-8 text-center text-muted" aria-busy="true">
+        Loading achievements…
+      </p>
+    )
+  }
+  if (error) {
+    return (
+      <div role="alert" className="rounded-lg border border-danger/50 bg-danger/10 p-4 text-sm text-fg">
+        {error}.{' '}
+        <button onClick={load} className="font-semibold underline">
+          Try again
+        </button>
+      </div>
+    )
   }
 
-  const earnedBadges = badges.filter((b) => b.earned)
-  const lockedBadges = badges.filter((b) => !b.earned)
+  const earned = achievements.filter((a) => a.isEarned)
+  const locked = achievements.filter((a) => !a.isEarned).sort((a, b) => b.progress - a.progress)
 
   return (
     <div className="space-y-8">
-      {/* Earned Badges */}
-      <div>
-        <h2 className="text-2xl font-bold text-fg mb-4">Your Achievements</h2>
-        {earnedBadges.length === 0 ? (
-          <p className="text-muted">Complete workouts to earn your first badge!</p>
+      <section>
+        <h2 className="mb-4 text-2xl font-bold text-fg">Your achievements</h2>
+        {earned.length === 0 ? (
+          <p className="text-muted">Finish a workout to earn your first one.</p>
         ) : (
-          <div className="grid md:grid-cols-4 gap-4">
-            {earnedBadges.map((badge) => {
-              const Icon = getBadgeIcon(badge)
+          <ul className="grid gap-4 md:grid-cols-4">
+            {earned.map((a) => {
+              const Icon = ICONS[a.icon] ?? Award
               return (
-                <div
-                  key={badge.id}
-                  className="rounded-lg p-6 border-2 border-caution/50 text-center shadow-lg"
-                >
+                <li key={a.id} className="rounded-lg border-2 border-caution/50 p-6 text-center">
                   <div className="mb-3 flex items-center justify-center">
-                    <div className="h-12 w-12 rounded-full bg-caution/10 text-caution flex items-center justify-center">
-                      <Icon className="w-6 h-6" aria-hidden="true" />
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-caution/10 text-caution">
+                      <Icon className="h-6 w-6" aria-hidden="true" />
                     </div>
                   </div>
-                  <h3 className="font-bold text-fg mb-2">{badge.name}</h3>
-                  <p className="text-sm text-fg">{badge.description}</p>
-                  <p className="text-xs text-success font-semibold mt-3">Unlocked</p>
-                </div>
+                  <h3 className="mb-2 font-bold text-fg">{a.name}</h3>
+                  <p className="text-sm text-fg">{a.description}</p>
+                  {a.earnedAt && <p className="mt-3 text-xs font-semibold text-success">Earned {new Date(a.earnedAt).toLocaleDateString()}</p>}
+                </li>
               )
             })}
-          </div>
+          </ul>
         )}
-      </div>
+      </section>
 
-      {/* Locked Badges */}
-      <div>
-        <h2 className="text-2xl font-bold text-fg mb-4">Unlock Next</h2>
-        <div className="grid md:grid-cols-4 gap-4">
-          {lockedBadges.slice(0, 4).map((badge) => {
-            const Icon = getBadgeIcon(badge)
-            return (
-              <div
-                key={badge.id}
-                className="bg-raised rounded-lg p-6 border-2 border-line text-center opacity-60"
-              >
-                <div className="mb-3 flex items-center justify-center">
-                  <div className="h-12 w-12 rounded-full bg-raised text-muted flex items-center justify-center">
-                    <Icon className="w-6 h-6" aria-hidden="true" />
+      {locked.length > 0 && (
+        <section>
+          <h2 className="mb-4 text-2xl font-bold text-fg">Still to earn</h2>
+          <ul className="grid gap-4 md:grid-cols-4">
+            {locked.map((a) => {
+              const Icon = ICONS[a.icon] ?? Award
+              const shown = Math.min(a.value, a.target)
+              return (
+                <li key={a.id} className="rounded-lg border-2 border-line bg-raised p-6 text-center">
+                  <div className="mb-3 flex items-center justify-center">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-surface text-muted">
+                      <Icon className="h-6 w-6" aria-hidden="true" />
+                    </div>
                   </div>
-                </div>
-                <h3 className="font-bold text-muted mb-2">{badge.name}</h3>
-                <p className="text-sm text-muted mb-3">{badge.description}</p>
-                <p className="text-xs text-muted font-semibold">
-                  {badge.criteria.type === 'workout_count' &&
-                    `Complete ${badge.criteria.value} workouts`}
-                  {badge.criteria.type === 'days_streak' &&
-                    `${badge.criteria.value} day streak`}
-                  {badge.criteria.type === 'weight_loss' &&
-                    `Lose ${badge.criteria.value} kg`}
-                </p>
-              </div>
-            )
-          })}
-        </div>
-      </div>
+                  <h3 className="mb-2 font-bold text-fg">{a.name}</h3>
+                  <p className="mb-3 text-sm text-muted">{a.description}</p>
+                  <div
+                    className="h-2 w-full rounded-full bg-surface"
+                    role="progressbar"
+                    aria-label={`${a.name} progress`}
+                    aria-valuemin={0}
+                    aria-valuemax={a.target}
+                    aria-valuenow={shown}
+                  >
+                    <div className="h-2 rounded-full bg-action-fill" style={{ width: `${a.progress}%` }} />
+                  </div>
+                  <p className="mt-2 text-xs text-muted">
+                    {Math.round(shown).toLocaleString()} of {a.target.toLocaleString()}
+                  </p>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
     </div>
   )
 }
