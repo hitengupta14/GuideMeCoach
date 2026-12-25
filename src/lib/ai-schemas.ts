@@ -105,46 +105,104 @@ export const aiWorkoutPlanTemplateSchema = z.object({
   tips: z.array(z.string()).optional().default([]),
 })
 
+// Model output checks (AI-12). Lists the model may leave out default to empty; the fields a
+// screen depends on are required, so an empty or malformed reply is a failure, never a result.
+const text = z.string().trim().min(1)
+const textList = z.array(z.string()).default([])
+
 /**
- * Exercise recommendations schema
+ * Exercise recommendations schema (getExerciseRecommendations)
  */
 export const aiExerciseRecommendationsSchema = z.object({
-  recommended: z.array(
-    z.object({
-      name: z.string(),
-      reason: z.string(),
-      muscleGroups: z.array(z.string()).optional(),
-      difficulty: z.string().optional(),
-    })
-  ),
-  progressionSuggestions: z.array(z.string()).optional(),
-  balanceAdvice: z.string().optional(),
+  nextSuggestions: z
+    .array(
+      z.object({
+        exerciseName: text,
+        reason: text,
+        muscleGroups: textList,
+        difficulty: z.string().default(''),
+      })
+    )
+    .min(1),
+  alternativeExercises: z
+    .array(z.object({ exerciseName: text, reason: text, swapFor: z.string().default('') }))
+    .default([]),
+  muscleBalanceWarning: z.string().nullish().transform((v) => v || undefined),
 })
 
 /**
- * Adaptive workout recommendations schema
+ * Adaptive workout recommendations schema (getAdaptiveWorkoutRecommendations)
  */
 export const aiAdaptiveRecommendationsSchema = z.object({
   shouldDeload: z.boolean(),
-  deloadRecommendation: z.string().optional(),
+  deloadRecommendation: z.string().nullish().transform((v) => v || undefined),
   volumeAdjustment: z.object({
     current: z.string(),
     recommended: z.string(),
-    change: z.number(),
-    rationale: z.string(),
+    change: z.coerce.number(),
+    rationale: text,
   }),
   intensityAdjustment: z.object({
     current: z.string(),
     recommended: z.string(),
-    rationale: z.string(),
+    rationale: text,
   }),
-  exerciseSwaps: z.array(z.object({
-    from: z.string(),
-    to: z.string(),
-    reason: z.string(),
-  })),
-  recoveryFocus: z.array(z.string()),
-  motivationalTip: z.string(),
+  exerciseSwaps: z.array(z.object({ from: text, to: text, reason: text })).default([]),
+  recoveryFocus: textList,
+  motivationalTip: z.string().default(''),
+})
+
+/**
+ * Form feedback schema (getFormFeedback)
+ */
+export const aiFormFeedbackSchema = z.object({
+  overallAssessment: text,
+  diagnosticQuestions: textList,
+  corrections: z
+    .array(
+      z.object({
+        area: text,
+        issue: text,
+        correction: text,
+        importance: z.enum(['critical', 'important', 'minor']).catch('important'),
+      })
+    )
+    .default([]),
+  progressionTips: textList,
+  warningFlags: textList,
+})
+
+const macro = z.object({ grams: z.coerce.number().nonnegative(), percentage: z.coerce.number().min(0).max(100), rationale: z.string().default('') })
+
+/**
+ * Nutrition guidance schema (getNutritionGuidance)
+ */
+export const aiNutritionGuidanceSchema = z.object({
+  tdeeEstimate: z.object({
+    bmr: z.coerce.number().positive(),
+    tdee: z.coerce.number().positive(),
+    explanation: z.string().default(''),
+  }),
+  macroRecommendation: z.object({ protein: macro, carbs: macro, fats: macro }),
+  mealTiming: z.object({
+    preWorkout: z.string().default(''),
+    intraWorkout: z.string().default(''),
+    postWorkout: z.string().default(''),
+    tips: textList,
+  }),
+  supplementRecommendations: z
+    .array(
+      z.object({
+        supplement: text,
+        dosage: z.string().default(''),
+        timing: z.string().default(''),
+        benefit: z.string().default(''),
+        safety: z.string().default(''),
+      })
+    )
+    .default([]),
+  hydrationGuide: z.string().default(''),
+  generalTips: textList,
 })
 
 /**
@@ -186,3 +244,5 @@ export type AIAdaptiveRecommendations = z.infer<
   typeof aiAdaptiveRecommendationsSchema
 >
 export type AIExerciseKnowledge = z.infer<typeof aiExerciseKnowledgeSchema>
+export type AIFormFeedback = z.infer<typeof aiFormFeedbackSchema>
+export type AINutritionGuidance = z.infer<typeof aiNutritionGuidanceSchema>

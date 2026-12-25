@@ -1,6 +1,14 @@
 import OpenAI from 'openai'
 import { logger } from './logger'
-import { aiWorkoutPlanRefSchema, aiWorkoutPlanTemplateSchema } from './ai-schemas'
+import type { z } from 'zod'
+import {
+  aiAdaptiveRecommendationsSchema,
+  aiExerciseRecommendationsSchema,
+  aiFormFeedbackSchema,
+  aiNutritionGuidanceSchema,
+  aiWorkoutPlanRefSchema,
+  aiWorkoutPlanTemplateSchema,
+} from './ai-schemas'
 
 const DEFAULT_AI_TIMEOUT_MS = 30_000
 const PLAN_AI_TIMEOUT_MS = 60_000
@@ -13,6 +21,44 @@ const openai = new OpenAI({
 // Check if OpenAI is configured
 export function isOpenAIConfigured(): boolean {
   return !!process.env.OPENAI_API_KEY && process.env.OPENAI_API_KEY.length > 0
+}
+
+/** Why a model call produced no usable answer. Never shown to users as an answer. */
+export type AIFailureReason = 'not_configured' | 'timeout' | 'provider_error' | 'empty' | 'invalid_output'
+
+/** A model call either answered or failed; a failure is never dressed up as a reply (AI-06). */
+export type ChatResult =
+  | { ok: true; text: string; tokens?: number; model: string }
+  | { ok: false; reason: AIFailureReason; error?: unknown }
+
+export class AIOutputError extends Error {
+  constructor(feature: string, detail: string) {
+    super(`The model's ${feature} reply was not usable: ${detail}`)
+    this.name = 'AIOutputError'
+  }
+}
+
+function failureReason(error: unknown): AIFailureReason {
+  const name = (error as { name?: string })?.name || ''
+  const message = String((error as { message?: string })?.message || '')
+  return /timeout|timed out/i.test(name + ' ' + message) ? 'timeout' : 'provider_error'
+}
+
+/** Parses and validates a JSON reply. Throws AIOutputError instead of returning a partial object (AI-12). */
+export function parseModelJson<S extends z.ZodTypeAny>(schema: S, raw: string | null | undefined, feature: string): z.output<S> {
+  if (!raw || !raw.trim()) throw new AIOutputError(feature, 'empty reply')
+  let data: unknown
+  try {
+    data = JSON.parse(raw)
+  } catch {
+    throw new AIOutputError(feature, 'not JSON')
+  }
+  const parsed = schema.safeParse(data)
+  if (!parsed.success) {
+    const first = parsed.error.issues[0]
+    throw new AIOutputError(feature, `${first?.path.join('.') || 'reply'}: ${first?.message}`)
+  }
+  return parsed.data
 }
 
 // Get model name from env or use default
@@ -54,7 +100,8 @@ GUIDELINES:
 }
 
 /**
- * Generate AI response for chat
+ * Generate AI response for chat. Returns a failure instead of canned text, so callers can avoid
+ * charging, caching or saving it as the coach's answer.
  */
 export async function generateChatResponse(
   messages: { role: 'user' | 'assistant' | 'system'; content: string }[],
@@ -65,11 +112,8 @@ export async function generateChatResponse(
     medicalConditions?: string[]
     age?: number
   }
-): Promise<string> {
-  if (!isOpenAIConfigured()) {
-    logger.warn('OpenAI not configured, using fallback')
-    return getFallbackResponse()
-  }
+): Promise<ChatResult> {
+  if (!isOpenAIConfigured()) return { ok: false, reason: 'not_configured' }
 
   try {
     const systemPrompt = getFitnessCoachSystemPrompt(userContext)
@@ -86,17 +130,18 @@ export async function generateChatResponse(
       frequency_penalty: 0.1,
     }, { timeout: DEFAULT_AI_TIMEOUT_MS })
 
-    const response = completion.choices[0]?.message?.content || getFallbackResponse()
-    
+    const text = completion.choices[0]?.message?.content?.trim()
+    if (!text) return { ok: false, reason: 'empty' }
+
     logger.info('AI response generated', {
       model: getOpenAIModel(),
       tokens: completion.usage?.total_tokens,
     })
 
-    return response
+    return { ok: true, text, tokens: completion.usage?.total_tokens, model: getOpenAIModel() }
   } catch (error) {
     logger.error('OpenAI API error', error as Error)
-    return getFallbackResponse()
+    return { ok: false, reason: failureReason(error), error }
   }
 }
 
@@ -112,9 +157,7 @@ export async function generateStreamingChatResponse(
     medicalConditions?: string[]
     age?: number
   },
-  options?: {
-    onComplete?: (fullContent: string) => Promise<void> | void
-  }
+  options?: StreamOptions
 ): Promise<ReadableStream> {
   if (!isOpenAIConfigured()) {
     throw new Error('OpenAI not configured')
@@ -135,35 +178,56 @@ export async function generateStreamingChatResponse(
     stream: true,
   }, { timeout: DEFAULT_AI_TIMEOUT_MS })
 
-  // Convert OpenAI stream to web ReadableStream
+  return toEventStream(stream, options)
+}
+
+export type StreamOptions = {
+  /** Called once with the whole reply when the model finished with some text. */
+  onComplete?: (fullContent: string) => Promise<void> | void
+  /** Called once when the reply failed or came back empty, with whatever text arrived first. */
+  onError?: (reason: AIFailureReason, partialContent: string) => Promise<void> | void
+}
+
+/**
+ * Turns a model stream into server-sent events. A failure ends with an `error` event instead of a
+ * broken connection, so the screen can say what happened and offer a retry.
+ */
+function toEventStream(
+  stream: AsyncIterable<{ choices: Array<{ delta?: { content?: string | null } }> }>,
+  options?: StreamOptions
+): ReadableStream {
   const encoder = new TextEncoder()
+  const send = (controller: ReadableStreamDefaultController, data: unknown) =>
+    controller.enqueue(encoder.encode(`data: ${typeof data === 'string' ? data : JSON.stringify(data)}\n\n`))
   let accumulated = ''
-  
+
   return new ReadableStream({
     async start(controller) {
+      let failure: AIFailureReason | null = null
       try {
         for await (const chunk of stream) {
           const content = chunk.choices[0]?.delta?.content || ''
           if (content) {
             accumulated += content
-            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ content })}\n\n`))
+            send(controller, { content })
           }
         }
-
-        if (typeof options?.onComplete === 'function' && accumulated.trim().length > 0) {
-          try {
-            await options.onComplete(accumulated)
-          } catch (error) {
-            logger.error('Streaming onComplete callback failed', error as Error)
-          }
-        }
-
-        controller.enqueue(encoder.encode('data: [DONE]\n\n'))
-        controller.close()
+        if (!accumulated.trim()) failure = 'empty'
       } catch (error) {
         logger.error('Streaming error', error as Error)
-        controller.error(error)
+        failure = failureReason(error)
       }
+
+      try {
+        if (failure) await options?.onError?.(failure, accumulated)
+        else await options?.onComplete?.(accumulated)
+      } catch (error) {
+        logger.error('Streaming completion callback failed', error as Error)
+      }
+
+      if (failure) send(controller, { error: 'The coach could not answer just now. Please try again.', reason: failure })
+      send(controller, '[DONE]')
+      controller.close()
     },
   })
 }
@@ -581,7 +645,9 @@ Keep it motivating, specific, and actionable. Use data points from their logs.`
       max_tokens: 1000,
     }, { timeout: DEFAULT_AI_TIMEOUT_MS })
 
-    return completion.choices[0]?.message?.content || 'Unable to analyze progress at this time.'
+    const text = completion.choices[0]?.message?.content?.trim()
+    if (!text) throw new AIOutputError('progress insights', 'empty reply')
+    return text
   } catch (error) {
     logger.error('Progress analysis error', error as Error)
     throw new Error('Failed to analyze progress')
@@ -671,8 +737,7 @@ CRITICAL:
       response_format: { type: 'json_object' },
     }, { timeout: DEFAULT_AI_TIMEOUT_MS })
 
-    const responseText = completion.choices[0]?.message?.content || '{}'
-    const feedback = JSON.parse(responseText)
+    const feedback = parseModelJson(aiFormFeedbackSchema, completion.choices[0]?.message?.content, 'form feedback')
 
     logger.info('Form feedback generated', {
       exercise: context.exerciseName,
@@ -824,8 +889,7 @@ Focus on balance, not just intensity.`
       response_format: { type: 'json_object' },
     }, { timeout: DEFAULT_AI_TIMEOUT_MS })
 
-    const responseText = completion.choices[0]?.message?.content || '{}'
-    const recommendations = JSON.parse(responseText)
+    const recommendations = parseModelJson(aiAdaptiveRecommendationsSchema, completion.choices[0]?.message?.content, 'adaptive recommendations')
 
     logger.info('Adaptive workout recommendations generated', {
       shouldDeload: recommendations.shouldDeload,
@@ -962,8 +1026,7 @@ Provide response as JSON:
       response_format: { type: 'json_object' },
     }, { timeout: DEFAULT_AI_TIMEOUT_MS })
 
-    const responseText = completion.choices[0]?.message?.content || '{}'
-    const guidance = JSON.parse(responseText)
+    const guidance = parseModelJson(aiNutritionGuidanceSchema, completion.choices[0]?.message?.content, 'nutrition guidance')
 
     logger.info('Nutrition guidance generated', {
       goal: userContext.goal,
@@ -982,7 +1045,8 @@ export async function streamFormConsultation(
   context: {
     exerciseName: string
     userExperienceLevel: string
-  }
+  },
+  options?: StreamOptions
 ): Promise<ReadableStream> {
   if (!isOpenAIConfigured()) {
     throw new Error('OpenAI not configured')
@@ -1012,25 +1076,7 @@ Be conversational, encouraging, and specific. Focus on what THEY specifically de
     stream: true,
   }, { timeout: DEFAULT_AI_TIMEOUT_MS })
 
-  const encoder = new TextEncoder()
-
-  return new ReadableStream({
-    async start(controller) {
-      try {
-        for await (const chunk of stream) {
-          const content = chunk.choices[0]?.delta?.content || ''
-          if (content) {
-            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ content })}\n\n`))
-          }
-        }
-        controller.enqueue(encoder.encode('data: [DONE]\n\n'))
-        controller.close()
-      } catch (error) {
-        logger.error('Form consultation streaming error', error as Error)
-        controller.error(error)
-      }
-    },
-  })
+  return toEventStream(stream, options)
 }
 
 export async function getExerciseRecommendations(context: {
@@ -1123,8 +1169,7 @@ Focus on:
       response_format: { type: 'json_object' },
     }, { timeout: DEFAULT_AI_TIMEOUT_MS })
 
-    const responseText = completion.choices[0]?.message?.content || '{}'
-    const recommendations = JSON.parse(responseText)
+    const recommendations = parseModelJson(aiExerciseRecommendationsSchema, completion.choices[0]?.message?.content, 'exercise recommendations')
 
     logger.info('Exercise recommendations generated', {
       lastExercises: context.lastExercises.length,
@@ -1136,21 +1181,4 @@ Focus on:
     logger.error('Exercise recommendation error', error as Error)
     throw new Error('Failed to generate recommendations')
   }
-}
-
-/**
- * Fallback response when OpenAI is not available
- */
-function getFallbackResponse(): string {
-  return `I'm here to help with your fitness journey! I can assist with:
-
- **Exercise Form & Technique** - Proper execution and common mistakes
- **Alternative Exercises** - Based on equipment or limitations  
- **Safety & Injury Prevention** - Training safely and smart
- **Progressive Overload** - How to keep making gains
- **Motivation & Consistency** - Staying on track
-
-What would you like to know about?
-
-*Note: AI assistance is temporarily limited. Please be specific with your questions.*`
 }

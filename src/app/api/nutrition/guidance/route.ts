@@ -6,7 +6,7 @@ import { verifySession } from '@/lib/auth-helpers'
 import { generateNutritionGuidance } from '@/lib/nutrition/guidance'
 import { getNutritionGuidance, getOpenAIModel, isOpenAIConfigured } from '@/lib/ai'
 import { aiRateLimiter } from '@/lib/rate-limit'
-import { checkQuota, decrementQuota, logAIUsage } from '@/lib/ai-quota'
+import { logAIUsage, withQuota } from '@/lib/ai-quota'
 import { logger } from '@/lib/logger'
 import { getPremiumStatus } from '@/lib/entitlements'
 import { withApiTelemetry } from '@/lib/api-telemetry'
@@ -202,46 +202,51 @@ async function handleNutritionGuidance(request: NextRequest) {
           )
         }
 
-        const quota = await checkQuota(userId, 'insights', userIsPremium)
-	        if (!quota.allowed) {
-	          // Fall back to formula guidance when quota is exhausted.
-	          const guidance = generateNutritionGuidance({
-	            weight: effectiveWeight!,
-	            height: user.height!,
-	            age: user.age!,
-	            gender: (user.gender as 'male' | 'female' | 'other') || 'other',
-	            goal,
-	            activityLevel: formulaActivityLevel,
-	          })
+        const startTime = Date.now()
+        const result = await withQuota(userId, 'insights', userIsPremium, () =>
+          getNutritionGuidance({
+            name: user.name || undefined,
+            age: user.age!,
+            weight: effectiveWeight!,
+            height: user.height!,
+            goal,
+            experienceLevel: user.experienceLevel || 'beginner',
+            activityLevel: aiActivityLevel,
+            medicalConditions: user.medicalConditions || undefined,
+            dietaryRestrictions: [], // Can be added to profile later
+            supplementsUsing: [], // Can be added to profile later
+          }).catch(async (error) => {
+            await logAIUsage({
+              userId,
+              feature: 'insights',
+              model: getOpenAIModel(),
+              responseTime: Date.now() - startTime,
+              success: false,
+              errorMessage: (error as Error).message,
+            })
+            throw error
+          })
+        )
+        if (!result.allowed) {
+          // Fall back to formula guidance when quota is exhausted.
+          const guidance = generateNutritionGuidance({
+            weight: effectiveWeight!,
+            height: user.height!,
+            age: user.age!,
+            gender: (user.gender as 'male' | 'female' | 'other') || 'other',
+            goal,
+            activityLevel: formulaActivityLevel,
+          })
 
           return NextResponse.json({
             guidance,
             isPremium: true,
             type: 'formula',
-            quota: {
-              used: quota.used,
-              remaining: quota.remaining,
-              limit: quota.limit,
-              resetAt: quota.resetAt,
-            },
+            quota: result.quota,
           })
         }
+        const aiGuidance = result.value
 
-	        const startTime = Date.now()
-	        const aiGuidance = await getNutritionGuidance({
-	          name: user.name || undefined,
-	          age: user.age!,
-	          weight: effectiveWeight!,
-	          height: user.height!,
-	          goal,
-	          experienceLevel: user.experienceLevel || 'beginner',
-	          activityLevel: aiActivityLevel,
-	          medicalConditions: user.medicalConditions || undefined,
-	          dietaryRestrictions: [], // Can be added to profile later
-	          supplementsUsing: [], // Can be added to profile later
-        })
-
-        await decrementQuota(userId, 'insights', userIsPremium)
         await logAIUsage({
           userId,
           feature: 'insights',
@@ -263,7 +268,7 @@ async function handleNutritionGuidance(request: NextRequest) {
         })
       } catch (aiError) {
         logger.error('AI nutrition guidance failed, falling back to formula-based', aiError as Error, { userId })
-        // Fall back to formula-based if AI fails
+        // Fall back to formula-based guidance (the credit was refunded and the failure logged).
       }
     }
 

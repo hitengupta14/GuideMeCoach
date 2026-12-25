@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/db'
-import { exercises, users, workoutPlans, aiResponseCache, userMedicalHistory, jointInvolvement } from '@/db/schema'
+import { exercises, users, workoutPlans, userMedicalHistory, jointInvolvement } from '@/db/schema'
 import { eq, and, ilike, inArray, desc, gt, sql } from 'drizzle-orm'
 import { logger } from '@/lib/logger'
 import { generateWorkoutPlan, generateWorkoutPlanTemplate, getOpenAIModel, isOpenAIConfigured } from '@/lib/ai'
 import { aiRateLimiter } from '@/lib/rate-limit'
-import { checkQuota, decrementQuota, logAIUsage } from '@/lib/ai-quota'
+import { checkQuota, logAIUsage, releaseQuota, reserveQuota } from '@/lib/ai-quota'
 import { verifySession } from '@/lib/auth-helpers'
 import { hashAIRequest, getCachedAIResponse, cacheAIResponse } from '@/lib/ai-cache'
 import { getPremiumStatus } from '@/lib/entitlements'
@@ -411,6 +411,8 @@ async function buildWeeklyPlanFromAiPlan(
 }
 
 async function generatePlan(request: NextRequest) {
+  // Set once a planner credit is taken; called on every failure path so a failure is free (AI-06).
+  let refund: (() => Promise<unknown>) | null = null
   try {
     // Rate limiting - stricter for AI endpoints
     const rateLimitResult = await aiRateLimiter(request)
@@ -643,10 +645,17 @@ async function generatePlan(request: NextRequest) {
       }
     }
 
-    // PHASE 1: Check AI quota BEFORE making an OpenAI call.
-    const quota = await checkQuota(userId, 'planner', premium.isPremium)
+    if (!isOpenAIConfigured()) {
+      return NextResponse.json(
+        { error: 'AI plan generation not available. Please configure OpenAI.' },
+        { status: 503 }
+      )
+    }
 
-    if (!quota.allowed) {
+    // Take one credit before calling the model, atomically; it is refunded on any failure below.
+    const reservation = await reserveQuota(userId, 'planner', premium.isPremium)
+    const quota = reservation.quota
+    if (!reservation.allowed) {
       return NextResponse.json(
         {
           error: 'AI planner quota exceeded',
@@ -655,18 +664,12 @@ async function generatePlan(request: NextRequest) {
             limit: quota.limit,
             resetAt: quota.resetAt,
           },
-          message: `You've used all ${quota.limit} AI plans this month. Resets on ${new Date(quota.resetAt).toLocaleDateString()}`,
+          message: `You've used all ${quota.limit} AI plans this month. Resets on ${new Date(quota.resetAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}`,
         },
         { status: 403 }
       )
     }
-
-    if (!isOpenAIConfigured()) {
-      return NextResponse.json(
-        { error: 'AI plan generation not available. Please configure OpenAI.' },
-        { status: 503 }
-      )
-    }
+    refund = () => releaseQuota(userId, 'planner')
 
     logger.info('Generating AI workout plan', { userId, goal, daysPerWeek, remaining: quota.remaining })
 
@@ -889,86 +892,19 @@ async function generatePlan(request: NextRequest) {
           })
         }
 
-        // All retries exhausted OR non-retryable error -> try fallback cache.
+        // All attempts failed. Never fall back to a plan cached for someone else: it was built for
+        // another person's profile and conditions (AI-05). The credit is refunded.
         aiSuccess = false
-        logger.info('Attempting fallback to cached plan', { userId, goal, experienceLevel, daysPerWeek })
-
-        const cutoffTime = new Date(Date.now() - 168 * 60 * 60 * 1000)
-        let fallbackPlan: any | null = null
-
-        try {
-          const base = and(
-            eq(aiResponseCache.feature, 'planner'),
-            gt(aiResponseCache.createdAt, cutoffTime),
-            sql`(${aiResponseCache.metadata} ->> 'goal') = ${goal}`,
-            sql`(${aiResponseCache.metadata} ->> 'experienceLevel') = ${experienceLevel}`
-          )
-
-          const exact = await db
-            .select({ response: aiResponseCache.response })
-            .from(aiResponseCache)
-            .where(and(base, sql`(${aiResponseCache.metadata} ->> 'daysPerWeek') = ${String(daysPerWeek)}`))
-            .orderBy(desc(aiResponseCache.createdAt))
-            .limit(1)
-            .then((rows) => rows[0]?.response)
-
-          fallbackPlan =
-            exact ||
-            (await db
-              .select({ response: aiResponseCache.response })
-              .from(aiResponseCache)
-              .where(base)
-              .orderBy(desc(aiResponseCache.createdAt))
-              .limit(1)
-              .then((rows) => rows[0]?.response)) ||
-            null
-        } catch (cacheError) {
-          logger.warn('Failed to retrieve fallback plan', { error: (cacheError as Error).message })
-        }
-
-        if (fallbackPlan) {
-          try {
-            const rawPlanData = await buildWeeklyPlanFromAiPlan(fallbackPlan, { allowedById, allowedIds })
-            const planData = sanitizePlanExercises(rawPlanData, allowedIds)
-
-            const [savedPlan] = await db
-              .insert(workoutPlans)
-              .values({
-                userId,
-                name: fallbackPlan.planName || `${goal} - ${daysPerWeek} days/week`,
-                description: fallbackPlan.description || `AI-generated ${goal} plan`,
-                durationWeeks: typeof fallbackPlan.durationWeeks === 'number' ? fallbackPlan.durationWeeks : 4,
-                planData: planData as any,
-                isActive: false,
-                updatedAt: new Date(),
-              })
-              .returning()
-
-            await decrementQuota(userId, 'planner', premium.isPremium)
-
-            return NextResponse.json(
-              {
-                plan: savedPlan,
-                aiDetails: fallbackPlan,
-                cached: true,
-                fallback: true,
-                quota: {
-                  used: quota.used + 1,
-                  remaining: quota.remaining - 1,
-                  limit: quota.limit,
-                  resetAt: quota.resetAt,
-                },
-              },
-              { status: 201 }
-            )
-          } catch (fallbackBuildError) {
-            logger.warn('Fallback cached plan could not be mapped to allowed exercises', {
-              userId,
-              goal,
-              error: fallbackBuildError instanceof Error ? fallbackBuildError.message : String(fallbackBuildError),
-            })
-          }
-        }
+        await refund().catch(() => {})
+        refund = null
+        await logAIUsage({
+          userId,
+          feature: 'planner',
+          model: getOpenAIModel(),
+          responseTime: Date.now() - startTime,
+          success: false,
+          errorMessage: info.message?.slice(0, 500) || aiError,
+        }).catch(() => {})
 
         const retryAfter =
           typeof generationError?.headers?.get === 'function'
@@ -1019,10 +955,10 @@ async function generatePlan(request: NextRequest) {
         })
         .returning()
 
-      // PHASE 1: Decrement quota AFTER successful generation
-      await decrementQuota(userId, 'planner', premium.isPremium)
+      // The plan is saved: the reserved credit is now spent.
+      refund = null
 
-      // Cache the AI response for future users
+      // Cached for this user only (the key includes the user id).
       await cacheAIResponse(cacheKey, 'planner', aiPlan, {
         goal,
         experienceLevel,
@@ -1070,7 +1006,7 @@ async function generatePlan(request: NextRequest) {
       aiSuccess = false
       aiError = (aiGenerationError as Error).message
 
-      // Log failed AI usage
+      // Log failed AI usage (the outer handler refunds the credit)
       await logAIUsage({
         userId,
         feature: 'planner',
@@ -1083,6 +1019,7 @@ async function generatePlan(request: NextRequest) {
       throw aiGenerationError
     }
   } catch (error) {
+    if (refund) await refund().catch(() => {})
     logger.error('AI plan generation error', error as Error)
     return NextResponse.json(
       { error: 'Failed to generate workout plan' },

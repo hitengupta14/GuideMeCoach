@@ -6,9 +6,19 @@ import { eq } from 'drizzle-orm'
 import { logger } from '@/lib/logger'
 import { getOpenAIModel, streamFormConsultation } from '@/lib/ai'
 import { chatRateLimiter } from '@/lib/rate-limit'
-import { checkQuota, decrementQuota, logAIUsage } from '@/lib/ai-quota'
+import { z } from 'zod'
+import { logAIUsage, releaseQuota, reserveQuota } from '@/lib/ai-quota'
+import { MAX_CHAT_MESSAGE_LENGTH } from '@/lib/chat-limits'
 import { getPremiumStatus } from '@/lib/entitlements'
 import { withApiTelemetry } from '@/lib/api-telemetry'
+
+const consultationSchema = z.object({
+  exerciseName: z.string().trim().min(1).max(120),
+  messages: z
+    .array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().trim().min(1).max(MAX_CHAT_MESSAGE_LENGTH) }))
+    .min(1)
+    .max(20),
+})
 
 async function streamConsultation(request: NextRequest) {
   try {
@@ -27,15 +37,16 @@ async function streamConsultation(request: NextRequest) {
 
     const premium = await getPremiumStatus(userId)
 
-    const body = await request.json()
-    const { exerciseName, messages } = body
-
-    if (!exerciseName || !messages || !Array.isArray(messages)) {
+    // Only the user's and the coach's own turns, bounded in number and length: a client cannot
+    // add "system" instructions or send an unbounded conversation.
+    const parsed = consultationSchema.safeParse(await request.json().catch(() => null))
+    if (!parsed.success) {
       return NextResponse.json(
         { error: 'Exercise name and messages required' },
         { status: 400 }
       )
     }
+    const { exerciseName, messages } = parsed.data
 
     // Get user profile
     const [user] = await db
@@ -52,18 +63,15 @@ async function streamConsultation(request: NextRequest) {
 
     const userIsPremium = premium.isPremium
 
-    const quota = await checkQuota(userId, 'chat', userIsPremium)
-    if (!quota.allowed) {
+    const reservation = await reserveQuota(userId, 'chat', userIsPremium)
+    if (!reservation.allowed) {
+      const quota = reservation.quota
       return NextResponse.json(
         {
           error: 'AI chat quota exceeded',
-          quota: {
-            used: quota.used,
-            limit: quota.limit,
-            resetAt: quota.resetAt,
-          },
+          quota: { used: quota.used, limit: quota.limit, resetAt: quota.resetAt },
           message: userIsPremium
-            ? `You've used all ${quota.limit} AI chat messages this month. Resets on ${new Date(quota.resetAt).toLocaleDateString()}`
+            ? `You've used all ${quota.limit} AI chat messages this month. Resets on ${new Date(quota.resetAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}`
             : 'Upgrade to Premium to access AI coaching.',
         },
         { status: 403 }
@@ -71,23 +79,28 @@ async function streamConsultation(request: NextRequest) {
     }
 
     const startTime = Date.now()
+    const log = (success: boolean, errorMessage?: string) =>
+      logAIUsage({ userId, feature: 'chat', model: getOpenAIModel(), responseTime: Date.now() - startTime, success, errorMessage })
 
-    // Decrement quota right before streaming starts.
-    await decrementQuota(userId, 'chat', userIsPremium)
-
-    // Get streaming consultation
-    const stream = await streamFormConsultation(messages, {
-      exerciseName,
-      userExperienceLevel: user.experienceLevel || 'intermediate',
-    })
-
-    await logAIUsage({
-      userId,
-      feature: 'chat',
-      model: getOpenAIModel(),
-      responseTime: Date.now() - startTime,
-      success: true,
-    })
+    let stream: ReadableStream
+    try {
+      stream = await streamFormConsultation(messages, {
+        exerciseName,
+        userExperienceLevel: user.experienceLevel || 'intermediate',
+      }, {
+        onComplete: () => log(true),
+        // A failed or empty reply is free (AI-06).
+        onError: async (reason) => {
+          await releaseQuota(userId, 'chat')
+          await log(false, reason)
+        },
+      })
+    } catch (error) {
+      await releaseQuota(userId, 'chat').catch(() => {})
+      await log(false, (error as Error).message).catch(() => {})
+      logger.error('Form consultation could not start', error as Error)
+      return NextResponse.json({ error: 'The coach could not answer just now. Please try again.', retryable: true }, { status: 503 })
+    }
 
     logger.info('Form consultation stream started', { userId, exerciseName })
 

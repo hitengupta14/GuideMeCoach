@@ -4,7 +4,7 @@ import { after, test } from 'node:test'
 import { eq } from 'drizzle-orm'
 import { client, db } from '@/db'
 import { aiUsageQuotas, measurementEntries, userMedicalHistory, users, workoutPlans } from '@/db/schema'
-import { checkQuota, decrementQuota } from '@/lib/ai-quota'
+import { checkQuota, reserveQuota } from '@/lib/ai-quota'
 import { grantPremiumAccess } from '@/lib/entitlements'
 import { GET as getSets, POST as saveSet } from '@/app/api/workouts/sets/route'
 import { POST as saveLog } from '@/app/api/workouts/logs/route'
@@ -27,7 +27,7 @@ test('AI limits follow the plan straight away and keep the used count', async ()
 
   const upgraded = await checkQuota(id, 'chat', true)
   assert.deepEqual([upgraded.allowed, upgraded.limit], [true, 25])
-  await decrementQuota(id, 'chat', true)
+  assert.equal((await reserveQuota(id, 'chat', true)).allowed, true)
   assert.equal((await checkQuota(id, 'chat', true)).remaining, 24)
 
   const downgraded = await checkQuota(id, 'chat', false)

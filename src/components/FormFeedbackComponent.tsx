@@ -60,7 +60,8 @@ export default function FormFeedbackComponent({ defaultExerciseName = '' }: Form
       })
 
       if (!response.ok) {
-        throw new Error('Failed to get feedback')
+        const body = await response.json().catch(() => null)
+        throw new Error(body?.error || 'Failed to get feedback')
       }
 
       const data = await response.json()

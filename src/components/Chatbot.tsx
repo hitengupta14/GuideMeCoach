@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import { csrfFetch } from '@/lib/csrf-client'
+import { MAX_CHAT_MESSAGE_LENGTH } from '@/lib/chat-limits'
 
 interface Message {
   id: string
@@ -24,6 +25,7 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
   const [topic, setTopic] = useState<string | null>(null)
   const [streamingMessage, setStreamingMessage] = useState<string>('')
   const [isStreaming, setIsStreaming] = useState(false)
+  const [sendError, setSendError] = useState<string | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
   // Auto-scroll to bottom
@@ -100,8 +102,9 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
     }
     setMessages((prev) => [...prev, tempUserMessage])
 
+    setSendError(null)
+
     try {
-      // Try streaming first
       const streamResponse = await csrfFetch('/api/chat/stream', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -111,88 +114,57 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
         }),
       })
 
-      if (streamResponse.ok && streamResponse.body) {
-        setIsStreaming(true)
-        setStreamingMessage('')
+      if (!streamResponse.ok || !streamResponse.body) {
+        // Quota, rate limit or an unavailable coach: the server says which, in words for people.
+        const body = await streamResponse.json().catch(() => null)
+        throw new Error(body?.message || body?.error || 'The coach could not answer just now. Please try again.')
+      }
 
-        const reader = streamResponse.body.getReader()
-        const decoder = new TextDecoder()
-        let accumulatedContent = ''
+      setIsStreaming(true)
+      setStreamingMessage('')
 
-        while (true) {
-          const { done, value } = await reader.read()
-          if (done) break
+      const reader = streamResponse.body.getReader()
+      const decoder = new TextDecoder()
+      let accumulatedContent = ''
+      let buffered = ''
+      let failure: string | null = null
 
-          const chunk = decoder.decode(value)
-          const lines = chunk.split('\n')
-
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-              const data = line.slice(6)
-              if (data === '[DONE]') {
-                // Persisted server-side by the streaming endpoint; refresh from DB.
-                if (accumulatedContent.trim().length > 0) {
-                  setMessages((prev) => [
-                    ...prev,
-                    {
-                      id: `stream-${Date.now()}`,
-                      role: 'assistant',
-                      content: accumulatedContent,
-                      createdAt: new Date().toISOString(),
-                    },
-                  ])
-                }
-                await fetchMessages(conversationId)
-                break
-              }
-
-              try {
-                const parsed = JSON.parse(data)
-                if (parsed.content) {
-                  accumulatedContent += parsed.content
-                  setStreamingMessage(accumulatedContent)
-                }
-              } catch (e) {
-                // Ignore parse errors
-              }
+      // Events can be split across network chunks, so complete lines are taken from a buffer.
+      read: while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buffered += decoder.decode(value, { stream: true })
+        const lines = buffered.split('\n')
+        buffered = lines.pop() ?? ''
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue
+          const data = line.slice(6)
+          if (data === '[DONE]') break read
+          try {
+            const parsed = JSON.parse(data)
+            if (parsed.error) failure = parsed.error
+            if (parsed.content) {
+              accumulatedContent += parsed.content
+              setStreamingMessage(accumulatedContent)
             }
+          } catch {
+            // Ignore a malformed event; the saved conversation is reloaded below.
           }
         }
-
-        setIsStreaming(false)
-        setStreamingMessage('')
-      } else {
-        // Fallback to non-streaming
-        const response = await csrfFetch('/api/chat/messages', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            conversationId,
-            content: userMessage,
-          }),
-        })
-
-        if (!response.ok) {
-          throw new Error('Failed to send message')
-        }
-
-        const data = await response.json()
-
-        setMessages((prev) => {
-          // Remove temp user message and add real ones
-          const filtered = prev.filter(m => m.id !== tempUserMessage.id)
-          return [
-            ...filtered,
-            data.userMessage,
-            data.assistantMessage,
-          ]
-        })
       }
+
+      setIsStreaming(false)
+      setStreamingMessage('')
+      if (failure) throw new Error(failure)
+      // The question and answer were saved together by the server; show the saved copy.
+      await fetchMessages(conversationId)
     } catch (error) {
-      console.error('Error sending message:', error)
-      // Remove temp message on error
-      setMessages((prev) => prev.filter(m => m.id !== tempUserMessage.id))
+      // Nothing was saved or charged. Put the question back so it can be sent again.
+      setMessages((prev) => prev.filter((m) => m.id !== tempUserMessage.id))
+      setInput(userMessage)
+      setSendError(error instanceof Error ? error.message : 'The coach could not answer just now. Please try again.')
     } finally {
+      setIsStreaming(false)
       setLoading(false)
     }
 	  }
@@ -317,12 +289,19 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
 
       {/* Input */}
       <form onSubmit={handleSendMessage} className="p-6 border-t border-line">
+        {sendError && (
+          <p role="alert" className="mb-3 rounded-control border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-fg">
+            {sendError}
+          </p>
+        )}
         <div className="flex gap-2">
           <input
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask anything..."
+            aria-label="Your question for the coach"
+            maxLength={MAX_CHAT_MESSAGE_LENGTH}
             className="flex-1 px-4 py-2 border border-line rounded-lg"
             disabled={loading || isStreaming}
           />

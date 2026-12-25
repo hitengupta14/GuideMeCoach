@@ -6,7 +6,7 @@ import { eq } from 'drizzle-orm'
 import { logger } from '@/lib/logger'
 import { getFormFeedback, getOpenAIModel } from '@/lib/ai'
 import { aiRateLimiter } from '@/lib/rate-limit'
-import { checkQuota, decrementQuota, logAIUsage } from '@/lib/ai-quota'
+import { logAIUsage, withQuota } from '@/lib/ai-quota'
 import { getPremiumStatus } from '@/lib/entitlements'
 import { withApiTelemetry } from '@/lib/api-telemetry'
 import { hashAIRequest, getCachedAIResponse, cacheAIResponse } from '@/lib/ai-cache'
@@ -77,21 +77,6 @@ async function formFeedback(request: NextRequest) {
         return NextResponse.json({ ...cached, cached: true })
       }
 
-      const quota = await checkQuota(userId, 'insights', userIsPremium)
-      if (!quota.allowed) {
-        return NextResponse.json(
-          {
-            error: 'AI quota exceeded',
-            quota: {
-              used: quota.used,
-              limit: quota.limit,
-              resetAt: quota.resetAt,
-            },
-          },
-          { status: 403 }
-        )
-      }
-
       const rl = await aiRateLimiter(request)
       if (!rl.allowed) {
         return NextResponse.json(
@@ -100,16 +85,24 @@ async function formFeedback(request: NextRequest) {
         )
       }
 
-      feedback = await getFormFeedback({
-        exerciseName,
-        userDescription: description,
-        weight: normalizedWeight,
-        reps: normalizedReps,
-        userExperienceLevel: user.experienceLevel || 'intermediate',
-        medicalConditions: (user.medicalConditions as string[]) || [],
-      })
+      const result = await withQuota(userId, 'insights', userIsPremium, () =>
+        getFormFeedback({
+          exerciseName,
+          userDescription: description,
+          weight: normalizedWeight,
+          reps: normalizedReps,
+          userExperienceLevel: user.experienceLevel || 'intermediate',
+          medicalConditions: (user.medicalConditions as string[]) || [],
+        })
+      )
+      if (!result.allowed) {
+        return NextResponse.json(
+          { error: 'AI quota exceeded', quota: result.quota },
+          { status: 403 }
+        )
+      }
+      feedback = result.value
 
-      await decrementQuota(userId, 'insights', userIsPremium)
       await logAIUsage({
         userId,
         feature: 'insights',
@@ -134,17 +127,11 @@ async function formFeedback(request: NextRequest) {
         errorMessage: (aiError as Error).message,
       })
 
-      // Return fallback feedback if AI fails
-      feedback = {
-        commonMistakes: [
-          'Difficulty accessing real-time feedback due to service',
-          'Please check your form using the exercise video guide',
-          'Consider using a mirror or recording yourself for self-analysis'
-        ],
-        improvements: ['Continue practicing good form', 'Start with lighter weight if needed'],
-        safety: 'Consult a trainer for personalized feedback',
-        tips: []
-      }
+      // Not charged, not cached, and not dressed up as feedback (AI-06).
+      return NextResponse.json(
+        { error: 'Form feedback is not available right now. Please try again in a few minutes.', retryable: true },
+        { status: 503 }
+      )
     }
 
     logger.info('Form feedback generated', { userId, exerciseName })

@@ -29,6 +29,7 @@ export default function ChatScreen() {
   const [message, setMessage] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
   const { canAccessFeature, refetch: refetchQuota } = useAIQuota();
   const { colors } = useThemeStore();
   const token = useAuthStore((s) => s.token);
@@ -51,18 +52,23 @@ export default function ChatScreen() {
       return apiClient.addMessage(conversationId, message);
     },
     onSuccess: async () => {
+      setSendError(null);
       setMessage('');
       setIsTyping(false);
       await refetch();
       await refetchQuota();
     },
     onMutate: () => {
+      setSendError(null);
       setIsTyping(true);
     },
     onError: (error: any) => {
       setIsTyping(false);
-      if (error.message !== 'Upgrade required') {
-        // Handle other errors
+      if (error?.status === 403) {
+        setShowUpgradeModal(true);
+      } else if (error.message !== 'Upgrade required') {
+        // Nothing was saved or charged; the typed message stays in the box to send again.
+        setSendError(error?.message || 'The coach could not answer just now. Please try again.');
       }
     },
   });
@@ -140,6 +146,14 @@ export default function ChatScreen() {
       )}
 
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        {sendError ? (
+          <Text
+            accessibilityRole="alert"
+            style={[styles.sendError, { color: colors.error, backgroundColor: colors.card, borderTopColor: colors.border }]}
+          >
+            {sendError}
+          </Text>
+        ) : null}
         <View
           style={[
             styles.inputRow,
@@ -156,6 +170,8 @@ export default function ChatScreen() {
             placeholderTextColor={colors.textTertiary}
             value={message}
             onChangeText={setMessage}
+            maxLength={2000}
+            accessibilityLabel="Your message for the coach"
           />
           <TouchableOpacity
             style={[styles.sendBtn, { backgroundColor: message ? colors.primary : colors.disabled }]}
@@ -183,6 +199,12 @@ export default function ChatScreen() {
 }
 
 const styles = StyleSheet.create({
+  sendError: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    fontSize: 14,
+  },
   container: { flex: 1 },
   headerIconBtn: {
     width: 44,

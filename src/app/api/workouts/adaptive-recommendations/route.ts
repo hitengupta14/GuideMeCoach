@@ -6,7 +6,7 @@ import { eq, and, desc, gte, inArray, sql } from 'drizzle-orm'
 import { logger } from '@/lib/logger'
 import { getAdaptiveWorkoutRecommendations, getOpenAIModel, isOpenAIConfigured } from '@/lib/ai'
 import { aiRateLimiter } from '@/lib/rate-limit'
-import { checkQuota, decrementQuota, logAIUsage } from '@/lib/ai-quota'
+import { checkQuota, logAIUsage, releaseQuota, reserveQuota } from '@/lib/ai-quota'
 import { getPremiumStatus } from '@/lib/entitlements'
 import { withApiTelemetry } from '@/lib/api-telemetry'
 import { hashAIRequest, getCachedAIResponse, cacheAIResponse } from '@/lib/ai-cache'
@@ -153,6 +153,7 @@ async function getAdaptiveRecommendations(request: NextRequest) {
     let type: 'ai' | 'formula' = 'formula'
     let quotaInfo: any = null
     
+    let reserved: (() => Promise<unknown>) | null = null
     try {
       // Premium users get AI-powered recommendations with medical conditions
       if (userIsPremium && isOpenAIConfigured()) {
@@ -188,7 +189,9 @@ async function getAdaptiveRecommendations(request: NextRequest) {
             )
           }
 
-          const quota = await checkQuota(userId, 'insights', userIsPremium)
+          const reservation = await reserveQuota(userId, 'insights', userIsPremium)
+          const quota = { ...reservation.quota, allowed: reservation.allowed }
+          if (reservation.allowed) reserved = () => releaseQuota(userId, 'insights')
           quotaInfo = quota
           if (!quota.allowed) {
             // Fall back to formula-based recommendations when AI quota is exhausted.
@@ -212,7 +215,6 @@ async function getAdaptiveRecommendations(request: NextRequest) {
 
             type = 'ai'
 
-            await decrementQuota(userId, 'insights', userIsPremium)
             await logAIUsage({
               userId,
               feature: 'insights',
@@ -233,6 +235,18 @@ async function getAdaptiveRecommendations(request: NextRequest) {
         recommendations = generateSimpleRecommendations(recovery10, measuredRpe, workoutsThisWeek)
       }
     } catch (aiError) {
+      if (reserved) {
+        // The credit is refunded and the failure recorded; the formula result below is labelled as such.
+        await reserved().catch(() => {})
+        await logAIUsage({
+          userId,
+          feature: 'insights',
+          model: getOpenAIModel(),
+          success: false,
+          errorMessage: (aiError as Error).message,
+        }).catch(() => {})
+        if (quotaInfo) quotaInfo = { ...quotaInfo, used: Math.max(0, quotaInfo.used - 1), remaining: quotaInfo.remaining + 1 }
+      }
       logger.error('AI adaptive recommendations failed', aiError as Error)
       // Fallback to simple recommendations for premium users if AI fails
       recommendations = generateSimpleRecommendations(recovery10, measuredRpe, workoutsThisWeek)

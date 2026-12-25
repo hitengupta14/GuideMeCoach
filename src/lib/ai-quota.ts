@@ -1,35 +1,7 @@
 import { db } from '@/db'
 import { aiUsageQuotas, aiUsageLogs } from '@/db/schema'
-import { eq, and } from 'drizzle-orm'
+import { eq, and, lt, lte, sql } from 'drizzle-orm'
 import { AI_FEATURE_LIMITS } from './ai-quota-limits'
-
-let aiQuotaTablesAvailable: boolean | null = null
-
-function isMissingAiQuotaTableError(error: any) {
-  const message = String(error?.message || '')
-  return (
-    error?.code === '42P01' ||
-    /relation\s+["']?ai_usage_quotas["']?\s+does not exist/i.test(message) ||
-    /relation\s+["']?public\.ai_usage_quotas["']?\s+does not exist/i.test(message) ||
-    /relation\s+["']?ai_usage_logs["']?\s+does not exist/i.test(message) ||
-    /relation\s+["']?public\.ai_usage_logs["']?\s+does not exist/i.test(message)
-  )
-}
-
-function fallbackQuota(feature: AIFeature, isPremium: boolean) {
-  const now = new Date()
-  const resetDate = new Date(now.getFullYear(), now.getMonth() + 1, 1)
-  return {
-    id: `fallback-${feature}`,
-    userId: 'unknown',
-    feature,
-    usedCount: 0,
-    monthlyLimit: limitFor(feature, isPremium),
-    resetAt: resetDate,
-    createdAt: now,
-    updatedAt: now,
-  }
-}
 
 export { AI_FEATURE_LIMITS }
 
@@ -54,72 +26,44 @@ export async function getOrCreateQuota(
   return { ...row, monthlyLimit: limitFor(feature, isPremium) }
 }
 
+// The quota tables are created by migrations. If they are missing, AI calls fail (fail closed)
+// instead of becoming unlimited (AI-12).
 async function loadQuotaRow(userId: string, feature: AIFeature, isPremium: boolean) {
-  if (aiQuotaTablesAvailable === false) {
-    return fallbackQuota(feature, isPremium)
-  }
-
   const now = new Date()
   const resetDate = new Date(now.getFullYear(), now.getMonth() + 1, 1) // First day of next month
 
-  try {
-    // Try to find existing quota
-    const existing = await db.query.aiUsageQuotas.findFirst({
-      where: and(
-        eq(aiUsageQuotas.userId, userId),
-        eq(aiUsageQuotas.feature, feature)
-      ),
-    })
+  const existing = await db.query.aiUsageQuotas.findFirst({
+    where: and(eq(aiUsageQuotas.userId, userId), eq(aiUsageQuotas.feature, feature)),
+  })
 
-    if (existing) {
-      // Check if we need to reset the quota (new month)
-      if (new Date(existing.resetAt) <= now) {
-        // Reset the quota
-        const [updated] = await db
-          .update(aiUsageQuotas)
-          .set({
-            usedCount: 0,
-            monthlyLimit: limitFor(feature, isPremium),
-            resetAt: resetDate,
-            updatedAt: now,
-          })
-          .where(eq(aiUsageQuotas.id, existing.id))
-          .returning()
-
-        return updated
-      }
-
-      return existing
-    }
-
-    // Create new quota
-    const [newQuota] = await db
-      .insert(aiUsageQuotas)
-      .values({
-        userId,
-        feature,
-        usedCount: 0,
-        monthlyLimit: limitFor(feature, isPremium),
-        resetAt: resetDate,
-      })
-      .onConflictDoNothing()
+  if (existing) {
+    if (new Date(existing.resetAt) > now) return existing
+    // New month. Only the first request to see the old period resets it, so a parallel request
+    // that already counted against the new period is not wiped out.
+    const [updated] = await db
+      .update(aiUsageQuotas)
+      .set({ usedCount: 0, monthlyLimit: limitFor(feature, isPremium), resetAt: resetDate, updatedAt: now })
+      .where(and(eq(aiUsageQuotas.id, existing.id), lte(aiUsageQuotas.resetAt, now)))
       .returning()
-    if (newQuota) return newQuota
-
-    // Another request created it at the same moment; use that one.
-    const [created] = await db
-      .select()
-      .from(aiUsageQuotas)
-      .where(and(eq(aiUsageQuotas.userId, userId), eq(aiUsageQuotas.feature, feature)))
-      .limit(1)
-    return created
-  } catch (error) {
-    if (isMissingAiQuotaTableError(error)) {
-      aiQuotaTablesAvailable = false
-      return fallbackQuota(feature, isPremium)
-    }
-    throw error
+    if (updated) return updated
+    const [current] = await db.select().from(aiUsageQuotas).where(eq(aiUsageQuotas.id, existing.id)).limit(1)
+    return current
   }
+
+  const [newQuota] = await db
+    .insert(aiUsageQuotas)
+    .values({ userId, feature, usedCount: 0, monthlyLimit: limitFor(feature, isPremium), resetAt: resetDate })
+    .onConflictDoNothing()
+    .returning()
+  if (newQuota) return newQuota
+
+  // Another request created it at the same moment; use that one.
+  const [created] = await db
+    .select()
+    .from(aiUsageQuotas)
+    .where(and(eq(aiUsageQuotas.userId, userId), eq(aiUsageQuotas.feature, feature)))
+    .limit(1)
+  return created
 }
 
 /**
@@ -145,40 +89,59 @@ export async function checkQuota(
   }
 }
 
+export type QuotaStatus = { used: number; remaining: number; limit: number; resetAt: Date }
+
 /**
- * Decrement user's AI quota after successful usage
+ * Takes one credit before the model is called, in a single conditional UPDATE, so parallel
+ * requests cannot go past the limit (AI-12). If the call then fails, give the credit back with
+ * releaseQuota: a failure never costs the user (AI-06).
  */
-export async function decrementQuota(
+export async function reserveQuota(
   userId: string,
   feature: AIFeature,
   isPremium: boolean
-) {
-  if (aiQuotaTablesAvailable === false) {
-    return fallbackQuota(feature, isPremium)
+): Promise<{ allowed: true; quota: QuotaStatus } | { allowed: false; quota: QuotaStatus }> {
+  const row = await loadQuotaRow(userId, feature, isPremium)
+  const limit = limitFor(feature, isPremium)
+  const [updated] = await db
+    .update(aiUsageQuotas)
+    .set({ usedCount: sql`${aiUsageQuotas.usedCount} + 1`, monthlyLimit: limit, updatedAt: new Date() })
+    .where(and(eq(aiUsageQuotas.id, row.id), lt(aiUsageQuotas.usedCount, limit)))
+    .returning()
+  const current = updated ?? row
+  const quota = {
+    used: current.usedCount,
+    remaining: Math.max(0, limit - current.usedCount),
+    limit,
+    resetAt: current.resetAt,
   }
+  return updated ? { allowed: true, quota } : { allowed: false, quota }
+}
 
-  const quota = await getOrCreateQuota(userId, feature, isPremium)
+/** Gives back a credit taken by reserveQuota when the AI call failed or produced nothing usable. */
+export async function releaseQuota(userId: string, feature: AIFeature) {
+  await db
+    .update(aiUsageQuotas)
+    .set({ usedCount: sql`greatest(${aiUsageQuotas.usedCount} - 1, 0)`, updatedAt: new Date() })
+    .where(and(eq(aiUsageQuotas.userId, userId), eq(aiUsageQuotas.feature, feature)))
+}
 
-  if (quota.usedCount >= quota.monthlyLimit) {
-    throw new Error(`AI quota exceeded for feature: ${feature}`)
-  }
-
+/**
+ * Runs an AI call with one reserved credit, and refunds it if the call throws.
+ * Returns { allowed: false } without calling when the user has no credit left.
+ */
+export async function withQuota<T>(
+  userId: string,
+  feature: AIFeature,
+  isPremium: boolean,
+  call: () => Promise<T>
+): Promise<{ allowed: true; value: T; quota: QuotaStatus } | { allowed: false; quota: QuotaStatus }> {
+  const reservation = await reserveQuota(userId, feature, isPremium)
+  if (!reservation.allowed) return reservation
   try {
-    const [updated] = await db
-      .update(aiUsageQuotas)
-      .set({
-        usedCount: quota.usedCount + 1,
-        updatedAt: new Date(),
-      })
-      .where(eq(aiUsageQuotas.id, quota.id))
-      .returning()
-
-    return updated
+    return { allowed: true, value: await call(), quota: reservation.quota }
   } catch (error) {
-    if (isMissingAiQuotaTableError(error)) {
-      aiQuotaTablesAvailable = false
-      return fallbackQuota(feature, isPremium)
-    }
+    await releaseQuota(userId, feature)
     throw error
   }
 }
@@ -205,25 +168,16 @@ export async function logAIUsage({
   success?: boolean
   errorMessage?: string
 }) {
-  if (aiQuotaTablesAvailable === false) return
-  try {
-    await db.insert(aiUsageLogs).values({
-      userId,
-      feature,
-      model,
-      tokensUsed,
-      estimatedCost,
-      responseTime,
-      success,
-      errorMessage,
-    })
-  } catch (error) {
-    if (isMissingAiQuotaTableError(error)) {
-      aiQuotaTablesAvailable = false
-      return
-    }
-    throw error
-  }
+  await db.insert(aiUsageLogs).values({
+    userId,
+    feature,
+    model,
+    tokensUsed,
+    estimatedCost,
+    responseTime,
+    success,
+    errorMessage: errorMessage?.slice(0, 500),
+  })
 }
 
 /**

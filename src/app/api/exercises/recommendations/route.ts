@@ -6,12 +6,13 @@ import { eq, and, desc, gte, sql } from 'drizzle-orm'
 import { logger } from '@/lib/logger'
 import { generateChatResponse, getExerciseRecommendations, getOpenAIModel, isOpenAIConfigured } from '@/lib/ai'
 import { aiRateLimiter } from '@/lib/rate-limit'
-import { checkQuota, decrementQuota, logAIUsage } from '@/lib/ai-quota'
+import { logAIUsage, releaseQuota, reserveQuota } from '@/lib/ai-quota'
 import { getPremiumStatus } from '@/lib/entitlements'
 import { withApiTelemetry } from '@/lib/api-telemetry'
 import { hashAIRequest, getCachedAIResponse, cacheAIResponse } from '@/lib/ai-cache'
 
 async function getPromptRecommendations(request: NextRequest) {
+  let reserved: (() => Promise<unknown>) | null = null
   try {
     const userId = await verifySession(request)
     if (!userId) {
@@ -76,7 +77,17 @@ async function getPromptRecommendations(request: NextRequest) {
       )
     }
 
-    const quota = await checkQuota(userId, 'insights', userIsPremium)
+    const rl = await aiRateLimiter(request)
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many AI requests. Please try again later.' },
+        { status: 429, headers: { 'Retry-After': rl.retryAfter?.toString() || '3600' } }
+      )
+    }
+
+    const reservation = await reserveQuota(userId, 'insights', userIsPremium)
+    const quota = { ...reservation.quota, allowed: reservation.allowed }
+    if (reservation.allowed) reserved = () => releaseQuota(userId, 'insights')
     if (!quota.allowed) {
       return NextResponse.json(
         {
@@ -89,14 +100,6 @@ async function getPromptRecommendations(request: NextRequest) {
           message: `You've used all ${quota.limit} AI insights this month. Resets on ${new Date(quota.resetAt).toLocaleDateString()}`,
         },
         { status: 403 }
-      )
-    }
-
-    const rl = await aiRateLimiter(request)
-    if (!rl.allowed) {
-      return NextResponse.json(
-        { error: 'Too many AI requests. Please try again later.' },
-        { status: 429, headers: { 'Retry-After': rl.retryAfter?.toString() || '3600' } }
       )
     }
 
@@ -140,15 +143,31 @@ async function getPromptRecommendations(request: NextRequest) {
       goals: user.goals || undefined,
       medicalConditions: user.medicalConditions || undefined,
     })
+    if (!aiResponse.ok) {
+      // Not charged, not cached, and no stand-in text (AI-06).
+      await releaseQuota(userId, 'insights').catch(() => {})
+      reserved = null
+      await logAIUsage({
+        userId,
+        feature: 'insights',
+        model: getOpenAIModel(),
+        responseTime: Date.now() - startTime,
+        success: false,
+        errorMessage: aiResponse.reason,
+      })
+      return NextResponse.json(
+        { error: 'Recommendations are not available right now. Please try again in a few minutes.', retryable: true },
+        { status: 503 }
+      )
+    }
 
     const response = {
       type: context,
-      aiRecommendation: aiResponse,
+      aiRecommendation: aiResponse.text,
       recentExercises: recentLogs.slice(0, 5),
       muscleGroupBalance: muscleGroupCounts,
     }
 
-    await decrementQuota(userId, 'insights', userIsPremium)
     await logAIUsage({
       userId,
       feature: 'insights',
@@ -164,12 +183,14 @@ async function getPromptRecommendations(request: NextRequest) {
 
     return NextResponse.json(response)
   } catch (error) {
+    if (reserved) await reserved().catch(() => {})
     logger.error('Exercise prompt recommendations error', error as Error)
     return NextResponse.json({ error: 'Failed to generate recommendations' }, { status: 500 })
   }
 }
 
 async function recommendExercises(request: NextRequest) {
+  let reserved1: (() => Promise<unknown>) | null = null
   try {
     const userId = await verifySession(request)
     if (!userId) {
@@ -280,7 +301,17 @@ async function recommendExercises(request: NextRequest) {
       return NextResponse.json({ ...cached, cached: true })
     }
 
-    const quota = await checkQuota(userId, 'insights', premium.isPremium)
+    const rl = await aiRateLimiter(request)
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many AI requests. Please try again later.' },
+        { status: 429, headers: { 'Retry-After': rl.retryAfter?.toString() || '3600' } }
+      )
+    }
+
+    const reservation = await reserveQuota(userId, 'insights', premium.isPremium)
+    const quota = { ...reservation.quota, allowed: reservation.allowed }
+    if (reservation.allowed) reserved1 = () => releaseQuota(userId, 'insights')
     if (!quota.allowed) {
       return NextResponse.json(
         {
@@ -292,14 +323,6 @@ async function recommendExercises(request: NextRequest) {
           },
         },
         { status: 403 }
-      )
-    }
-
-    const rl = await aiRateLimiter(request)
-    if (!rl.allowed) {
-      return NextResponse.json(
-        { error: 'Too many AI requests. Please try again later.' },
-        { status: 429, headers: { 'Retry-After': rl.retryAfter?.toString() || '3600' } }
       )
     }
 
@@ -320,7 +343,6 @@ async function recommendExercises(request: NextRequest) {
         medicalConditions: (user.medicalConditions as string[]) || [],
       })
 
-      await decrementQuota(userId, 'insights', premium.isPremium)
       await logAIUsage({
         userId,
         feature: 'insights',
@@ -345,24 +367,13 @@ async function recommendExercises(request: NextRequest) {
         errorMessage: (aiError as Error).message,
       })
 
-      // Return fallback recommendations if AI fails
-      recommendations = {
-        nextSuggestions: [
-          {
-            exerciseName: 'Dumbbell Bench Press',
-            muscleGroups: ['chest', 'triceps'],
-            rationale: 'Classic exercise for upper body development',
-            alternatives: [],
-          },
-          {
-            exerciseName: 'Barbell Squat',
-            muscleGroups: ['legs', 'glutes'],
-            rationale: 'Fundamental lower body exercise',
-            alternatives: [],
-          },
-        ],
-        reasoning: 'Unable to generate AI suggestions at this time. Showing classic recommendations.',
-      }
+      // Not charged and not replaced by stock exercises, which could be unsafe for this user (AI-06).
+      await releaseQuota(userId, 'insights').catch(() => {})
+      reserved1 = null
+      return NextResponse.json(
+        { error: 'Exercise suggestions are not available right now. Please try again in a few minutes.', retryable: true },
+        { status: 503 }
+      )
     }
 
     logger.info('Exercise recommendations generated', {
@@ -373,6 +384,7 @@ async function recommendExercises(request: NextRequest) {
 
     return NextResponse.json(recommendations)
   } catch (error) {
+    if (reserved1) await reserved1().catch(() => {})
     logger.error('Exercise recommendations error', error as Error)
     return NextResponse.json({ error: 'Failed to generate recommendations' }, { status: 500 })
 	}

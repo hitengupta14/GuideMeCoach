@@ -6,7 +6,7 @@ import { logger } from '@/lib/logger'
 import { analyzeProgress, getOpenAIModel } from '@/lib/ai'
 import { aiRateLimiter } from '@/lib/rate-limit'
 import { verifySession } from '@/lib/auth-helpers'
-import { checkQuota, decrementQuota, logAIUsage } from '@/lib/ai-quota'
+import { logAIUsage, releaseQuota, reserveQuota } from '@/lib/ai-quota'
 import { getPremiumStatus } from '@/lib/entitlements'
 import { withApiTelemetry } from '@/lib/api-telemetry'
 import { hashAIRequest, getCachedAIResponse, cacheAIResponse } from '@/lib/ai-cache'
@@ -137,6 +137,7 @@ async function aiInsights(request: NextRequest) {
       needsMoreWorkouts = true
     } else {
       // Premium users get full AI analysis
+      let reserved: (() => Promise<unknown>) | null = null
       try {
         const lastSessionAt = recentSessions[0]?.completedAt ? new Date(recentSessions[0].completedAt).toISOString() : null
         const cacheKey = hashAIRequest('insights.progress', {
@@ -181,7 +182,9 @@ async function aiInsights(request: NextRequest) {
           })
         }
 
-        const quota = await checkQuota(userId, 'insights', isPremium)
+        const reservation = await reserveQuota(userId, 'insights', isPremium)
+        const quota = { ...reservation.quota, allowed: reservation.allowed }
+        if (reservation.allowed) reserved = () => releaseQuota(userId, 'insights')
         if (!quota.allowed) {
           return NextResponse.json(
             {
@@ -225,7 +228,6 @@ async function aiInsights(request: NextRequest) {
         },
       })
 
-        await decrementQuota(userId, 'insights', isPremium)
         await logAIUsage({
           userId,
           feature: 'insights',
@@ -240,6 +242,7 @@ async function aiInsights(request: NextRequest) {
           lastSessionAt,
         })
       } catch (aiError) {
+        if (reserved) await reserved().catch(() => {})
         logger.error('AI analysis failed', aiError as Error)
 
         await logAIUsage({

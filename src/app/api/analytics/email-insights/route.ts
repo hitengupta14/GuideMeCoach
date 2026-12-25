@@ -7,7 +7,7 @@ import { eq, and, desc, gte, sql } from 'drizzle-orm'
 import { logger } from '@/lib/logger'
 import { analyzeProgress, getOpenAIModel } from '@/lib/ai'
 import { aiRateLimiter } from '@/lib/rate-limit'
-import { checkQuota, decrementQuota, logAIUsage } from '@/lib/ai-quota'
+import { logAIUsage, releaseQuota, reserveQuota } from '@/lib/ai-quota'
 import { getPremiumStatus } from '@/lib/entitlements'
 import { withApiTelemetry } from '@/lib/api-telemetry'
 import { hashAIRequest, getCachedAIResponse, cacheAIResponse } from '@/lib/ai-cache'
@@ -129,12 +129,15 @@ async function emailInsights(request: NextRequest) {
 
     // Generate insights with timeout
     let insights
+    let reserved: (() => Promise<unknown>) | null = null
     try {
       const cachedInsights = await getCachedAIResponse(cacheKey, 24) // 24 hours
       if (cachedInsights) {
         insights = cachedInsights
       } else {
-        const quota = await checkQuota(userId, 'insights', userIsPremium)
+        const reservation = await reserveQuota(userId, 'insights', userIsPremium)
+        const quota = { ...reservation.quota, allowed: reservation.allowed }
+        if (reservation.allowed) reserved = () => releaseQuota(userId, 'insights')
         if (!quota.allowed) {
           return NextResponse.json(
             {
@@ -173,7 +176,6 @@ async function emailInsights(request: NextRequest) {
           },
         })
 
-        await decrementQuota(userId, 'insights', userIsPremium)
         await logAIUsage({
           userId,
           feature: 'insights',
@@ -189,6 +191,7 @@ async function emailInsights(request: NextRequest) {
         })
       }
     } catch (aiError) {
+      if (reserved) await reserved().catch(() => {})
       logger.error('AI analysis failed for email', aiError as Error)
 
       await logAIUsage({

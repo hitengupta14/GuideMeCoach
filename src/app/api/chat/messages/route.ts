@@ -5,7 +5,8 @@ import { eq, and, desc } from 'drizzle-orm'
 import { logger } from '@/lib/logger'
 import { chatRateLimiter } from '@/lib/rate-limit'
 import { generateChatResponse, getOpenAIModel, isOpenAIConfigured } from '@/lib/ai'
-import { checkQuota, decrementQuota, logAIUsage } from '@/lib/ai-quota'
+import { MAX_CHAT_MESSAGE_LENGTH } from '@/lib/chat-limits'
+import { logAIUsage, releaseQuota, reserveQuota } from '@/lib/ai-quota'
 import { verifySession } from '@/lib/auth-helpers'
 import { hashAIRequest, getCachedAIResponse, cacheAIResponse } from '@/lib/ai-cache'
 import { getPremiumStatus } from '@/lib/entitlements'
@@ -83,9 +84,15 @@ async function addMessage(request: NextRequest) {
     const body = await request.json()
     const { conversationId, content } = body
 
-    if (!conversationId || !content || typeof content !== 'string') {
+    if (!conversationId || !content || typeof content !== 'string' || !content.trim()) {
       return NextResponse.json(
         { error: 'conversationId and content are required' },
+        { status: 400 }
+      )
+    }
+    if (content.length > MAX_CHAT_MESSAGE_LENGTH) {
+      return NextResponse.json(
+        { error: `Messages can be up to ${MAX_CHAT_MESSAGE_LENGTH} characters.` },
         { status: 400 }
       )
     }
@@ -123,30 +130,23 @@ async function addMessage(request: NextRequest) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 })
     }
 
-    // PHASE 1: Check AI quota BEFORE generating response
-    const quota = await checkQuota(userId, 'chat', premium.isPremium)
-    
-    if (!quota.allowed) {
-      // Save user message but return quota error
-      await db
-        .insert(chatMessages)
-        .values({
-          conversationId,
-          userId,
-          role: 'user',
-          content,
-        })
-
+    if (!isOpenAIConfigured()) {
       return NextResponse.json(
-        { 
+        { error: 'The coach is not available right now. Please try again later.', retryable: true },
+        { status: 503 }
+      )
+    }
+
+    // Take one credit before calling the model, atomically; it is refunded if the call fails.
+    const reservation = await reserveQuota(userId, 'chat', premium.isPremium)
+    if (!reservation.allowed) {
+      const quota = reservation.quota
+      return NextResponse.json(
+        {
           error: 'AI chat quota exceeded',
-          quota: {
-            used: quota.used,
-            limit: quota.limit,
-            resetAt: quota.resetAt,
-          },
-          message: premium.isPremium 
-            ? `You've used all ${quota.limit} AI chat messages this month. Resets on ${new Date(quota.resetAt).toLocaleDateString()}`
+          quota: { used: quota.used, limit: quota.limit, resetAt: quota.resetAt },
+          message: premium.isPremium
+            ? `You've used all ${quota.limit} AI chat messages this month. Resets on ${new Date(quota.resetAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}`
             : 'Upgrade to Premium to access AI chat. See /pricing for details.',
         },
         { status: 403 }
@@ -163,117 +163,78 @@ async function addMessage(request: NextRequest) {
       .where(eq(chatMessages.conversationId, conversationId))
       .orderBy(desc(chatMessages.createdAt))
       .limit(10)
-
-    // Reverse to chronological order
     const conversationHistory = previousMessages.reverse()
 
-    // Save user message
-    const [userMessage] = await db
-      .insert(chatMessages)
-      .values({
-        conversationId,
-        userId,
-        role: 'user',
-        content,
-      })
-      .returning()
-
-    logger.info('User message saved', { conversationId, userId })
-
-    // Track AI usage
     const startTime = Date.now()
+    const cacheKey = hashAIRequest('chat', {
+      userId,
+      conversationId,
+      userMessage: content,
+      // Cache should be conversation-aware to avoid stale/wrong replies.
+      contextWindow: conversationHistory
+        .slice(-4)
+        .map((m) => `${m.role}:${m.content}`)
+        .join('\n')
+        .slice(0, 2000),
+      experienceLevel: user?.experienceLevel || 'unknown',
+      goals: user?.goals || [],
+    })
 
-    // Generate AI response
-    let aiResponseText: string
-    
-    if (isOpenAIConfigured()) {
-      try {
-        // Generate cache key from conversation context
-        const cacheKey = hashAIRequest('chat', {
-          userId,
-          conversationId,
-          userMessage: content,
-          // Cache should be conversation-aware to avoid stale/wrong replies.
-          contextWindow: conversationHistory
-            .slice(-4)
-            .map((m) => `${m.role}:${m.content}`)
-            .join('\n')
-            .slice(0, 2000),
-          experienceLevel: user?.experienceLevel || 'unknown',
-          goals: user?.goals || [],
-        })
-
-        // Check cache first (24 hour TTL for chat responses)
-        const cachedResponse = await getCachedAIResponse(cacheKey, 24)
-        
-        if (cachedResponse) {
-          logger.info('Using cached chat response', { cacheKey, userId })
-          aiResponseText = cachedResponse
-        } else {
-          // Build message history for AI
-          const messages = [
-            ...conversationHistory.map(msg => ({
-              role: msg.role as 'user' | 'assistant',
-              content: msg.content,
-            })),
-            { role: 'user' as const, content },
-          ]
-
-          aiResponseText = await generateChatResponse(messages, {
-            name: user?.name || undefined,
-            experienceLevel: user?.experienceLevel || undefined,
-            goals: user?.goals || undefined,
-            medicalConditions: user?.medicalConditions || undefined,
-            age: user?.age || undefined,
-          })
-
-          // Cache the response for future similar queries
-          await cacheAIResponse(cacheKey, 'chat', aiResponseText, {
-            userMessage: content,
-            experienceLevel: user?.experienceLevel,
-          })
+    let aiResponseText = (await getCachedAIResponse(cacheKey, 24)) as string | null
+    if (!aiResponseText) {
+      const result = await generateChatResponse(
+        [
+          ...conversationHistory.map((msg) => ({ role: msg.role as 'user' | 'assistant', content: msg.content })),
+          { role: 'user' as const, content },
+        ],
+        {
+          name: user?.name || undefined,
+          experienceLevel: user?.experienceLevel || undefined,
+          goals: user?.goals || undefined,
+          medicalConditions: user?.medicalConditions || undefined,
+          age: user?.age || undefined,
         }
+      )
 
-        // PHASE 1: Decrement quota AFTER successful AI generation
-        await decrementQuota(userId, 'chat', premium.isPremium)
-
-        // Log AI usage
-        await logAIUsage({
-          userId,
-          feature: 'chat',
-          model: getOpenAIModel(),
-          responseTime: Date.now() - startTime,
-          success: true,
-        })
-      } catch (aiError) {
-        logger.error('AI generation failed, using fallback', aiError as Error)
-        
-        // Log failed AI usage
+      if (!result.ok) {
+        // A failure is free, is not cached, and is not saved as the coach's answer (AI-06).
+        await releaseQuota(userId, 'chat')
         await logAIUsage({
           userId,
           feature: 'chat',
           model: getOpenAIModel(),
           responseTime: Date.now() - startTime,
           success: false,
-          errorMessage: (aiError as Error).message,
+          errorMessage: result.reason,
         })
-        
-        aiResponseText = getFallbackResponse(content)
+        return NextResponse.json(
+          { error: 'The coach could not answer just now. Please try again.', retryable: true, reason: result.reason },
+          { status: 503 }
+        )
       }
+
+      aiResponseText = result.text
+      await cacheAIResponse(cacheKey, 'chat', aiResponseText, { experienceLevel: user?.experienceLevel })
+      await logAIUsage({
+        userId,
+        feature: 'chat',
+        model: result.model,
+        tokensUsed: result.tokens,
+        responseTime: Date.now() - startTime,
+        success: true,
+      })
     } else {
-      logger.warn('OpenAI not configured, using rule-based responses')
-      aiResponseText = getFallbackResponse(content)
+      logger.info('Using cached chat response', { userId })
     }
 
-    // Save AI response
+    // Saved only once there is a real answer, so a failed send leaves no orphan question behind.
+    const [userMessage] = await db
+      .insert(chatMessages)
+      .values({ conversationId, userId, role: 'user', content })
+      .returning()
     const [assistantMessage] = await db
       .insert(chatMessages)
-      .values({
-        conversationId,
-        userId,
-        role: 'assistant',
-        content: aiResponseText,
-      })
+      .values({ conversationId, userId, role: 'assistant', content: aiResponseText })
       .returning()
 
     // Update conversation timestamp
@@ -299,86 +260,3 @@ async function addMessage(request: NextRequest) {
 
 export const GET = withApiTelemetry(getMessages, { name: 'chat.messages.get' })
 export const POST = withApiTelemetry(addMessage, { name: 'chat.messages.post' })
-
-// Fallback response when OpenAI is not available
-function getFallbackResponse(userMessage: string): string {
-  const lower = userMessage.toLowerCase()
-
-  // Exercise form responses
-  if (lower.includes('form') || lower.includes('technique')) {
-    if (lower.includes('squat')) {
-      return `Great question about squats! Here are key form points:
-      
- **Feet**: Shoulder-width apart, toes slightly out
- **Depth**: Aim for parallel or below
- **Back**: Neutral spine, chest up
- **Weight**: On heels and midfoot
-
-Start light and master the form. Would you like tips for a specific issue?`
-    }
-
-    if (lower.includes('bench')) {
-      return `Bench press form is crucial! Key points:
-
- **Setup**: Flat back, shoulder blades retracted
- **Grip**: Slightly wider than shoulders
- **Path**: Lower to mid-chest, elbows ~45°
- **Drive**: Explosive press up
-
-Focus on controlled reps over heavy weight. What aspect needs work?`
-    }
-
-    return `I can help with proper form! Common exercises I cover:
-
-- Squat variations
-- Bench press and pressing
-- Deadlifts and hinges
-- Row variations
-- Overhead pressing
-
-What specific exercise would you like form tips for?`
-  }
-
-  // Injury and safety
-  if (lower.includes('hurt') || lower.includes('pain') || lower.includes('injury')) {
-    return ` **Safety First!**
-
-**Stop if you experience**:
-- Sharp, shooting pain
-- Joint popping with pain
-- Pain that worsens during movement
-
-**Normal sensations**:
-- Muscle burn/fatigue 
-- Delayed soreness (24-48h later) 
-
-For persistent pain, please consult a healthcare professional. I can suggest alternative exercises if you describe where and when the pain occurs.`
-  }
-
-  // Progressive overload
-  if (lower.includes('progress') || lower.includes('stronger') || lower.includes('weight')) {
-    return `Progressive overload strategies:
-
-1. **Add Weight**: 2-5% when you hit target reps
-2. **Add Reps**: Increase by 1-2 reps per set
-3. **Add Sets**: Extra volume for the exercise
-4. **Improve Form**: Better range and control
-5. **Decrease Rest**: Shorter rest between sets
-
-Progress takes time - be patient and consistent! What lift are you working on?`
-  }
-
-  // Default
-  return `I'm here to help with your fitness journey! 
-
- **I can assist with**:
-- Exercise form and technique
-- Progressive overload strategies
-- Injury prevention
-- Alternative exercises
-- Training principles
-
-*Note: AI features are enhanced with OpenAI. Currently using basic assistance.*
-
-What would you like to know?`
-}
