@@ -68,6 +68,24 @@ export function careAdviceFor(redFlags: string[], maxPain: number): string | nul
 
 const DIFFICULTY: Record<string, number> = { easy: 3, moderate: 5, medium: 5, hard: 8 }
 
+/**
+ * What the pain check-ins say: warning signs from the last week, and the strongest pain per joint
+ * from the last three days. Shared by the recovery status and Today, so both give the same advice.
+ */
+export function readPainCheckins(pain: RecoveryInput['pain'], now: Date) {
+  const redFlags = Array.from(new Set(pain.filter((p) => p.recordedAt.getTime() >= now.getTime() - 7 * DAY).flatMap((p) => p.redFlags)))
+  const painByJoint = new Map<string, number>()
+  for (const p of pain) {
+    if (p.recordedAt.getTime() < now.getTime() - 3 * DAY) continue
+    for (const [joint, level] of Object.entries(p.joints)) {
+      const n = Number(level)
+      if (n > 0) painByJoint.set(joint, Math.max(painByJoint.get(joint) ?? 0, n))
+    }
+  }
+  const maxPain = Math.max(0, ...painByJoint.values())
+  return { redFlags, painByJoint, maxPain, careAdvice: careAdviceFor(redFlags, maxPain) }
+}
+
 export function assessRecovery(input: RecoveryInput): RecoveryResult {
   const { now } = input
   const weekAgo = now.getTime() - 7 * DAY
@@ -88,16 +106,8 @@ export function assessRecovery(input: RecoveryInput): RecoveryResult {
   const recommendations: string[] = []
 
   // Pain and warning signs first.
-  const redFlags = Array.from(new Set(input.pain.flatMap((p) => p.redFlags)))
+  const { redFlags, painByJoint, maxPain } = readPainCheckins(input.pain, now)
   const recentPain = input.pain.filter((p) => p.recordedAt.getTime() >= now.getTime() - 3 * DAY)
-  const painByJoint = new Map<string, number>()
-  for (const p of recentPain) {
-    for (const [joint, level] of Object.entries(p.joints)) {
-      const n = Number(level)
-      if (n > 0) painByJoint.set(joint, Math.max(painByJoint.get(joint) ?? 0, n))
-    }
-  }
-  const maxPain = Math.max(0, ...painByJoint.values())
   const painText = Array.from(painByJoint.entries())
     .sort((a, b) => b[1] - a[1])
     .map(([j, n]) => `${words(j)} ${n}/10`)

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { csrfFetch } from '@/lib/csrf-client'
+import { useIsClient } from '@/components/ui/LocalTime'
 
 type WeeklyCheckinRow = {
   id: string
@@ -44,7 +45,10 @@ export default function WeeklyCheckinCard() {
   const [history, setHistory] = useState<WeeklyCheckinRow[]>([])
   const [loadingHistory, setLoadingHistory] = useState(true)
 
+  // The week and its dates are the person's own, so they wait for the browser (see LocalTime).
+  const isClient = useIsClient()
   const weekLabel = useMemo(() => {
+    if (!isClient) return ''
     const d = new Date()
     // Display current week range (Mon-Sun)
     const day = d.getDay() // local
@@ -55,7 +59,7 @@ export default function WeeklyCheckinCard() {
     const sun = new Date(mon)
     sun.setDate(mon.getDate() + 6)
     return `${mon.toLocaleDateString()} – ${sun.toLocaleDateString()}`
-  }, [])
+  }, [isClient])
 
   const loadHistory = async () => {
     setLoadingHistory(true)
@@ -137,7 +141,7 @@ export default function WeeklyCheckinCard() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>
           <h2 className="text-xl font-bold text-fg">Weekly Check-in</h2>
-          <p className="text-sm text-muted">Week of {weekLabel}</p>
+          <p className="text-sm text-muted">{isClient ? `Week of ${weekLabel}` : 'This week'}</p>
         </div>
         <button
           onClick={submit}

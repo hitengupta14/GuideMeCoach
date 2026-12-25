@@ -1,8 +1,9 @@
 import 'server-only'
 
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, gte, sql } from 'drizzle-orm'
 import { db } from '@/db'
-import { workoutPlans, workoutSessions } from '@/db/schema'
+import { painEntries, workoutPlans, workoutSessions } from '@/db/schema'
+import { readPainCheckins } from '@/lib/recovery/assess'
 import type { WeeklyPlan, WorkoutDay } from '@/lib/planner/types'
 import { getOpenWorkout, isCompletedSession } from '@/lib/workout-sessions'
 
@@ -59,9 +60,23 @@ function flattenDays(plan: WeeklyPlan): Array<{ weekNumber: number; day: Workout
  * What Today shows: an open workout, and the next day of the active plan. The body of GET /api/today,
  * and what the Today page renders with (PERF-04).
  */
+/**
+ * Advice to get checked or rest, from the last week's pain check-ins: a warning sign, or strong
+ * pain. Shown above the plan, so Today never suggests training past it without a word.
+ */
+async function careAdviceFor(userId: string): Promise<string | null> {
+  const now = new Date()
+  const pain = await db
+    .select({ recordedAt: painEntries.recordedAt, joints: painEntries.joints, redFlags: painEntries.redFlags })
+    .from(painEntries)
+    .where(and(eq(painEntries.userId, userId), gte(painEntries.recordedAt, new Date(now.getTime() - 7 * 86_400_000))))
+  return readPainCheckins(pain, now).careAdvice
+}
+
 export async function todayFor(userId: string) {
   // A workout opened and not yet finished or discarded, shown first on Today.
   const openWorkout = await getOpenWorkout(userId)
+  const careAdvice = await careAdviceFor(userId)
 
   const activePlan = await db.query.workoutPlans.findFirst({
     where: and(eq(workoutPlans.userId, userId), eq(workoutPlans.isActive, true)),
@@ -71,6 +86,7 @@ export async function todayFor(userId: string) {
     return {
       hasActivePlan: false,
       openWorkout,
+      careAdvice,
     }
   }
 
@@ -88,6 +104,7 @@ export async function todayFor(userId: string) {
       },
       error: 'Active plan is missing structured workout days',
       openWorkout,
+      careAdvice,
     }
   }
 
@@ -119,5 +136,6 @@ export async function todayFor(userId: string) {
       completedSessionsForPlan: completedCount,
     },
     openWorkout,
+    careAdvice,
   }
 }

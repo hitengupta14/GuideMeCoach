@@ -7,6 +7,9 @@ import Link from 'next/link'
 import { useAPIError } from '@/hooks/useAPIError'
 import { apiWrapper } from '@/lib/api-wrapper'
 import { useConfirm } from '@/components/ui'
+import { useQuery } from '@tanstack/react-query'
+import { useSession } from '@/hooks/useSession'
+import { hasHealthReport } from '@/lib/planner/safety'
 
 interface Exercise {
   id: string
@@ -51,6 +54,39 @@ export default function CustomPlannerComponent() {
   const [showExerciseModal, setShowExerciseModal] = useState(false)
   const [currentDay, setCurrentDay] = useState<{ weekIdx: number; dayIdx: number } | null>(null)
   const router = useRouter()
+  const { user } = useSession({ required: false })
+
+  // The same rule the AI planner applies (src/lib/planner/safety.ts): with a condition, injury or
+  // pain reported, no starting plan is suggested, because no exercise has been reviewed by a
+  // health professional for those conditions. Picking exercises by hand stays open.
+  const medical = useQuery({
+    queryKey: ['medical-history', user?.id],
+    enabled: Boolean(user?.id),
+    queryFn: async () => {
+      const res = await fetch(`/api/users/${user!.id}/medical-history`, { credentials: 'include' })
+      if (!res.ok) throw new Error('Medical history unavailable')
+      return res.json() as Promise<{
+        medicalConditions?: string[]
+        affectedJoints?: string[]
+        excludeHighImpactActivities?: boolean
+        excludeHeavyLifting?: boolean
+        excludeOverheadMovements?: boolean
+      }>
+    },
+  })
+  // Until the answers are known, or if they cannot be read, err on the side of not suggesting.
+  const templateRestricted =
+    !medical.data ||
+    hasHealthReport({
+      conditions: [medical.data.medicalConditions ?? [], user?.medicalConditions ?? []],
+      affectedJoints: medical.data.affectedJoints,
+      painAreas: user?.painAreas,
+      exclusions: [
+        medical.data.excludeHighImpactActivities,
+        medical.data.excludeHeavyLifting,
+        medical.data.excludeOverheadMovements,
+      ],
+    })
 
   const fetchExercises = useCallback(async () => {
     const { data, error } = await apiWrapper.get<{ exercises: Exercise[] }>('/api/exercises?limit=1000')
@@ -83,7 +119,7 @@ export default function CustomPlannerComponent() {
   }, [fetchExercises])
 
   const generateTemplate = async () => {
-    if (availableExercises.length === 0) return
+    if (availableExercises.length === 0 || templateRestricted) return
 
     const hasAnySelected = weeks.some((w) => w.days.some((d) => d.exercises.length > 0))
     if (hasAnySelected) {
@@ -489,8 +525,9 @@ export default function CustomPlannerComponent() {
           <h2 className="text-2xl font-bold text-fg mb-6">Plan Details</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-              <label className="block text-sm font-semibold text-fg mb-2">Plan Name</label>
+              <label htmlFor="custom-plan-name" className="block text-sm font-semibold text-fg mb-2">Plan Name</label>
               <input
+                id="custom-plan-name"
                 type="text"
                 value={planName}
                 onChange={e => setPlanName(e.target.value)}
@@ -500,8 +537,9 @@ export default function CustomPlannerComponent() {
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-fg mb-2">Duration (Weeks)</label>
+              <label htmlFor="custom-plan-weeks" className="block text-sm font-semibold text-fg mb-2">Duration (Weeks)</label>
               <input
+                id="custom-plan-weeks"
                 type="number"
                 min="1"
                 max="12"
@@ -532,10 +570,27 @@ export default function CustomPlannerComponent() {
             Generate a solid starting plan with sensible sets/reps/rest, then tweak as needed.
           </p>
 
+          {templateRestricted ? (
+            <div role="note" className="rounded-lg border border-action-fill/40 bg-action-fill/10 px-4 py-3 text-sm text-fg">
+              {medical.isError ? (
+                'Your health answers could not be read, so no starting plan is suggested. Reload the page to try again, or add exercises below.'
+              ) : !medical.data ? (
+                'Checking your health answers…'
+              ) : (
+                <>
+                  You told us about a health condition, injury or pain, so we don&rsquo;t suggest a starting plan:
+                  our exercises have not been checked by a health professional for those conditions. Please ask a
+                  doctor or physiotherapist which exercises suit you, then add them below.
+                </>
+              )}
+            </div>
+          ) : (
+          <>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label className="block text-sm font-semibold text-fg mb-2">Template</label>
+              <label htmlFor="template-preset" className="block text-sm font-semibold text-fg mb-2">Template</label>
               <select
+                id="template-preset"
                 value={templatePreset}
                 onChange={(e) => setTemplatePreset(e.target.value as any)}
                 className="w-full px-4 py-3 border-2 border-line rounded-lg"
@@ -547,8 +602,9 @@ export default function CustomPlannerComponent() {
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-fg mb-2">Goal</label>
+              <label htmlFor="template-goal" className="block text-sm font-semibold text-fg mb-2">Goal</label>
               <select
+                id="template-goal"
                 value={templateGoal}
                 onChange={(e) => setTemplateGoal(e.target.value as any)}
                 className="w-full px-4 py-3 border-2 border-line rounded-lg"
@@ -560,8 +616,9 @@ export default function CustomPlannerComponent() {
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-fg mb-2">Time Per Session</label>
+              <label htmlFor="template-time" className="block text-sm font-semibold text-fg mb-2">Time Per Session</label>
               <select
+                id="template-time"
                 value={templateTime}
                 onChange={(e) => setTemplateTime(Number(e.target.value) as any)}
                 className="w-full px-4 py-3 border-2 border-line rounded-lg"
@@ -584,6 +641,8 @@ export default function CustomPlannerComponent() {
               Progression tip: hit the top of the rep range for all working sets, then add weight next session.
             </div>
           </div>
+          </>
+          )}
         </div>
 
         {/* Weeks Builder */}

@@ -9,6 +9,7 @@ import { useSession } from '@/hooks/useSession'
 import { csrfFetch } from '@/lib/csrf-client'
 import type { OpenWorkout } from '@/lib/workout-sessions'
 import { Button, ButtonLink, EmptyState, ErrorState, Notice, PageHeader, Panel, Skeleton, useConfirm } from '@/components/ui'
+import { LocalTime } from '@/components/ui/LocalTime'
 
 type PlanExercise = {
   exerciseId: string
@@ -23,6 +24,8 @@ type PlanExercise = {
 type TodayResponse = {
   hasActivePlan: boolean
   openWorkout?: OpenWorkout | null
+  /** Get checked or rest: from a warning sign or strong pain logged this week. */
+  careAdvice?: string | null
   plan?: { id: string; name: string; description: string | null; durationWeeks: number | null }
   nextWorkout?: {
     weekNumber: number
@@ -41,9 +44,6 @@ function slugify(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, '-').replace(/[^\w-]/g, '')
 }
 
-function when(iso: string) {
-  return new Date(iso).toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit' })
-}
 
 /** Today: the one thing to do next, startable in a tap. */
 export default function TodayClient() {
@@ -107,6 +107,15 @@ export default function TodayClient() {
         </ErrorState>
       ) : (
         <>
+          {data.careAdvice && (
+            <Notice tone="caution" title="Check before you train">
+              {data.careAdvice}{' '}
+              <Link href="/recovery" className="font-semibold underline">
+                See recovery
+              </Link>
+            </Notice>
+          )}
+
           {data.openWorkout && <OpenWorkoutPanel workout={data.openWorkout} />}
 
           {!data.hasActivePlan ? (
@@ -229,7 +238,9 @@ function OpenWorkoutPanel({ workout }: { workout: OpenWorkout }) {
   return (
     <Panel title="You have an unfinished workout">
       <p className="text-fg">
-        {workout.dayName}, started {when(workout.startedAt)}.{' '}
+        {workout.dayName}, started{' '}
+        <LocalTime iso={workout.startedAt} options={{ weekday: 'long', hour: 'numeric', minute: '2-digit' }} fallback="earlier" />
+        .{' '}
         {workout.setsLogged > 0
           ? `${workout.setsLogged} ${workout.setsLogged === 1 ? 'set' : 'sets'} logged.`
           : 'No sets logged.'}

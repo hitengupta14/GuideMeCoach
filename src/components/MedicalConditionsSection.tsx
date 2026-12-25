@@ -93,9 +93,16 @@ export function MedicalConditionsSection({ userId, onSave }: MedicalConditionsSe
 
   const handleSave = async () => {
     setIsSaving(true)
+    // The exclusions are only shown with a condition. With none left, clear them too, or a hidden
+    // "exclude high-impact" would still count as a health report (planner, coach).
+    const toSave =
+      data.medicalConditions.length > 0
+        ? data
+        : { ...data, excludeHighImpactActivities: false, excludeHeavyLifting: false, excludeOverheadMovements: false }
     try {
-      await onSave(data)
-      setOriginalData(data)
+      await onSave(toSave)
+      setData(toSave)
+      setOriginalData(toSave)
       setIsEditing(false)
       toast.success('Medical history saved.')
     } catch (error) {
@@ -115,27 +122,31 @@ export function MedicalConditionsSection({ userId, onSave }: MedicalConditionsSe
 
   return (
     <div className="bg-surface rounded-xl shadow-md border border-line p-6 mb-8">
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-2xl font-bold text-fg flex items-center gap-2">
-          <HeartPulse className="w-6 h-6 text-action" aria-hidden="true" />
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <h2 className="text-xl sm:text-2xl font-bold text-fg flex items-center gap-2">
+          <HeartPulse className="w-6 h-6 shrink-0 text-action" aria-hidden="true" />
           Medical Conditions & Joint Health
         </h2>
-        <button
-          onClick={() => setIsEditing(!isEditing)}
-          className="px-4 py-2 bg-action-fill text-on-action rounded-lg hover:bg-action-fill/90 transition-colors font-semibold"
-        >
-          {isEditing ? 'Cancel' : 'Edit'}
-        </button>
+        {/* While editing, Save and Cancel sit under the form; Cancel there restores the old answers. */}
+        {!isEditing && (
+          <button
+            type="button"
+            onClick={() => setIsEditing(true)}
+            className="min-h-11 px-4 py-2 bg-action-fill text-on-action rounded-lg hover:bg-action-fill/90 transition-colors font-semibold"
+          >
+            Edit
+          </button>
+        )}
       </div>
 
       {isEditing ? (
         <div className="space-y-6">
           {/* Medical Conditions */}
           <div>
-            <label className="block text-sm font-semibold text-fg mb-3">
+            <p id="medical-conditions-label" className="block text-sm font-semibold text-fg mb-3">
               Select Any Conditions You Have (Optional)
-            </label>
-            <div className="grid md:grid-cols-2 gap-3">
+            </p>
+            <div role="group" aria-labelledby="medical-conditions-label" className="grid md:grid-cols-2 gap-3">
               {PROFILE_CONDITIONS.map(condition => (
                 <label key={condition.id} className="flex items-center gap-2 p-3 border-2 border-line rounded-lg hover:border-action-fill/40 cursor-pointer transition-colors">
                   <input
@@ -153,10 +164,11 @@ export function MedicalConditionsSection({ userId, onSave }: MedicalConditionsSe
           {/* Severity Level */}
           {hasMedicalConditions && (
             <div>
-              <label className="block text-sm font-semibold text-fg mb-2">
+              <label htmlFor="medical-severity" className="block text-sm font-semibold text-fg mb-2">
                 Severity of Condition
               </label>
               <select
+                id="medical-severity"
                 value={data.severity}
                 onChange={e => setData(prev => ({ ...prev, severity: e.target.value }))}
                 className="w-full border-2 border-line rounded-lg px-4 py-2"
@@ -173,10 +185,10 @@ export function MedicalConditionsSection({ userId, onSave }: MedicalConditionsSe
           {/* Movement Restrictions */}
           {hasMedicalConditions && (
             <div>
-              <label className="block text-sm font-semibold text-fg mb-3">
+              <p id="medical-exclusions-label" className="block text-sm font-semibold text-fg mb-3">
                 Exclude Movement Types
-              </label>
-              <div className="space-y-2">
+              </p>
+              <div role="group" aria-labelledby="medical-exclusions-label" className="space-y-2">
                 <label className="flex items-center gap-2 p-3 border-2 border-line rounded-lg hover:border-action-fill/40 cursor-pointer transition-colors">
                   <input
                     type="checkbox"
@@ -222,10 +234,11 @@ export function MedicalConditionsSection({ userId, onSave }: MedicalConditionsSe
           {/* Notes */}
           {hasMedicalConditions && (
             <div>
-              <label className="block text-sm font-semibold text-fg mb-2">
+              <label htmlFor="medical-notes" className="block text-sm font-semibold text-fg mb-2">
                 Additional Notes (Optional)
               </label>
               <textarea
+                id="medical-notes"
                 value={data.notes}
                 onChange={e => setData(prev => ({ ...prev, notes: e.target.value }))}
                 placeholder="Describe your condition, recovery status, or any other relevant details..."
