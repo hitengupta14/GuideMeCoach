@@ -175,7 +175,7 @@ OpenAI-compatible endpoint, so no second SDK is needed. Set in Vercel (server on
 | Variable | Meaning |
 | --- | --- |
 | `GEMINI_API_KEY` | Google AI Studio key. Optional if `OPENAI_API_KEY` is set. |
-| `GEMINI_MODEL` | Default `gemini-2.5-flash`. Check what the key can use with the script below. |
+| `GEMINI_MODEL` | Default `gemini-3.5-flash` (gemini-2.5-flash no longer answers). Check what the key can use with the script below. |
 | `GEMINI_REASONING_EFFORT` | `low` by default (`none`, `low`, `medium`, `high`, `default`). |
 | `AI_PROVIDER` | `openai` or `gemini`: asked first. Default: OpenAI when its key is set. |
 | `AI_FALLBACK` | `off` stops the other provider answering when the first fails. |

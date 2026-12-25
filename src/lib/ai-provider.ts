@@ -16,7 +16,7 @@ import { logger } from './logger'
  *
  * Settings (server environment):
  *   OPENAI_API_KEY, OPENAI_MODEL (default gpt-4o-mini), OPENAI_BASE_URL (optional)
- *   GEMINI_API_KEY, GEMINI_MODEL (default gemini-2.5-flash), GEMINI_BASE_URL (optional)
+ *   GEMINI_API_KEY, GEMINI_MODEL (default gemini-3.5-flash), GEMINI_BASE_URL (optional)
  *   GEMINI_REASONING_EFFORT   how much Gemini thinks before answering: none, low (default),
  *                             medium, high, or "default" to leave it to the model
  *   AI_PROVIDER               openai or gemini: which to ask first. Default: OpenAI if its key
@@ -30,7 +30,7 @@ export type AIProviderName = 'openai' | 'gemini'
 
 const DEFAULT_MODEL: Record<AIProviderName, string> = {
   openai: 'gpt-4o-mini',
-  gemini: 'gemini-2.5-flash',
+  gemini: 'gemini-3.5-flash',
 }
 const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/'
 
@@ -82,7 +82,7 @@ export function isAIConfigured(): boolean {
   return providerOrder().length > 0
 }
 
-/** The model asked first, for usage logs and cache keys ("gemini-2.5-flash", "gpt-4o-mini"). */
+/** The model asked first, for usage logs and cache keys ("gemini-3.5-flash", "gpt-4o-mini"). */
 export function getAIModel(): string {
   const first = providerOrder()[0]
   return first ? first.model : DEFAULT_MODEL.openai
