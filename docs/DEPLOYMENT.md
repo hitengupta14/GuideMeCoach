@@ -151,6 +151,22 @@ Scripts:
 - `npm run check:load -- <server URL> [visitors] [seconds]` adds test people to the database in `DATABASE_URL`, which must be on this machine, then runs signed-in visitors against the server for a fixed time. Run it against a local production build; the numbers are for comparing releases, not a production capacity figure.
 - `npm run check:large-account` times the main APIs for a large account on a local copy.
 
+## QA pass, December 2026 (no migration)
+
+- **Server region.** `vercel.json` now pins the functions to `bom1` (Mumbai), next to the database
+  (Supabase, ap-south-1). Before this the functions ran in `iad1` (Washington, US): every query
+  crossed the world twice and warm pages took 1–3 s. After deploying, check that a response's
+  `x-vercel-id` header reads `bom1::bom1::…` instead of `bom1::iad1::…`. If the Vercel project
+  has a region set in its settings, `vercel.json` takes precedence.
+- **Rate-limit keys.** The AI and chat limiters now keep separate counters (`ai:<user>` and
+  `chat:<user>`). Old rows keyed by the bare user id stop being read and expire on their own.
+- **Admins.** An admin account has every Premium feature without a pass, with a ceiling of 1,000
+  uses a month per AI feature. Nothing is stored for this; it follows `users.is_admin`.
+- **Joint safety.** Which joints an exercise loads heavily is worked out in code
+  (`src/lib/exercise-joints.ts`) from movement patterns, primary muscles and names; rows in
+  `joint_involvement` with level `high` are added on top. Swap options with no hand-picked
+  alternatives are worked out from the same movement pattern and primary muscles.
+
 ## Account deletion
 
 Deleting an account (by the person on the website or phone, or by an admin) removes workouts, plans, pain, soreness, measurements, medical history, chat, AI usage, favourites, achievements, wearable data, videos, push tokens and sessions, and anonymises the user row. These are kept:

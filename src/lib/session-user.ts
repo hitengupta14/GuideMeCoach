@@ -41,10 +41,13 @@ type Row = Awaited<ReturnType<typeof selectSessionUser>>[number]
 export type SessionUserRecord = Row & { isPremium: boolean; subscriptionEndsAt: Date | null }
 
 /** The account row for a session, or 'missing' / 'inactive' when it must not be signed in. */
-export async function loadSessionUser(userId: string): Promise<SessionUserRecord | 'missing' | 'inactive'> {
+export async function loadSessionUser(
+  userId: string,
+  known?: ReturnType<typeof getPremiumStatus>,
+): Promise<SessionUserRecord | 'missing' | 'inactive'> {
   const [[user], premium] = await Promise.all([
     selectSessionUser(userId),
-    getPremiumStatus(userId),
+    known ?? getPremiumStatus(userId),
   ])
   if (!user) return 'missing'
   if (user.status && user.status !== 'active') return 'inactive'
@@ -83,7 +86,12 @@ export async function initialQueries(): Promise<InitialQuery[]> {
     }
     const userId = await sessionUserId()
     if (!userId) return []
-    const [user, access] = await Promise.all([loadSessionUser(userId), getPremiumAccessInfo(userId)])
+    // Premium status is read once and shared by both entries, in parallel with the account.
+    const premium = getPremiumStatus(userId)
+    const [user, access] = await Promise.all([
+      loadSessionUser(userId, premium),
+      premium.then((known) => getPremiumAccessInfo(userId, known)),
+    ])
     if (typeof user === 'string') return []
     return JSON.parse(JSON.stringify([[['session'], user], [['subscription-status', 'cookie'], access]]))
   } catch {

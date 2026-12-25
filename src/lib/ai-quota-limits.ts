@@ -16,4 +16,17 @@ export const AI_FEATURE_LIMITS = {
     insights: 4, // 4 AI insights per month (weekly)
     edits: 3, // 3 AI plan edits per month
   },
+  // Admins run the service and need every feature without a pass. They keep a ceiling, so a
+  // runaway loop on an admin account still cannot spend without bound.
+  admin: {
+    planner: 1000,
+    chat: 1000,
+    insights: 1000,
+    edits: 1000,
+  },
 } as const
+
+/** The day a monthly AI limit resets, written out ("1 January 2027") so it reads the same everywhere. */
+export function resetDateLabel(resetAt: Date | string): string {
+  return new Date(resetAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })
+}

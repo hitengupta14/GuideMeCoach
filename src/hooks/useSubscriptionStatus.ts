@@ -11,6 +11,8 @@ import { useCallback } from 'react';
 export interface SubscriptionStatusData {
   hasAccess: boolean;
   isPremium: boolean;
+  /** An admin account: every feature is open without a pass. */
+  isAdmin?: boolean;
   planType: 'premium' | 'premium-yearly' | 'none';
   subscriptionEndsAt: string | null;
   daysRemaining: number;

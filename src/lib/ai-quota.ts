@@ -1,5 +1,5 @@
 import { db } from '@/db'
-import { aiUsageQuotas, aiUsageLogs } from '@/db/schema'
+import { aiUsageQuotas, aiUsageLogs, users } from '@/db/schema'
 import { eq, and, lt, lte, sql } from 'drizzle-orm'
 import { AI_FEATURE_LIMITS } from './ai-quota-limits'
 
@@ -7,8 +7,18 @@ export { AI_FEATURE_LIMITS }
 
 export type AIFeature = 'planner' | 'chat' | 'insights' | 'edits'
 
-function limitFor(feature: AIFeature, isPremium: boolean): number {
-  return (isPremium ? AI_FEATURE_LIMITS.paid : AI_FEATURE_LIMITS.free)[feature]
+function limitFor(feature: AIFeature, isPremium: boolean, isAdmin = false): number {
+  return (isAdmin ? AI_FEATURE_LIMITS.admin : isPremium ? AI_FEATURE_LIMITS.paid : AI_FEATURE_LIMITS.free)[feature]
+}
+
+async function isAdminAccount(userId: string): Promise<boolean> {
+  const [row] = await db.select({ isAdmin: users.isAdmin }).from(users).where(eq(users.id, userId)).limit(1)
+  return Boolean(row?.isAdmin)
+}
+
+/** The monthly limit for this person now: their plan's, or the admin ceiling. */
+async function currentLimit(userId: string, feature: AIFeature, isPremium: boolean): Promise<number> {
+  return limitFor(feature, isPremium, await isAdminAccount(userId))
 }
 
 /**
@@ -22,13 +32,14 @@ export async function getOrCreateQuota(
   feature: AIFeature,
   isPremium: boolean
 ) {
-  const row = await loadQuotaRow(userId, feature, isPremium)
-  return { ...row, monthlyLimit: limitFor(feature, isPremium) }
+  const limit = await currentLimit(userId, feature, isPremium)
+  const row = await loadQuotaRow(userId, feature, limit)
+  return { ...row, monthlyLimit: limit }
 }
 
 // The quota tables are created by migrations. If they are missing, AI calls fail (fail closed)
 // instead of becoming unlimited (AI-12).
-async function loadQuotaRow(userId: string, feature: AIFeature, isPremium: boolean) {
+async function loadQuotaRow(userId: string, feature: AIFeature, limit: number) {
   const now = new Date()
   const resetDate = new Date(now.getFullYear(), now.getMonth() + 1, 1) // First day of next month
 
@@ -42,7 +53,7 @@ async function loadQuotaRow(userId: string, feature: AIFeature, isPremium: boole
     // that already counted against the new period is not wiped out.
     const [updated] = await db
       .update(aiUsageQuotas)
-      .set({ usedCount: 0, monthlyLimit: limitFor(feature, isPremium), resetAt: resetDate, updatedAt: now })
+      .set({ usedCount: 0, monthlyLimit: limit, resetAt: resetDate, updatedAt: now })
       .where(and(eq(aiUsageQuotas.id, existing.id), lte(aiUsageQuotas.resetAt, now)))
       .returning()
     if (updated) return updated
@@ -52,7 +63,7 @@ async function loadQuotaRow(userId: string, feature: AIFeature, isPremium: boole
 
   const [newQuota] = await db
     .insert(aiUsageQuotas)
-    .values({ userId, feature, usedCount: 0, monthlyLimit: limitFor(feature, isPremium), resetAt: resetDate })
+    .values({ userId, feature, usedCount: 0, monthlyLimit: limit, resetAt: resetDate })
     .onConflictDoNothing()
     .returning()
   if (newQuota) return newQuota
@@ -101,8 +112,8 @@ export async function reserveQuota(
   feature: AIFeature,
   isPremium: boolean
 ): Promise<{ allowed: true; quota: QuotaStatus } | { allowed: false; quota: QuotaStatus }> {
-  const row = await loadQuotaRow(userId, feature, isPremium)
-  const limit = limitFor(feature, isPremium)
+  const limit = await currentLimit(userId, feature, isPremium)
+  const row = await loadQuotaRow(userId, feature, limit)
   const [updated] = await db
     .update(aiUsageQuotas)
     .set({ usedCount: sql`${aiUsageQuotas.usedCount} + 1`, monthlyLimit: limit, updatedAt: new Date() })

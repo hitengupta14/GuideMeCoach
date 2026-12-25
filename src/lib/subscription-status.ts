@@ -6,7 +6,7 @@
 import { db } from '@/db';
 import { users } from '@/db/schema';
 import { eq } from 'drizzle-orm';
-import { getPremiumStatus } from '@/lib/entitlements';
+import { ADMIN_ACCESS_SOURCE, getPremiumStatus } from '@/lib/entitlements';
 
 export type SubscriptionStatus = 'active' | 'expired' | 'none';
 export type PlanType = 'premium' | 'premium-yearly' | 'none';
@@ -23,12 +23,17 @@ export interface UserSubscriptionStatus {
   cancelAtPeriodEnd: boolean;
   cancelledAt: Date | null;
   willRenew: boolean;
+  /** An admin account: every feature is open without a pass. */
+  isAdmin: boolean;
 }
 
 /**
  * Get user's current subscription status
  */
-export async function getUserSubscriptionStatus(userId: string): Promise<UserSubscriptionStatus> {
+export async function getUserSubscriptionStatus(
+  userId: string,
+  known?: Awaited<ReturnType<typeof getPremiumStatus>>,
+): Promise<UserSubscriptionStatus> {
   const now = new Date();
   const [user] = await db
     .select({
@@ -53,10 +58,11 @@ export async function getUserSubscriptionStatus(userId: string): Promise<UserSub
       cancelAtPeriodEnd: false,
       cancelledAt: null,
       willRenew: false,
+      isAdmin: false,
     };
   }
 
-  const premium = await getPremiumStatus(userId);
+  const premium = known ?? (await getPremiumStatus(userId));
   const subscriptionEndsAt = premium.subscriptionEndsAt;
 
   // Determine if subscription is active
@@ -64,7 +70,9 @@ export async function getUserSubscriptionStatus(userId: string): Promise<UserSub
   let daysRemaining = 0;
   let isExpired = false;
 
-  if (premium.isPremium && subscriptionEndsAt) {
+  if (premium.source === ADMIN_ACCESS_SOURCE) {
+    status = 'active';
+  } else if (premium.isPremium && subscriptionEndsAt) {
     const timeRemaining = subscriptionEndsAt.getTime() - now.getTime();
     daysRemaining = Math.ceil(timeRemaining / (1000 * 60 * 60 * 24));
 
@@ -96,6 +104,7 @@ export async function getUserSubscriptionStatus(userId: string): Promise<UserSub
     cancelAtPeriodEnd,
     cancelledAt,
     willRenew,
+    isAdmin: premium.source === ADMIN_ACCESS_SOURCE,
   };
 }
 
@@ -110,8 +119,9 @@ export async function canAccessPremiumFeature(userId: string): Promise<boolean> 
 /**
  * Get premium feature access info for frontend
  */
-export async function getPremiumAccessInfo(userId: string) {
-  const status = await getUserSubscriptionStatus(userId);
+/** `known` is a getPremiumStatus result the caller already has, to save a query. */
+export async function getPremiumAccessInfo(userId: string, known?: Awaited<ReturnType<typeof getPremiumStatus>>) {
+  const status = await getUserSubscriptionStatus(userId, known);
 
   return {
     hasAccess: status.isPremium && status.status === 'active',
@@ -126,10 +136,12 @@ export async function getPremiumAccessInfo(userId: string) {
     cancelAtPeriodEnd: status.cancelAtPeriodEnd,
     cancelledAt: status.cancelledAt?.toISOString() ?? null,
     willRenew: status.willRenew,
+    isAdmin: status.isAdmin,
   };
 }
 
 function getStatusMessage(status: UserSubscriptionStatus): string {
+  if (status.status === 'active' && status.isAdmin) return 'Admin account: every feature is included, no pass needed.'
   if (status.status === 'active' && status.subscriptionEndsAt) {
     const until = status.subscriptionEndsAt.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })
     return `Premium until ${until}. It does not renew.`

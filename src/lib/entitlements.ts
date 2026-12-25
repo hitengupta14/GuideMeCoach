@@ -7,6 +7,9 @@ import { and, eq, gt, isNull, lte, or, sql } from 'drizzle-orm'
 export type PremiumPlanType = 'premium' | 'premium-yearly'
 export type EntitlementFeature = 'premium' | (string & {})
 
+/** The source getPremiumStatus reports for an admin account, which needs no pass. */
+export const ADMIN_ACCESS_SOURCE = 'admin'
+
 export const ENTITLEMENT_FEATURES = {
   premium: 'premium',
 } as const
@@ -239,26 +242,37 @@ export async function getPremiumStatus(userId: string): Promise<{
 }> {
   const now = new Date()
 
+  // One round trip: the account (admin flag and legacy columns) with its Premium entitlement.
+  let account: { isAdmin: boolean | null; isPremium: boolean | null; subscriptionEndsAt: Date | null; createdAt: Date | null } | null = null
   let row: any = null
   if (entitlementsTableAvailable !== false) {
     try {
-      const res = await db
-        .select()
-        .from(entitlements)
-        .where(
-          and(eq(entitlements.userId, userId), eq(entitlements.feature, ENTITLEMENT_FEATURES.premium))
-        )
+      const [res] = await db
+        .select({ account: { isAdmin: users.isAdmin, isPremium: users.isPremium, subscriptionEndsAt: users.subscriptionEndsAt, createdAt: users.createdAt }, entitlement: entitlements })
+        .from(users)
+        .leftJoin(entitlements, and(eq(entitlements.userId, users.id), eq(entitlements.feature, ENTITLEMENT_FEATURES.premium)))
+        .where(eq(users.id, userId))
         .limit(1)
-      row = res[0] ?? null
+      account = res?.account ?? null
+      row = res?.entitlement ?? null
       entitlementsTableAvailable = true
     } catch (error) {
-      if (isMissingEntitlementsTableError(error)) {
-        entitlementsTableAvailable = false
-        row = null
-      } else {
-        throw error
-      }
+      if (!isMissingEntitlementsTableError(error)) throw error
+      entitlementsTableAvailable = false
     }
+  }
+  if (entitlementsTableAvailable === false) {
+    const [res] = await db
+      .select({ isAdmin: users.isAdmin, isPremium: users.isPremium, subscriptionEndsAt: users.subscriptionEndsAt, createdAt: users.createdAt })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1)
+    account = res ?? null
+  }
+
+  // Admins run the service, so every feature is open to them without a pass.
+  if (account?.isAdmin) {
+    return { isPremium: true, subscriptionEndsAt: null, planType: 'premium', source: ADMIN_ACCESS_SOURCE }
   }
 
   if (row) {
@@ -276,15 +290,7 @@ export async function getPremiumStatus(userId: string): Promise<{
   }
 
   // Legacy fallback: derive from users.isPremium + subscriptionEndsAt, and lazily backfill.
-  const [legacy] = await db
-    .select({
-      isPremium: users.isPremium,
-      subscriptionEndsAt: users.subscriptionEndsAt,
-      createdAt: users.createdAt,
-    })
-    .from(users)
-    .where(eq(users.id, userId))
-    .limit(1)
+  const legacy = account
 
   if (!legacy) {
     return { isPremium: false, subscriptionEndsAt: null, planType: 'none', source: null }

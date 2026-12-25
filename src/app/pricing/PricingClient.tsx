@@ -76,7 +76,7 @@ function PricingContent() {
   return (
     <div className="mx-auto max-w-content space-y-10 px-4 py-10">
       <header className="max-w-reading">
-        <h1 className="font-display text-display text-fg">{isPremium ? 'Your Premium' : 'Premium'}</h1>
+        <h1 className="font-display text-display text-fg">{isPremium && !subscriptionStatus?.isAdmin ? 'Your Premium' : 'Premium'}</h1>
         <p className="mt-3 text-lg text-muted">
           {isPremium
             ? subscriptionStatus?.message
@@ -84,7 +84,11 @@ function PricingContent() {
         </p>
       </header>
 
-      {isPremium && subscriptionStatus && (
+      {isPremium && subscriptionStatus?.isAdmin ? (
+        <Notice tone="success" title="Admin account">
+          <p>Every feature is open to you without a pass, and nothing is charged.</p>
+        </Notice>
+      ) : isPremium && subscriptionStatus && (
         <Notice tone="success" title={`${planLabel} is active`}>
           {subscriptionStatus.daysRemaining > 0 && (
             <p>
