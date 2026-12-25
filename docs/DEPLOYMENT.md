@@ -70,6 +70,20 @@ The landing page reads the exercise and muscle-group counts from the database wh
 
 The phone app's offline-sync fix (WRK-03) reaches people only in a new app release. It needs no server change: the server already accepted a client session id. Older app versions keep working; their queued workouts are given a UUID on the first upload after updating.
 
+## Stage 6 (migration 0009)
+
+`0009_stage6_timezones_reminders_badges` only adds things, and nothing existing is changed:
+
+- `users.timezone` (default `Asia/Kolkata`)
+- `notification_preferences.reminder_hour` (default 18) and `last_reminder_on`
+- `achievement_badges.slug`, with a unique constraint
+
+The Stage 6 code reads these columns, so apply 0009 (start-up does it) before or with the deploy. Take a fresh `npm run db:backup` first. The steps to undo it are in the comments at the top of the migration file.
+
+- Old badge rows keep working; the app adds its own rows by slug the first time someone opens Achievements. Earned old badges stay in `user_achievements`.
+- `vercel.json` moves the daily reminder job to `30 12 * * *` (18:00 in India). On a plan that allows hourly cron jobs, change it to `30 * * * *` so each person gets their reminder at their chosen hour. The job sends at most one reminder per person per day either way.
+- Reminders need `CRON_SECRET` set in Vercel. Without it, the job refuses every call.
+
 ## Account deletion
 
 Deleting an account (by the person, or by an admin) removes workouts, plans, pain, soreness, measurements, medical history, chat, AI usage, favourites, achievements, wearable data, videos, push tokens and sessions, and anonymises the user row. These are kept:

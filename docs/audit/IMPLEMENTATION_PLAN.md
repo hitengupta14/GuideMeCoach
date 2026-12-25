@@ -315,7 +315,7 @@ Not checked:
 
 Known gaps carried forward:
 
-- The recovery score still says "Excellent" right after pain is reported (AI-09, Stage 6).
+- The recovery score still says "Excellent" right after pain is reported (AI-09, Stage 6; fixed in Stage 6).
 - The phone app has no weekly check-in yet; it is on the web Recovery page only.
 - The red-flag check is word-based. It errs towards caution, so a message that only mentions swelling, for example, gets the care reply.
 
@@ -331,6 +331,53 @@ Known gaps carried forward:
 | WRK-06 | Some calculations are wrong | P2 | M |
 
 **Exit:** streaks and achievements come only from completed work, and match hand-checked examples.
+
+### Stage 6 status (25 December 2026, done; committed locally, not deployed)
+
+Done:
+
+- **AI-09 recovery.** The recovery status now puts pain and warning signs first:
+  - Warning signs in the last 7 days show no score, only advice to see a professional. Chest pain or dizziness points to 112.
+  - Recent pain of 7 or more caps the score at 30; pain of 4–6 caps it at 59.
+  - With no data, no score is shown.
+  - Only finished workouts count.
+  - Logging pain returns the care advice right away, on the web and in the phone app.
+- **WRK-05 time zones.**
+  - Each person has a time zone (default Asia/Kolkata). The web and phone apps send the device's zone.
+  - Days, weeks (starting Monday), streaks, the calendar, monthly windows and check-in weeks are all counted in that zone.
+  - Reminders go out at the person's chosen hour (Settings → Reminder time), at most once a day.
+- **WRK-06 one metrics module.** `src/lib/metrics/training.ts` holds the one definition of a training day, streaks (a streak survives until the end of the day after the last workout), weekly counts, volume and zone maths. Every analytics route uses it. Fixed along the way:
+  - The calendar dropped the last day of each month.
+  - Volume charts left out the current week.
+  - Progressive overload counted rep entries instead of reps.
+  - Two routes disagreed on what a streak is.
+- **WRK-04 achievements.**
+  - One rule set (`src/lib/achievements/rules.ts`) is shared by both routes and the page.
+  - Badges are awarded when a workout is finished or a check-in saved, once only. People with a history get theirs the next time they open the list.
+  - Badges that rewarded training through pain, or things the app never measured, were dropped, with the reasons in the file.
+
+Checked:
+
+- 157 of 157 tests, including hand-worked fixtures:
+  - India just after midnight, and New York across daylight saving.
+  - Streaks, week streaks, windows and volume.
+  - Each badge at, below and above its threshold.
+  - A first workout awarding one badge once, and backfill for a long-time user.
+  - Reminders sent once a day after the person's hour.
+  - The time zone route, and the calendar's last day of the month.
+- Web and phone type checks, lint (no errors) and a production build.
+- Browser runs against a scratch database of the Achievements, Settings and Recovery pages, light and dark, desktop and phone, with no accessibility findings.
+
+Not checked:
+
+- Push notifications reaching a real phone.
+- The phone app on a device.
+
+Known gaps:
+
+- The reminder job runs once a day, because Vercel Hobby allows only daily cron jobs. It runs at 12:30 UTC (18:00 in India), so a reminder arrives at the first run on or after the person's chosen hour. Exact hours need an hourly schedule (`30 * * * *`) on a paid plan; the code already supports it.
+- In the first week after deployment, a check-in week that used to start at UTC Monday now starts at local Monday. That week may get a second check-in row.
+- The phone app still has no weekly check-in.
 
 ## Stage 7: Admin and business
 
