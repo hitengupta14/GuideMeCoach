@@ -312,7 +312,8 @@ OUTPUT:
         { role: 'user', content: prompt },
       ],
       temperature: 0.7,
-      max_tokens: 1200,
+      // Room for every day: a 6-7 day week no longer gets cut off mid-answer (AI-10).
+      max_tokens: Math.min(2400, 500 + 280 * Math.max(1, input.daysPerWeek)),
       response_format: { type: 'json_object' },
     }, { timeout: PLAN_AI_TIMEOUT_MS })
 

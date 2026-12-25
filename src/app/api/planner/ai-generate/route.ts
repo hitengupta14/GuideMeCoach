@@ -15,6 +15,8 @@ import type { WeeklyPlan } from '@/lib/planner/types'
 import { filterByEquipment, filterByExperienceLevel, filterByGoal, filterByLocation, filterByMedicalConditions } from '@/lib/planner/filters'
 import { isPlanRestricted, normalizeConditions, PLAN_RESTRICTED_CODE, PLAN_RESTRICTED_MESSAGE } from '@/lib/planner/safety'
 import { sanitizePlanExercises } from '@/lib/planner/whitelist'
+import { rankShortlist } from '@/lib/planner/shortlist'
+import { progressWeeks } from '@/lib/planner/generator'
 
 function slugify(name: string): string {
   return name
@@ -317,6 +319,33 @@ async function findApprovedExerciseByName(
   return null
 }
 
+/** Weeks in an AI plan: what the model proposed, kept between 4 and 12. */
+function planWeeks(aiPlan: any): number {
+  const n = Math.round(Number(aiPlan?.durationWeeks))
+  return Number.isFinite(n) ? Math.min(12, Math.max(4, n)) : 4
+}
+
+/**
+ * The AI chooses one week; the weeks after it are computed in code (AI-10), the same way as the
+ * standard plan: more reps, then a set more, then heavier, with a lighter week at the end of long
+ * plans. The AI's own notes for each exercise are kept.
+ */
+function withProgression(week: WeeklyPlan, weeks: number): WeeklyPlan {
+  const baseDays = week.weeks[0]?.days ?? []
+  return {
+    weeks: progressWeeks(baseDays, weeks).map((w) => ({
+      ...w,
+      days: w.days.map((d, di) => ({
+        ...d,
+        exercises: d.exercises.map((ex, ei) => {
+          const own = baseDays[di]?.exercises[ei]?.notes
+          return own ? { ...ex, notes: `${own} ${ex.notes ?? ''}`.trim() } : ex
+        }),
+      })),
+    })),
+  }
+}
+
 async function buildWeeklyPlanFromAiPlan(
   aiPlan: any,
   options?: {
@@ -606,7 +635,7 @@ async function generatePlan(request: NextRequest) {
       logger.info('Using cached AI workout plan', { cacheKey, userId })
 
       try {
-        const planData = await buildWeeklyPlanFromAiPlan(cachedPlan)
+        const planData = withProgression(await buildWeeklyPlanFromAiPlan(cachedPlan), planWeeks(cachedPlan))
 
         // Save the cached plan to user's account
         const [savedPlan] = await db
@@ -615,7 +644,7 @@ async function generatePlan(request: NextRequest) {
             userId,
             name: cachedPlan.planName || `${goal} - ${daysPerWeek} days/week`,
             description: cachedPlan.description || `AI-generated ${goal} plan`,
-            durationWeeks: typeof cachedPlan.durationWeeks === 'number' ? cachedPlan.durationWeeks : 4,
+            durationWeeks: planWeeks(cachedPlan),
             planData: planData as any,
             isActive: false,
             updatedAt: new Date(),
@@ -759,14 +788,15 @@ async function generatePlan(request: NextRequest) {
     const mainPool = goalPool.length > 0 ? goalPool : pool
     const supportPool = pool.filter((e: any) => e.category !== 'strength')
 
-    const byName = (a: any, b: any) => String(a.name).localeCompare(String(b.name))
     const MAIN_LIMIT = 90
     const SUPPORT_LIMIT = 40
     const MAX_ALLOWED = 120
 
+    // Ranked by fit with every movement pattern represented, not the first names alphabetically (AI-10).
+    const rankOptions = { experienceLevel, equipment: availableEquipment as string[], seed: userId }
     const combined = [
-      ...[...mainPool].sort(byName).slice(0, MAIN_LIMIT),
-      ...[...supportPool].sort(byName).slice(0, SUPPORT_LIMIT),
+      ...rankShortlist(mainPool, { ...rankOptions, limit: MAIN_LIMIT }),
+      ...rankShortlist(supportPool, { ...rankOptions, limit: SUPPORT_LIMIT }),
     ]
 
     const allowed: any[] = []
@@ -926,7 +956,7 @@ async function generatePlan(request: NextRequest) {
               weakAreas: [],
               painAreas: [],
             },
-            1
+            4
           )
           const [savedPlan] = await db
             .insert(workoutPlans)
@@ -987,7 +1017,7 @@ async function generatePlan(request: NextRequest) {
 
     try {
       const rawPlanData = await buildWeeklyPlanFromAiPlan(aiPlan, { allowedById, allowedIds })
-      const planData = sanitizePlanExercises(rawPlanData, allowedIds)
+      const planData = withProgression(sanitizePlanExercises(rawPlanData, allowedIds), planWeeks(aiPlan))
 
       // Save plan to database
       // Note: Constraints are enforced in the AI prompt itself (see src/lib/ai.ts)
@@ -998,7 +1028,7 @@ async function generatePlan(request: NextRequest) {
           userId,
           name: aiPlan.planName || `${goal} - ${daysPerWeek} days/week`,
           description: aiPlan.description || `AI-generated ${goal} plan`,
-          durationWeeks: typeof aiPlan.durationWeeks === 'number' ? aiPlan.durationWeeks : 4, // Default 4 weeks
+          durationWeeks: planWeeks(aiPlan),
           planData: planData as any,
           isActive: false, // User needs to activate it
           updatedAt: new Date(),
