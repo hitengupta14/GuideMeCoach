@@ -276,6 +276,49 @@ Build one gateway for context, limits, validation, cost and failure. Create the 
 
 **Exit:** no safety violations in the test set; failures never cost a credit; every proposal gives its reason.
 
+### Stage 5 status (25 December 2026, done; committed locally, not deployed)
+
+Done:
+
+- **AI-05, AI-06, AI-12 failures.** A credit is taken atomically before each AI call and refunded if the call fails, times out, returns nothing, or returns output that fails its schema. Failures are logged as failures. Chat questions are saved only together with a real answer. A streamed answer that breaks part-way sends the screen an error event and costs nothing. Canned and stock answers ("Barbell Squat", fallback chat text) are gone. No path returns a plan cached for another person.
+- **AI-03 standard plan.** The rule-based generator now builds usable plans from the real library. It takes muscle regions in turn, allows at most 2 compound lifts and 3–6 exercises a day, caps sets by level, uses mobility drills only for posture, rehab and flexibility goals, and caps beginners at 4 days. It computes 12 weeks of progression with a deload at the end. `/api/planner/generate` uses it, and so does the AI planner when every AI attempt fails: the person gets their own clearly named standard plan at no cost.
+- **AI-07 check-in advice.** Adherence is measured against the active plan's own days a week, and only over time the plan has existed. Effort and energy count only where they were logged. Fewer than 2 finished workouts gives "not enough data". Pain always comes first: an easier week, plus when to see a doctor or physiotherapist, with no diagnosis. Each check-in stores a proposal with its reason and the exact set changes. The person applies it to their next week of workouts (once, row-locked) or keeps their plan. Adaptive recommendations now tell the model the plan's real training days.
+- **AI-11 coach.**
+  - A red-flag check runs before any model call in chat, streamed chat and form coaching:
+    - Emergency signs (chest pain, trouble breathing, fainting, stroke signs, loss of bladder control) point to 112 or an emergency department.
+    - Thoughts of self-harm point to Tele-MANAS (14416) and 112.
+    - Urgent signs (numbness, swelling, a pop, severe pain, dark urine, palpitations, head knocks) mean stop and see a doctor or physiotherapist.
+
+    These replies are fixed text, free, available without a subscription, and saved in the conversation.
+  - The coach receives a short record of the person: goal, setup, reported conditions and exclusions, pain areas and recent pain, active plan and next workout, recent workouts, and the latest check-in. The record holds only the first name, no contact details, and user text is flattened to one line per fact.
+  - There is now one versioned prompt (`COACH_PROMPT_VERSION`, in `src/lib/coach/prompt.ts`) with the safety rules. Chat, form coaching and exercise suggestions all use it.
+- **AI-10 AI plans.** The exercises offered to the AI are ranked by fit, with every movement pattern represented, instead of the first 90 names alphabetically. Saved AI plans hold 4–12 weeks: the AI picks the week, and code computes the progression. The output budget grows with the number of training days.
+
+Checked:
+
+- 132 of 132 tests. New:
+  - AI failure and quota races.
+  - The level × days × goal plan matrix on the real seed library.
+  - Check-in histories: zero, low, perfect and overreaching.
+  - Apply, dismiss and ownership of check-in suggestions.
+  - The coach evaluation set: 27 warning-sign messages, 20 ordinary questions including negations, prompt rules, record injection, and end-to-end routes with a stand-in model.
+  - Shortlist coverage and multi-week AI plans.
+- Web type check, lint on changed files, and production build.
+- Browser runs against a scratch database:
+  - Check-in suggestion, reload, apply, then Today shows the reduced sets.
+  - A warning-sign message in the coach chat with no AI key set up.
+
+Not checked:
+
+- Wording of live model answers. The evaluation set checks everything the app controls; a run against the real model needs the owner's approval and key.
+- The phone app on a device.
+
+Known gaps carried forward:
+
+- The recovery score still says "Excellent" right after pain is reported (AI-09, Stage 6).
+- The phone app has no weekly check-in yet; it is on the web Recovery page only.
+- The red-flag check is word-based. It errs towards caution, so a message that only mentions swelling, for example, gets the care reply.
+
 ## Stage 6: Analytics and engagement
 
 **Goal:** trustworthy progress and healthy motivation.
