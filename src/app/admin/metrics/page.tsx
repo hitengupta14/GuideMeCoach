@@ -70,10 +70,11 @@ export default async function MetricsPage(
       <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
         <form className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label htmlFor="metrics-day" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
               Day (UTC)
             </label>
             <input
+              id="metrics-day"
               type="date"
               name="day"
               defaultValue={day}
@@ -82,10 +83,11 @@ export default async function MetricsPage(
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label htmlFor="metrics-metric" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
               Metric
             </label>
             <select
+              id="metrics-metric"
               name="metric"
               defaultValue={metricFilter}
               className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
@@ -126,19 +128,19 @@ export default async function MetricsPage(
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
-          <h3 className="text-sm font-semibold text-gray-600 dark:text-gray-400">Rows</h3>
+          <h2 className="text-sm font-semibold text-gray-600 dark:text-gray-400">Rows</h2>
           <p className="text-3xl font-bold text-gray-900 dark:text-white mt-2">
             {dayStats?.rows || 0}
           </p>
         </div>
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
-          <h3 className="text-sm font-semibold text-gray-600 dark:text-gray-400">Total Count</h3>
+          <h2 className="text-sm font-semibold text-gray-600 dark:text-gray-400">Total Count</h2>
           <p className="text-3xl font-bold text-gray-900 dark:text-white mt-2">
             {dayStats?.total || 0}
           </p>
         </div>
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
-          <h3 className="text-sm font-semibold text-gray-600 dark:text-gray-400">Unique Metrics</h3>
+          <h2 className="text-sm font-semibold text-gray-600 dark:text-gray-400">Unique Metrics</h2>
           <p className="text-3xl font-bold text-gray-900 dark:text-white mt-2">
             {dayStats?.uniqueMetrics || 0}
           </p>
@@ -151,7 +153,7 @@ export default async function MetricsPage(
             Top Metrics ({day})
           </h2>
         </div>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Table 1, scrolls sideways">
           <table className="w-full">
             <thead className="bg-gray-50 dark:bg-gray-900/50 border-b border-gray-200 dark:border-gray-700">
               <tr>
@@ -193,7 +195,7 @@ export default async function MetricsPage(
             Keys are stored as <span className="font-mono">day|metric|tag1=v1,tag2=v2</span>.
           </p>
         </div>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Table 2, scrolls sideways">
           <table className="w-full">
             <thead className="bg-gray-50 dark:bg-gray-900/50 border-b border-gray-200 dark:border-gray-700">
               <tr>

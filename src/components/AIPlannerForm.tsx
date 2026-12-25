@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { Markdown } from '@/components/Markdown'
 import { useRouter } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
+import { useSession } from '@/hooks/useSession'
 import { csrfFetch } from '@/lib/csrf-client'
 import { AI_QUOTAS_KEY } from '@/hooks/useAIQuota'
 
@@ -41,18 +42,34 @@ type PlanMeta = {
   tips?: string[]
 }
 
+const EQUIPMENT_OPTIONS = [
+  'barbell', 'dumbbells', 'kettlebells', 'resistance_bands',
+  'pull_up_bar', 'bench', 'squat_rack', 'cable_machine',
+  'treadmill', 'rowing_machine', 'none',
+]
+const PLANNER_GOALS = ['muscle_gain', 'fat_loss', 'strength', 'posture', 'sports_performance', 'general_fitness']
+
 export default function AIPlannerForm() {
   const router = useRouter()
   const queryClient = useQueryClient()
-  const [formData, setFormData] = useState({
-    goal: 'muscle_gain',
-    experienceLevel: 'intermediate',
-    daysPerWeek: 4,
-    preferredLocation: 'both' as 'home' | 'gym' | 'both',
-    weightKg: '' as string,
-    equipment: [] as string[],
-    medicalConditions: [] as string[],
-    duration: 60,
+  // Starts from the profile (the session is seeded with the page), keeping only values this form
+  // offers; anything else keeps the usual default.
+  const { user } = useSession({ required: false })
+  const [formData, setFormData] = useState(() => {
+    const goal = user?.goals?.find((g) => PLANNER_GOALS.includes(g)) ?? 'muscle_gain'
+    const level = user?.experienceLevel && ['beginner', 'intermediate', 'advanced'].includes(user.experienceLevel) ? user.experienceLevel : 'intermediate'
+    const place = user?.preferredLocation
+    const minutes = user?.timeAvailability
+    return {
+      goal,
+      experienceLevel: level,
+      daysPerWeek: 4,
+      preferredLocation: (place === 'home' || place === 'gym' || place === 'both' ? place : 'both') as 'home' | 'gym' | 'both',
+      weightKg: user?.currentWeight ?? user?.weight ? String(user?.currentWeight ?? user?.weight) : '',
+      equipment: (user?.availableEquipment ?? []).filter((e) => EQUIPMENT_OPTIONS.includes(e)),
+      medicalConditions: [] as string[],
+      duration: typeof minutes === 'number' && minutes >= 20 && minutes <= 120 ? minutes : 60,
+    }
   })
 
   const [loading, setLoading] = useState(false)
@@ -64,11 +81,7 @@ export default function AIPlannerForm() {
   // A mistake in the form is fixed here; only a refusal or failure points to the Custom Planner.
   const [formMistake, setFormMistake] = useState(false)
 
-  const equipmentOptions = [
-    'barbell', 'dumbbells', 'kettlebells', 'resistance_bands',
-    'pull_up_bar', 'bench', 'squat_rack', 'cable_machine',
-    'treadmill', 'rowing_machine', 'none'
-  ]
+  const equipmentOptions = EQUIPMENT_OPTIONS
 
   const goals = [
     { value: 'muscle_gain', label: 'Muscle Gain (Hypertrophy)' },

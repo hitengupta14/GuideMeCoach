@@ -152,10 +152,11 @@ export default function ExerciseManagementTable({
             </div>
           </form>
 
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             <div className="flex items-center gap-2">
               <FunnelIcon className="w-5 h-5 text-gray-400" />
               <select
+                aria-label="Category"
                 value={category}
                 onChange={(e) => {
                   setCategory(e.target.value)
@@ -172,6 +173,7 @@ export default function ExerciseManagementTable({
             </div>
 
             <select
+              aria-label="Difficulty"
               value={difficulty}
               onChange={(e) => {
                 setDifficulty(e.target.value)
@@ -189,7 +191,7 @@ export default function ExerciseManagementTable({
       </div>
 
       {/* Exercise Table */}
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Table, scrolls sideways">
         <table className="w-full">
           <thead className="bg-gray-50 dark:bg-gray-900/50">
             <tr>

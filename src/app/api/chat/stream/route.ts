@@ -14,6 +14,7 @@ import { checkRedFlags } from '@/lib/coach/red-flags'
 import { buildCoachContext } from '@/lib/coach/context'
 import { COACH_PROMPT_VERSION } from '@/lib/coach/prompt'
 import { EVENT_STREAM_HEADERS, logSafetyReply, safetyEventStream, saveExchange } from '@/lib/coach/chat'
+import { resetDateLabel } from '@/lib/ai-quota-limits'
 
 async function streamChat(request: NextRequest) {
   try {
@@ -90,7 +91,7 @@ async function streamChat(request: NextRequest) {
           error: 'AI chat quota exceeded',
           quota: { used: quota.used, limit: quota.limit, resetAt: quota.resetAt },
           message: userIsPremium
-            ? `You've used all ${quota.limit} AI chat messages this month. Resets on ${new Date(quota.resetAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}`
+            ? `You've used all ${quota.limit} AI chat messages this month. Resets on ${resetDateLabel(quota.resetAt)}`
             : 'Upgrade to Premium to access AI chat.',
         }),
         { status: 403, headers: { 'Content-Type': 'application/json' } }

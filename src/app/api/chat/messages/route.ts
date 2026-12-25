@@ -16,6 +16,7 @@ import { checkRedFlags } from '@/lib/coach/red-flags'
 import { buildCoachContext } from '@/lib/coach/context'
 import { COACH_PROMPT_VERSION } from '@/lib/coach/prompt'
 import { logSafetyReply, saveExchange } from '@/lib/coach/chat'
+import { resetDateLabel } from '@/lib/ai-quota-limits'
 
 // Get messages in a conversation
 async function getMessages(request: NextRequest) {
@@ -159,7 +160,7 @@ async function addMessage(request: NextRequest) {
           error: 'AI chat quota exceeded',
           quota: { used: quota.used, limit: quota.limit, resetAt: quota.resetAt },
           message: premium.isPremium
-            ? `You've used all ${quota.limit} AI chat messages this month. Resets on ${new Date(quota.resetAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}`
+            ? `You've used all ${quota.limit} AI chat messages this month. Resets on ${resetDateLabel(quota.resetAt)}`
             : 'Upgrade to Premium to access AI chat. See /pricing for details.',
         },
         { status: 403 }

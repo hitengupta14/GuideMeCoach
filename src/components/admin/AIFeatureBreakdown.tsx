@@ -21,9 +21,9 @@ export default function AIFeatureBreakdown({ features }: { features: Feature[] }
 
   return (
     <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-      <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
         Usage by Feature
-      </h3>
+      </h2>
       
       <div className="space-y-4">
         {features.length === 0 ? (

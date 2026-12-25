@@ -127,7 +127,7 @@ export default function AnalyticsOverview({ metrics }: { metrics: Metrics }) {
             </p>
           </div>
           
-          <p className="text-xs text-gray-500 dark:text-gray-500">
+          <p className="text-xs text-gray-600 dark:text-gray-400">
             {card.subtext}
           </p>
         </div>

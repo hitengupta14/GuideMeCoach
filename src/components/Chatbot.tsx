@@ -39,6 +39,8 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [topic, setTopic] = useState<string | null>(null)
+  // A conversation made by a first message whose answer failed, reused when it is sent again.
+  const createdId = useRef<string | null>(null)
   const [streamingMessage, setStreamingMessage] = useState<string>('')
   const [isStreaming, setIsStreaming] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
@@ -110,37 +112,30 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
     }
   }, [conversationId, fetchMessages])
 
-  const startConversation = async (selectedTopic: string) => {
+  // Picking a topic only opens the chat. The conversation is created with the first message, so
+  // a topic opened and left leaves no empty conversation behind.
+  const startConversation = (selectedTopic: string) => {
     setTopic(selectedTopic)
-    setLoading(true)
+    createdId.current = null
+    setMessages([])
+    setEarlierCursor(null)
+    setSendError(null)
+  }
 
-    try {
-      const response = await csrfFetch('/api/chat/conversations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          topic: selectedTopic,
-          title: `${selectedTopic} Discussion`,
-        }),
-      })
-
-      if (!response.ok) {
-        throw new Error('Failed to create conversation')
-      }
-
-      const data = await response.json()
-      setConversationId(data.id)
-      await fetchMessages(data.id)
-    } catch (error) {
-      console.error('Error starting conversation:', error)
-    } finally {
-      setLoading(false)
-    }
+  const createConversation = async (selectedTopic: string): Promise<string> => {
+    const response = await csrfFetch('/api/chat/conversations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ topic: selectedTopic, title: `${selectedTopic} Discussion` }),
+    })
+    const data = response.ok ? await response.json().catch(() => null) : null
+    if (!data?.id) throw new Error('The chat could not be started just now. Please try again.')
+    return data.id
   }
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!input.trim() || !conversationId || loading || isStreaming) return
+    if (!input.trim() || (!conversationId && !topic) || loading || isStreaming) return
 
     const userMessage = input
     setInput('')
@@ -156,13 +151,19 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
     setMessages((prev) => [...prev, tempUserMessage])
 
     setSendError(null)
+    let cid = conversationId ?? createdId.current
 
     try {
+      if (!cid) {
+        cid = await createConversation(topic as string)
+        // Kept for a retry; shown as the current conversation once the answer is saved.
+        createdId.current = cid
+      }
       const streamResponse = await csrfFetch('/api/chat/stream', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          conversationId,
+          conversationId: cid,
           content: userMessage,
         }),
       })
@@ -210,7 +211,8 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
       setStreamingMessage('')
       if (failure) throw new Error(failure)
       // The question and answer were saved together by the server; show the saved copy.
-      await fetchMessages(conversationId)
+      if (cid !== conversationId) setConversationId(cid)
+      await fetchMessages(cid)
       // One message used; the remaining count shown on the page comes from the shared cache.
       void queryClient.invalidateQueries({ queryKey: AI_QUOTAS_KEY })
     } catch (error) {
@@ -225,7 +227,7 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
 	  }
 
 	  // Topic selection view
-	  if (!conversationId) {
+	  if (!conversationId && !topic) {
 	    return (
 	      <div className="max-w-2xl mx-auto p-6 bg-surface rounded-lg shadow-lg">
         <h1 className="text-2xl font-bold text-fg mb-6">Ask your fitness coach</h1>
@@ -313,6 +315,7 @@ export default function Chatbot({ conversationId: initialConversationId }: Chatb
           onClick={() => {
             setConversationId(null)
             setTopic(null)
+            createdId.current = null
             setMessages([])
             setEarlierCursor(null)
             void queryClient.invalidateQueries({ queryKey: ['chat-conversations'] })

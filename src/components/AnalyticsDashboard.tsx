@@ -294,7 +294,7 @@ export default function AnalyticsDashboard() {
                     <span className="min-w-0">
                       <span className="block font-semibold text-fg">{s.dayName}</span>
                       <span className="tabular block text-sm text-muted">
-                        {new Date(s.completedAt).toLocaleDateString()}, {s.duration} min, {s.exerciseCount}{' '}
+                        {new Date(s.completedAt).toLocaleDateString()}, {s.duration ? `${s.duration} min` : 'under 1 min'}, {s.exerciseCount}{' '}
                         {s.exerciseCount === 1 ? 'exercise' : 'exercises'}
                       </span>
                     </span>
@@ -318,7 +318,7 @@ function MonthlyComparison({ summary }: { summary: Record<string, any> }) {
   const days = summary.periodDays || 30
   const rows = [
     { key: 'workouts', label: 'Workouts', unit: '' },
-    { key: 'volume', label: 'Training volume', unit: ' kg-reps' },
+    { key: 'volume', label: 'Total lifted', unit: ' kg' },
     { key: 'avgDurationMins', label: 'Average length', unit: ' min' },
   ].filter((r) => summary[r.key])
   if (rows.length === 0) return <p className="text-muted">Nothing to compare yet.</p>

@@ -53,34 +53,34 @@ export default async function AdminUsersPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
-          <h3 className="text-sm font-semibold text-gray-600 dark:text-gray-400">
+          <h2 className="text-sm font-semibold text-gray-600 dark:text-gray-400">
             Total Admins
-          </h3>
+          </h2>
           <p className="text-3xl font-bold text-gray-900 dark:text-white mt-2">
             {adminUsers.length}
           </p>
         </div>
 
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
-          <h3 className="text-sm font-semibold text-gray-600 dark:text-gray-400">
+          <h2 className="text-sm font-semibold text-gray-600 dark:text-gray-400">
             Super Admins
-          </h3>
+          </h2>
           <p className="text-3xl font-bold text-purple-600 dark:text-purple-400 mt-2">
             {adminUsers.filter(a => a.adminRole === 'super_admin').length}
           </p>
         </div>
 
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
-          <h3 className="text-sm font-semibold text-gray-600 dark:text-gray-400">
+          <h2 className="text-sm font-semibold text-gray-600 dark:text-gray-400">
             Other Admins
-          </h3>
+          </h2>
           <p className="text-3xl font-bold text-blue-600 dark:text-blue-400 mt-2">
             {adminUsers.filter(a => a.adminRole !== 'super_admin').length}
           </p>
         </div>
       </div>
 
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-hidden">
+      <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-x-auto" tabIndex={0} role="region" aria-label="Table, scrolls sideways">
         <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
           <thead className="bg-gray-50 dark:bg-gray-900">
             <tr>

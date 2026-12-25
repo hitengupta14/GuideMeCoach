@@ -45,9 +45,9 @@ export default function AIRequestsChart() {
   if (loading) {
     return (
       <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
           AI Requests (30 Days)
-        </h3>
+        </h2>
         <div className="h-64 flex items-center justify-center">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
         </div>
@@ -72,9 +72,9 @@ export default function AIRequestsChart() {
 
   return (
     <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-      <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
         AI Requests (30 Days)
-      </h3>
+      </h2>
       <div className="h-64">
         {data && <Line data={data} options={options} aria-label="Line chart of AI requests per day" />}
       </div>

@@ -13,6 +13,7 @@ import { getPremiumStatus } from '@/lib/entitlements'
 import { withApiTelemetry } from '@/lib/api-telemetry'
 import { checkRedFlags } from '@/lib/coach/red-flags'
 import { EVENT_STREAM_HEADERS, logSafetyReply, safetyEventStream } from '@/lib/coach/chat'
+import { resetDateLabel } from '@/lib/ai-quota-limits'
 
 const consultationSchema = z.object({
   exerciseName: z.string().trim().min(1).max(120),
@@ -82,7 +83,7 @@ async function streamConsultation(request: NextRequest) {
           error: 'AI chat quota exceeded',
           quota: { used: quota.used, limit: quota.limit, resetAt: quota.resetAt },
           message: userIsPremium
-            ? `You've used all ${quota.limit} AI chat messages this month. Resets on ${new Date(quota.resetAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}`
+            ? `You've used all ${quota.limit} AI chat messages this month. Resets on ${resetDateLabel(quota.resetAt)}`
             : 'Upgrade to Premium to access AI coaching.',
         },
         { status: 403 }

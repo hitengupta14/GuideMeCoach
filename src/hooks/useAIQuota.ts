@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { AIFeature } from '@/lib/ai-quota'
+import { resetDateLabel } from '@/lib/ai-quota-limits'
 
 interface QuotaInfo {
   feature: AIFeature
@@ -81,7 +82,7 @@ export function useAIQuota() {
       if (featureQuota.remaining <= 0) {
         return {
           canAccess: false,
-          message: `${feature} quota exceeded. Resets on ${new Date(featureQuota.resetAt).toLocaleDateString()}`,
+          message: `${feature} quota exceeded. Resets on ${resetDateLabel(featureQuota.resetAt)}`,
         }
       }
 

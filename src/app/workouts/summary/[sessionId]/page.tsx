@@ -397,10 +397,10 @@ export default function WorkoutSummaryPage() {
               <p className="text-sm font-semibold text-success">Workout Complete</p>
               <h1 className="text-3xl font-bold text-fg mt-1">{session.dayName}</h1>
               <p className="text-muted mt-2">
-                {new Date(session.completedAt).toLocaleString()} • {session.duration} min • {stats.exercises} exercises
+                {new Date(session.completedAt).toLocaleString()} • {session.duration ? `${session.duration} min` : 'under 1 min'} • {stats.exercises} {stats.exercises === 1 ? 'exercise' : 'exercises'}
               </p>
               {stats.volume > 0 ? (
-                <p className="text-muted text-sm mt-1">Estimated volume: {Math.round(stats.volume)} kg-reps</p>
+                <p className="text-muted text-sm mt-1">Total lifted: {Math.round(stats.volume).toLocaleString()} kg</p>
               ) : null}
             </div>
             <Link

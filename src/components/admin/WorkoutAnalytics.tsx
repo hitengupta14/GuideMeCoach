@@ -38,9 +38,9 @@ export default function WorkoutAnalytics() {
   if (loading) {
     return (
       <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
           Workout Activity (7 Days)
-        </h3>
+        </h2>
         <div className="h-64 flex items-center justify-center">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
         </div>
@@ -65,9 +65,9 @@ export default function WorkoutAnalytics() {
 
   return (
     <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-      <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
         Workout Activity (7 Days)
-      </h3>
+      </h2>
       <div className="h-64">
         {data && <Bar data={data} options={options} aria-label="Bar chart of workouts logged" />}
       </div>

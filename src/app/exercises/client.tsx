@@ -6,7 +6,7 @@ import { Exercise } from '@/db/schema'
 import { ExerciseCard } from '@/components/ExerciseCard'
 import { FilterSidebar } from '@/components/FilterSidebar'
 import { LoadingSkeleton, ErrorState, EmptyState } from '@/components/LoadingStates'
-import { Button, Dialog } from '@/components/ui'
+import { Button, Dialog, PageHeader } from '@/components/ui'
 import { Search, SlidersHorizontal } from 'lucide-react'
 
 async function fetchExercises(filters: Record<string, string | null>, search: string, page: number, limit: number) {
@@ -94,51 +94,35 @@ export default function ExercisesClientPage(props: { initialData?: ExercisesResp
   const hasActiveFilters = Object.values(filters).some((v) => v)
 
   return (
-    <div className="min-h-screen bg-raised">
-      {/* Header */}
-      <div className="text-fg py-10 sm:py-14">
-        <div className="container">
-          <h1 className="text-4xl sm:text-5xl font-bold mb-2">Exercise Library</h1>
-          <p className="text-action text-base sm:text-lg">Search by name, or filter by equipment, difficulty and where you train.</p>
+    <div className="container py-6 sm:py-8">
+      <PageHeader title="Exercise library" description="Search by name, or filter by equipment, difficulty and where you train." />
+
+      {/* Search, with Filters beside it on phones and tablets (the sidebar holds them on desktop). */}
+      <div className="mt-5 mb-6 flex items-stretch gap-3">
+        <div className="relative min-w-0 flex-1 lg:max-w-2xl">
+          <input
+            type="search"
+            aria-label="Search exercises"
+            placeholder="Search exercises by name..."
+            value={searchTerm}
+            onChange={(e) => {
+              setSearchTerm(e.target.value)
+              setPage(1)
+            }}
+            className="h-12 w-full rounded-xl border-2 border-line bg-surface pl-11 pr-4 text-base text-fg shadow-sm transition-colors hover:border-action-fill/40"
+          />
+          <Search className="absolute left-3.5 top-3.5 h-5 w-5 text-muted" aria-hidden="true" />
         </div>
+        <button
+          type="button"
+          onClick={() => setFiltersOpen(true)}
+          className="inline-flex h-12 shrink-0 items-center gap-2 rounded-xl border border-line bg-surface px-4 font-medium text-fg shadow-sm transition lg:hidden"
+        >
+          <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+          <span>Filters</span>
+          {hasActiveFilters && <span className="h-2 w-2 rounded-full bg-action-fill" aria-label="(some on)" />}
+        </button>
       </div>
-
-      {/* Content */}
-      <div className="container py-10 sm:py-12">
-        {/* Search Bar */}
-        <div className="mb-8">
-          <div className="relative max-w-2xl mx-auto">
-            <input
-              type="search"
-              aria-label="Search exercises"
-              placeholder="Search exercises by name..."
-              value={searchTerm}
-              onChange={(e) => {
-                setSearchTerm(e.target.value)
-                setPage(1)
-              }}
-              className="w-full px-4 sm:px-6 py-3 sm:py-4 pl-12 sm:pl-14 border-2 border-line rounded-xl bg-surface text-fg text-base sm:text-lg shadow-sm hover:border-action-fill/40 transition-colors"
-            />
-            <Search className="absolute left-4 sm:left-5 top-3.5 sm:top-4 h-5 w-5 sm:h-6 sm:w-6 text-muted" aria-hidden="true" />
-          </div>
-
-          {/* Mobile Filters */}
-          <div className="mt-4 flex items-center justify-center lg:hidden">
-            <button
-              type="button"
-              onClick={() => setFiltersOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-surface hover:bg-surface border border-line shadow-sm text-fg font-medium transition"
-            >
-              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-              <span>Filters</span>
-              {hasActiveFilters && (
-                <span className="ml-1 inline-flex items-center rounded-full bg-action-fill/10 text-action text-xs font-semibold px-2 py-0.5">
-                  Active
-                </span>
-              )}
-            </button>
-          </div>
-        </div>
 
         {/* Main Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
@@ -176,43 +160,9 @@ export default function ExercisesClientPage(props: { initialData?: ExercisesResp
               />
             ) : (
               <>
-                {/* Results Count */}
-                <div className="mb-8 flex flex-col md:flex-row items-center justify-between gap-4 bg-surface rounded-xl p-4 shadow-sm border border-line">
-                  <p className="text-muted font-medium">
-                    Showing <span className="text-action font-bold">{items.length}</span> of{' '}
-                    <span className="text-action font-bold">{total}</span> exercises
-                  </p>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <button
-                      className="px-4 py-2 border-2 border-line rounded-lg hover:border-action-fill hover:bg-action-fill/10 disabled:opacity-50 transition-all font-medium text-fg"
-                      disabled={page <= 1}
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    >
-                      ← Prev
-                    </button>
-                    <span className="text-fg font-semibold px-3">Page {page}</span>
-                    <button
-                      className="px-4 py-2 border-2 border-line rounded-lg hover:border-action-fill hover:bg-action-fill/10 disabled:opacity-50 transition-all font-medium text-fg"
-                      disabled={page * limit >= total}
-                      onClick={() => setPage((p) => p + 1)}
-                    >
-                      Next →
-                    </button>
-                    <select
-                      aria-label="Exercises per page"
-                      className="ml-2 px-3 py-2 border-2 border-line rounded-lg bg-surface text-fg"
-                      value={limit}
-                      onChange={(e) => {
-                        setLimit(Number(e.target.value));
-                        setPage(1);
-                      }}
-                    >
-                      {[12, 20, 30, 50].map((n) => (
-                        <option key={n} value={n}>{n} / page</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
+                <p className="mb-4 text-sm text-muted" aria-live="polite">
+                  Showing {items.length} of {total} exercises
+                </p>
 
                 {/* Grid */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -220,11 +170,44 @@ export default function ExercisesClientPage(props: { initialData?: ExercisesResp
                     <ExerciseCard key={exercise.id} exercise={exercise} />
                   ))}
                 </div>
+
+                {/* Pages */}
+                <nav aria-label="Pages" className="mt-8 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <button
+                      className="min-h-11 rounded-lg border-2 border-line px-4 font-medium text-fg transition-all hover:border-action-fill hover:bg-action-fill/10 disabled:opacity-50"
+                      disabled={page <= 1}
+                      onClick={() => { setPage((p) => Math.max(1, p - 1)); window.scrollTo({ top: 0 }) }}
+                    >
+                      Previous
+                    </button>
+                    <span className="px-2 font-semibold text-fg">Page {page} of {Math.max(1, Math.ceil(total / limit))}</span>
+                    <button
+                      className="min-h-11 rounded-lg border-2 border-line px-4 font-medium text-fg transition-all hover:border-action-fill hover:bg-action-fill/10 disabled:opacity-50"
+                      disabled={page * limit >= total}
+                      onClick={() => { setPage((p) => p + 1); window.scrollTo({ top: 0 }) }}
+                    >
+                      Next
+                    </button>
+                  </div>
+                  <select
+                    aria-label="Exercises per page"
+                    className="min-h-11 rounded-lg border-2 border-line bg-surface px-3 text-fg"
+                    value={limit}
+                    onChange={(e) => {
+                      setLimit(Number(e.target.value));
+                      setPage(1);
+                    }}
+                  >
+                    {[12, 20, 30, 50].map((n) => (
+                      <option key={n} value={n}>{n} per page</option>
+                    ))}
+                  </select>
+                </nav>
               </>
             )}
           </div>
         </div>
-      </div>
 
       {/* Mobile filters, in the shared dialog (focus trap, Escape, loads when first opened). */}
       <Dialog

@@ -148,7 +148,7 @@ export default function BillingOverview() {
             {data.payments.length === 0 ? (
               <p className="mt-3 text-muted">None.</p>
             ) : (
-              <div className="mt-4 overflow-x-auto">
+              <div className="mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label="Table, scrolls sideways">
                 <table className="w-full min-w-[40rem] text-left text-sm">
                   <thead className="text-muted">
                     <tr className="border-b border-line">

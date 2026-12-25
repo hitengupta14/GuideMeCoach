@@ -10,6 +10,7 @@ import { logAIUsage, releaseQuota, reserveQuota } from '@/lib/ai-quota'
 import { getPremiumStatus } from '@/lib/entitlements'
 import { withApiTelemetry } from '@/lib/api-telemetry'
 import { hashAIRequest, getCachedAIResponse, cacheAIResponse } from '@/lib/ai-cache'
+import { resetDateLabel } from '@/lib/ai-quota-limits'
 
 async function getPromptRecommendations(request: NextRequest) {
   let reserved: (() => Promise<unknown>) | null = null
@@ -97,7 +98,7 @@ async function getPromptRecommendations(request: NextRequest) {
             limit: quota.limit,
             resetAt: quota.resetAt,
           },
-          message: `You've used all ${quota.limit} AI insights this month. Resets on ${new Date(quota.resetAt).toLocaleDateString()}`,
+          message: `You've used all ${quota.limit} AI insights this month. Resets on ${resetDateLabel(quota.resetAt)}`,
         },
         { status: 403 }
       )
