@@ -6,12 +6,18 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "79067976017-jdrll6f7honug0lpi5bv9vv2m6n3kn3e.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID": "79067976017-a8tqe4f4colu9v26f484k8cenitq24l0.apps.googleusercontent.com"
+      }
     },
     "preview": {
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://guide-me-coach.vercel.app"
+        "EXPO_PUBLIC_API_URL": "https://guide-me-coach.vercel.app",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "79067976017-jdrll6f7honug0lpi5bv9vv2m6n3kn3e.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID": "79067976017-a8tqe4f4colu9v26f484k8cenitq24l0.apps.googleusercontent.com"
       },
       "android": {
         "buildType": "apk"
@@ -21,7 +27,9 @@
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_API_URL": "https://guide-me-coach.vercel.app",
-        "EXPO_PUBLIC_INCLUDE_ADMIN": "0"
+        "EXPO_PUBLIC_INCLUDE_ADMIN": "0",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "79067976017-jdrll6f7honug0lpi5bv9vv2m6n3kn3e.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID": "79067976017-a8tqe4f4colu9v26f484k8cenitq24l0.apps.googleusercontent.com"
       }
     }
   },
