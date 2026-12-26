@@ -30,6 +30,8 @@
         <category android:name="android.intent.category.DEFAULT"/>
         <category android:name="android.intent.category.BROWSABLE"/>
         <data android:scheme="guidemecoach"/>
+        <!-- Google sign-in returns here: com.guidemecoach.app:/oauthredirect -->
+        <data android:scheme="com.guidemecoach.app"/>
       </intent-filter>
     </activity>
   </application>

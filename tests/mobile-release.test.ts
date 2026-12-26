@@ -11,7 +11,12 @@ const ID = 'com.guidemecoach.app'
 test('the store identity is the same everywhere (MOB-01)', () => {
   const app = JSON.parse(read('app.json')).expo
   assert.equal(app.name, 'GuideMeCoach')
-  assert.equal(app.scheme, 'guidemecoach')
+  // guidemecoach:// for links into the app; the package name for Google sign-in's return link.
+  assert.deepEqual(app.scheme, ['guidemecoach', ID])
+  // EAS builds from the android folder, so the manifest must accept both too.
+  const manifest = read('android/app/src/main/AndroidManifest.xml')
+  assert.match(manifest, /android:scheme="guidemecoach"/)
+  assert.ok(manifest.includes(`android:scheme="${ID}"`))
   assert.equal(app.ios.bundleIdentifier, ID)
   assert.equal(app.android.package, ID)
 

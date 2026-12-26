@@ -3,7 +3,10 @@
     "name": "GuideMeCoach",
     "slug": "guidemecoach-mobile",
     "version": "1.0.0",
-    "scheme": "guidemecoach",
+    "scheme": [
+      "guidemecoach",
+      "com.guidemecoach.app"
+    ],
     "icon": "./assets/icon.png",
     "platforms": [
       "ios",
