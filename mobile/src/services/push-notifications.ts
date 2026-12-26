@@ -46,8 +46,17 @@ export async function registerForPushNotificationsAsync(userId?: string) {
     });
   }
 
-  const tokenData = await Notifications.getExpoPushTokenAsync();
-  const token = tokenData.data;
+  // Store builds need the EAS project id, and on Android a Firebase (FCM) setup. Without them no
+  // token can be made: the app carries on without push instead of failing sign-in's follow-up work.
+  let token: string
+  try {
+    const projectId = (Constants as any)?.expoConfig?.extra?.eas?.projectId ?? (Constants as any)?.easConfig?.projectId
+    const tokenData = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
+    token = tokenData.data;
+  } catch (err) {
+    console.log('Push notifications are not set up for this build', err);
+    return null;
+  }
 
   const deviceUUID = await getOrGenerateDeviceUUID();
   const metadata = {

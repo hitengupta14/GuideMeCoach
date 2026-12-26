@@ -26,7 +26,9 @@ const DEFAULT_DEV_API_URL =
     default: 'http://localhost:3000/api',
   }) || 'http://localhost:3000/api';
 
-const DEFAULT_PROD_API_URL = 'https://guidemecoach.com/api';
+// Where store builds talk to when EXPO_PUBLIC_API_URL is not set for the build. guidemecoach.com
+// does not serve the app yet; change this (and eas.json) when it does.
+const DEFAULT_PROD_API_URL = 'https://guide-me-coach.vercel.app/api';
 
 const ENV_PROD_API_URL = process.env.EXPO_PUBLIC_API_URL;
 const ENV_DEV_API_URL = process.env.EXPO_PUBLIC_DEV_API_URL;

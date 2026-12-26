@@ -9,11 +9,18 @@
       "distribution": "internal"
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://guide-me-coach.vercel.app"
+      },
+      "android": {
+        "buildType": "apk"
+      }
     },
     "production": {
       "autoIncrement": true,
       "env": {
+        "EXPO_PUBLIC_API_URL": "https://guide-me-coach.vercel.app",
         "EXPO_PUBLIC_INCLUDE_ADMIN": "0"
       }
     }
